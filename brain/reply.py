@@ -23,3 +23,4 @@ class Reply:
     reminders_changed: bool = False   # reschedule the reminder timer
     pomodoro_changed: bool = False    # refresh the timer badge and his focus pose
     line: str | None = None           # the app picks this line once it has done `action`
+    ai_query: str | None = None       # ask the AI brain this, and say its answer

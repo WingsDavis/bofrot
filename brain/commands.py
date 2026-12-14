@@ -52,6 +52,7 @@ def _tidy_name(raw: str) -> str | None:
     name = " ".join(w[:1].upper() + w[1:] for w in words)
     return name[:30]
 
+_ASK = re.compile(r"^(?:please\s+)?(?:ask(?: the)? (?:ai|brain|groq)|ask(?!\s+me\b)(?: you)?|question)[:,]?\s+(.+)$", re.I)
 
 class CommandHandler:
     def __init__(self, memory: Memory, mode: Callable[[], str],
@@ -66,6 +67,8 @@ class CommandHandler:
         self.focus = Focus(self, self.features)
         self.voice = VoiceCommands(self)
         self.voice_names: Callable[[], list[str]] = lambda: []      # set by the app
+        self.ai_ready: Callable[[], bool] = lambda: False             # set by the app: key present
+        self._unknowns = 0
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
             *self.voice.commands(),
             *self.focus.commands(),
@@ -159,6 +162,9 @@ class CommandHandler:
             t = raw.lower()
             if not t:
                 return self._greet()
+        ask = _ASK.match(raw)
+        if ask:
+            return self._to_ai(ask.group(1))
         for test, run in self._commands:
             if test(t):
                 reply = run(t, raw)
@@ -167,7 +173,17 @@ class CommandHandler:
         reply = self.productivity.calculator(t, raw)
         if reply is not None:
             return reply
+        if self.ai_ready():
+            return Reply("", "thinking", ai_query=_norm(text))
+        self._unknowns += 1
+        if self._unknowns % 3 == 1:                    # now and then, say how to get smarter
+            return self._reply("unknown_ai_hint", "confused")
         return self._reply("unknown", "confused")
+
+    def _to_ai(self, question: str) -> Reply:
+        if not self.ai_ready():
+            return self._reply("ai_no_key", "sad")
+        return Reply("", "thinking", ai_query=question)
 
     # ----- helpers ---------------------------------------------------------
     @property

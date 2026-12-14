@@ -9,7 +9,10 @@ from typing import Callable
 from PySide6.QtCore import QPoint, QTimer
 from PySide6.QtWidgets import QApplication
 
+from brain.ai import AIBrain
+from brain.ai_worker import AIWorker
 from brain.commands import CommandHandler, Reply
+from brain.secrets import unprotect
 from brain.lines import pick
 from character import rig as R
 from character.animator import Animator
@@ -46,6 +49,15 @@ class BofrotApp:
                                       lambda cfg: self.settings.set("nudges", cfg))
         self.commands = CommandHandler(self.memory, lambda: self.settings.get("mode"),
                                        features=self.features)
+        # The AI brain: unrecognised messages go here when there's a key.
+        self.ai = AIWorker(AIBrain(self.settings.get("ai_provider")),
+                           lambda: unprotect(self.settings.get("ai_key") or ""))
+        self.ai.answered.connect(self._ai_answered)
+        self.ai.failed.connect(self._ai_failed)
+        self.commands.ai_ready = lambda: self.ai.ready
+        self._ai_rid: int | None = None
+        self._ai_question = ""
+        self._ai_dialog = None
 
         icon = make_icon()
         qapp.setWindowIcon(icon)
@@ -241,7 +253,66 @@ class BofrotApp:
 
     def handle_text(self, text: str) -> None:
         """Typed and spoken input both go through the command handler."""
-        self.act(self.commands.handle(text))
+        reply = self.commands.handle(text)
+        if reply.ai_query:
+            self._ask_ai(reply.ai_query, text)
+            return
+        if self._ai_rid is not None:          # a command came in while he was thinking
+            self.ai.cancel()
+            self._ai_rid = None
+        self.act(reply)
+        if reply.text and reply.action != "quit":
+            self.ai.brain.remember(text, reply.text)   # context for later questions
+
+    @property
+    def ai_pending(self) -> bool:
+        return self._ai_rid is not None
+
+    # ----- AI brain -------------------------------------------------------------
+    def _ask_ai(self, question: str, said: str) -> None:
+        """Think (dots on his visor) while the AI answers on a background thread."""
+        self.card.hide()
+        self.voice.stop()
+        self._say_id += 1                        # whatever he was saying is over
+        self._after_talk = (None, 0.0, None, 0)
+        if self.bubble.isVisible():
+            self.bubble.dismiss()
+        self.animator.express("thinking")
+        self._ai_question = said
+        self._ai_rid = self.ai.ask(question, self.settings.get("mode"), self.memory.name)
+
+    def _ai_answered(self, rid: int, text: str, mood: str) -> None:
+        if rid != self._ai_rid:
+            return
+        self._ai_rid = None
+        self.ai.brain.remember(self._ai_question, text)
+        expression = mood if mood and mood != "neutral" else None
+        self.say(text, expression, hold=4.0)
+        if mood == "celebrating":
+            self.animator.hop(30)
+        self.voice.ai_answered(self._say_id)
+
+    def _ai_failed(self, rid: int, kind: str) -> None:
+        if rid != self._ai_rid:
+            return
+        self._ai_rid = None
+        key = {"offline": "ai_offline", "auth": "ai_auth", "rate": "ai_rate", "no_key": "ai_no_key"}.get(
+            kind, "ai_server")
+        print(f"Bofrot: AI request failed ({kind})")          # never the key or the question
+        self.say(self.commands._reply(key, None).text, "dizzy" if kind == "offline" else "confused", hold=3.0)
+        self.voice.ai_answered(self._say_id)
+
+    def open_ai_settings(self) -> None:
+        from ui.ai_dialog import AIDialog
+        if self._ai_dialog is None or not self._ai_dialog.isVisible():
+            self._ai_dialog = AIDialog(self)
+        self._ai_dialog.show()
+        self._ai_dialog.raise_()
+        self._ai_dialog.activateWindow()
+
+    def ai_connected(self) -> None:
+        self.say(self.commands._reply("ai_key_saved", None).text, "excited", hold=3.0)
+        self.animator.hop(34)
 
     def _typed_text(self, text: str) -> None:
         self.voice.end_conversation()          # switched to the keyboard

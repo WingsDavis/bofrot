@@ -463,6 +463,36 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Here's how often I nag you."],
     },
 
+    # ----- AI brain ----------------------------------------------------------
+    "unknown_ai_hint": {
+        "chill": ["I don't know that one. If you give me an AI key (right-click me, AI brain), I can chat about anything!"],
+        "sass": ["No idea. Give me a brain upgrade (right-click me, AI brain) and I'll know everything."],
+    },
+    "ai_no_key": {
+        "chill": ["I'd need my AI brain for that. Add a Groq key: right-click me, then AI brain."],
+        "sass": ["My big brain isn't plugged in. Right-click me, AI brain, and give me a key."],
+    },
+    "ai_offline": {
+        "chill": ["I can't reach my AI brain right now. Are we online?", "Hmm, no internet? My brain's not answering."],
+        "sass": ["My brain's offline. Check your Wi-Fi, not my fault.", "Can't reach the cloud. Is the internet on holiday?"],
+    },
+    "ai_auth": {
+        "chill": ["My AI key didn't work. Can you check it? Right-click me, then AI brain."],
+        "sass": ["That AI key got rejected. Right-click me, AI brain, and fix it."],
+    },
+    "ai_rate": {
+        "chill": ["My brain needs a short breather. Ask me again in a minute?"],
+        "sass": ["Too many questions! Even my brain needs a minute."],
+    },
+    "ai_server": {
+        "chill": ["My brain glitched for a second. Try asking again?"],
+        "sass": ["Brain error. It happens to the best of us. Ask again."],
+    },
+    "ai_key_saved": {
+        "chill": ["Brain connected! Ask me anything."],
+        "sass": ["Brain upgrade installed. Prepare to be impressed."],
+    },
+
     # ----- voice -------------------------------------------------------------
     "voice_on": {
         "chill": ["Okay, I'll talk out loud again!", "Voice on. Can you hear me?"],

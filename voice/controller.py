@@ -177,7 +177,12 @@ class VoiceController(QObject):
             return
         self.in_conversation = bool(self.app.settings.get("conversation"))
         self.app.handle_text(text)
-        self._reply_sid = self.app._say_id   # his answer to what you just said
+        # His answer to what you just said (an AI answer arrives later: see ai_answered).
+        self._reply_sid = -1 if self.app.ai_pending else self.app._say_id
+
+    def ai_answered(self, sid: int) -> None:
+        if self._reply_sid == -1:
+            self._reply_sid = sid
 
     # ----- conversation mode -------------------------------------------------------------------
     def after_talking(self, sid: int) -> None:

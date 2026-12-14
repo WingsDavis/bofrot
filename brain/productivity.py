@@ -418,5 +418,6 @@ HELP = Card("Things I can do", [
     ("Web: search cute robots, open youtube", False),
     ("Moods: roast me, motivate me, I'm tired", False),
     ("Modes: sass mode, chill mode", False),
+    ("Anything else: just ask (with an AI key)", False),
     ("Bye: closes me", False),
 ], "Double-click me or press Ctrl+Shift+B to chat")

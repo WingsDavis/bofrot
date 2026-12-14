@@ -41,6 +41,7 @@ class BofrotMenu(QMenu):
             self.addAction(act)
             self.mode_actions[key] = act
 
+        self.addAction("AI brain…", app.open_ai_settings)
         self.voice_menu = self.addMenu("Voice")
         self.voice_menu.aboutToShow.connect(self._build_voice_menu)
 

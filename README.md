@@ -2,7 +2,7 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 8 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 9 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -17,7 +17,7 @@ out while he talks. He is also useful: a calculator, reminders, notes, a to-do l
 countdowns, web search and site shortcuts, all saved between runs. He runs Pomodoro focus
 sessions with a little timer beside him, and nudges you to drink water and stretch.
 He talks out loud and you can talk to him: hold Ctrl+Space, click the mic in the chat box,
-or say "Hey Bofrot".
+or say "Hey Bofrot". With an AI key he can chat about anything.
 
 ## Requirements
 
@@ -115,6 +115,31 @@ word list and works without it.
 
 The right-click menu has a **Voice** submenu with the same options. More voices can be
 added in Windows under Settings > Time & language > Speech.
+
+### AI brain
+
+His built-in commands answer instantly and work offline. Anything they don't cover goes to
+an AI model, if you've given him a key. So does anything starting with "ask", e.g. "ask what
+the tallest mountain is".
+
+**Setup:** right-click him and choose **AI brain…**. Pick the provider (Groq for now), click
+**Get a free key...** to create one at console.groq.com, paste it, and click **Test and
+save**. He checks the key with Groq before saving it.
+
+- He replies in his own personality, in 1 to 3 short sentences, in the current chill or sass
+  mode. The AI also picks his mood for each reply, so his face matches what he says.
+- While he waits for the AI he shows thinking dots on his visor.
+- He remembers the last few exchanges (commands included), so follow-up questions make
+  sense. After 30 minutes of quiet he starts fresh. Nothing is saved to disk.
+- Groq retires models often, so he asks Groq which models your key can use and picks the
+  best one (currently `openai/gpt-oss-120b`).
+- **Offline, no key, a rejected key, or too many requests:** he says so in his own words and
+  keeps working with his built-in commands.
+
+**Your key** is encrypted with Windows' data protection (DPAPI) before it goes in
+`settings.json`, so it only decrypts under your Windows account on this PC. It is never
+hard-coded, printed or logged, and it's only sent to the provider. Remove it from the same
+window.
 
 ### Getting things done
 
@@ -235,11 +260,12 @@ character/         sprites (artwork + measurements), rig (pose values), renderer
                    faces (eyes + mouths), expressions, effects, palette
 ui/                pet window, speech bubble, list card, timer badge, chat box, hotkeys,
                    tray, menu
-brain/             commands (text -> reply), productivity, focus and voice commands, lines
+brain/             commands (text -> reply), productivity, focus and voice commands, lines,
+                   AI brain (ai, ai_worker) and key encryption (secrets)
 features/          calculator, time/date parser, saved lists (reminders, notes, to-dos,
                    countdowns), Pomodoro timer, nudges, idle detection, sounds
 data/              JSON storage, settings, memory
-tests/             unit tests (commands, calculator, time parser, productivity, focus, voice)
+tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI)
 voice/             text to speech (tts), speech recognition (listener), and the glue
                    (controller: push-to-talk, wake word, voice commands)
 assets/references/ character reference sheets
