@@ -2,14 +2,14 @@
   "neutral": {
     "size": [
       239,
-      338
+      332
     ],
     "feet": [
-      120.59677419354838,
-      330.0
+      120.31275303643724,
+      327.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
-    "height": 326.0,
+    "height": 323.0,
     "visor": {
       "cx": 108.33881964052063,
       "cy": 143.98085531299498,
@@ -54,10 +54,10 @@
   "excited": {
     "size": [
       275,
-      296
+      295
     ],
     "feet": [
-      178.69555555555556,
+      178.83219954648527,
       290.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
@@ -86,14 +86,14 @@
   "smug": {
     "size": [
       242,
-      332
+      327
     ],
     "feet": [
-      127.47965474722565,
-      325.0
+      129.01588983050848,
+      322.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
-    "height": 321.0,
+    "height": 318.0,
     "visor": {
       "cx": 137.55079597016072,
       "cy": 129.48750288394984,
@@ -118,14 +118,14 @@
   "chill": {
     "size": [
       243,
-      275
+      271
     ],
     "feet": [
-      134.99222488038276,
-      268.0
+      132.7782894736842,
+      266.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
-    "height": 264.0,
+    "height": 262.0,
     "visor": {
       "cx": 140.56304743017682,
       "cy": 137.4627334324905,
@@ -150,14 +150,14 @@
   "happy": {
     "size": [
       277,
-      341
+      338
     ],
     "feet": [
-      143.05913978494624,
-      334.0
+      138.49624060150376,
+      333.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
-    "height": 330.0,
+    "height": 329.0,
     "visor": {
       "cx": 138.33396003063854,
       "cy": 129.4274075621475,
@@ -182,14 +182,14 @@
   "confused": {
     "size": [
       237,
-      324
+      319
     ],
     "feet": [
-      132.24354243542436,
-      317.0
+      133.64988009592327,
+      314.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
-    "height": 313.0,
+    "height": 310.0,
     "visor": {
       "cx": 93.55236032267702,
       "cy": 131.97662085449656,
@@ -214,14 +214,14 @@
   "sleeping": {
     "size": [
       318,
-      226
+      222
     ],
     "feet": [
-      154.87567567567567,
-      219.0
+      152.58107544810338,
+      217.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
-    "height": 215.0,
+    "height": 213.0,
     "visor": {
       "cx": 110.02234112456586,
       "cy": 132.83844926311838,
@@ -246,10 +246,10 @@
   "angry": {
     "size": [
       254,
-      332
+      330
     ],
     "feet": [
-      141.24368932038834,
+      137.23703703703703,
       325.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
@@ -278,10 +278,10 @@
   "surprised": {
     "size": [
       233,
-      351
+      349
     ],
     "feet": [
-      111.9002849002849,
+      110.1686541737649,
       344.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
@@ -313,7 +313,7 @@
       308
     ],
     "feet": [
-      129.0385064177363,
+      129.19572953736656,
       303.0
     ],
     "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
@@ -342,14 +342,14 @@
   "walk1": {
     "size": [
       184,
-      269
+      265
     ],
     "feet": [
-      94.18900804289544,
-      262.0
+      94.44974874371859,
+      260.0
     ],
     "sheet": "Cute Robot Animation Reference Sheet.png",
-    "height": 258.0,
+    "height": 256.0,
     "visor": {
       "cx": 76.36202399582682,
       "cy": 111.12141366718832,
@@ -374,14 +374,14 @@
   "walk2": {
     "size": [
       182,
-      271
+      268
     ],
     "feet": [
-      109.41131105398458,
-      264.0
+      109.55826558265582,
+      263.0
     ],
     "sheet": "Cute Robot Animation Reference Sheet.png",
-    "height": 259.0,
+    "height": 258.0,
     "visor": {
       "cx": 75.25352680370818,
       "cy": 109.17318285637512,
@@ -406,10 +406,10 @@
   "walk3": {
     "size": [
       181,
-      267
+      265
     ],
     "feet": [
-      107.58415841584159,
+      107.50413223140495,
       260.0
     ],
     "sheet": "Cute Robot Animation Reference Sheet.png",
@@ -438,10 +438,10 @@
   "walk4": {
     "size": [
       187,
-      273
+      271
     ],
     "feet": [
-      102.83794466403162,
+      101.32817869415807,
       266.0
     ],
     "sheet": "Cute Robot Animation Reference Sheet.png",

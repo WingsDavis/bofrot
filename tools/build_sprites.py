@@ -151,6 +151,19 @@ def cut(sheet: QImage, rect: tuple[int, int, int, int], drop_red: bool = False) 
     figure = np.zeros(bg.shape, bool)
     figure.ravel()[components(~bg)[0]] = True
 
+    # The sheet paints a soft pink-grey ground shadow under the feet. Peel it
+    # off from the outside, near the bottom only; the dark outline stops the
+    # peel before it reaches Bofrot's cream body.
+    lum0 = rgb.mean(2)
+    ys = np.nonzero(figure)[0]
+    low = np.zeros(figure.shape, bool)
+    low[int(ys.max() - 0.2 * (ys.max() - ys.min())):] = True
+    shadowish = figure & low & (lum0 > 105) & (lum0 < 230) & (hi - lo < 70)
+    figure &= ~flood(dilate(~figure) & shadowish, shadowish)
+    keep = np.zeros(bg.shape, bool)
+    keep.ravel()[components(figure)[0]] = True       # drops specks left behind
+    figure = keep
+
     # Anti-aliased fringe: model each edge pixel as outline blended over white.
     fringe = figure & dilate(~figure, 2)
     lum = rgb.mean(2)
