@@ -118,6 +118,11 @@ class Life(QObject):
             return "sleeping"
         if self.state == "sulking":
             return "sulk"
+        power = self.app.power_state()
+        if power in ("low", "critical"):
+            return "tired"                                   # battery low: he looks drained
+        if power == "hot":
+            return "hot"                                     # fanning himself, sweating
         if self.app.features.pomodoro.focusing:
             return "chill"                                   # sits quietly while you focus
         return RESTING_FACE[self.mood.level]

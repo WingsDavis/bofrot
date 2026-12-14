@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+import time
 import webbrowser
 from datetime import datetime
 from typing import Callable
@@ -22,6 +23,7 @@ from features import pomodoro as P
 from features import sound
 from features.idle import user_idle_seconds
 from character.life import Life
+from features.stats import BatteryWatch, CpuWatch, Sampler
 from features.stores import Features
 from ui.bubble import SpeechBubble
 from ui.card import ListCard
@@ -38,6 +40,8 @@ ALERT_GROW = 1.25          # how much bigger he gets when a reminder goes off
 ALERT_HOP_MS = 1700        # he bounces this often until you click the reminder
 ALERT_HOPS = 18            # ...for about half a minute, then waits quietly
 NUDGE_CHECK_MS = 30_000    # how often to see whether a water/stretch nudge is due
+STATS_MS = 5000            # system stats sample period
+HOT_LINE_GAP = 30 * 60     # s between "your CPU is hot" lines
 AWAY_SECONDS = 300         # no mouse or keyboard for this long: you're away, nudges wait
 
 
@@ -114,6 +118,17 @@ class BofrotApp:
         self.hotkeys = Hotkeys()
         self.hotkeys.register(CHAT_HOTKEY, self.toggle_chat)
         self.voice = VoiceController(self)      # speaking, push-to-talk, wake word
+
+        # System stats: CPU, RAM and battery, sampled every few seconds.
+        self.sampler = Sampler()
+        self.battery_watch = BatteryWatch()
+        self.cpu_watch = CpuWatch(STATS_MS / 1000)
+        self._hot_said_at = -1e9
+        self.commands.system = lambda: self.sampler.latest
+        self._stats_timer = QTimer(self.pet)
+        self._stats_timer.timeout.connect(self._check_stats)
+        self._stats_timer.start(STATS_MS)
+        QTimer.singleShot(1000, self.sampler.sample)       # a first reading for "how's my PC"
 
         # Mood, idle antics, sleeping, sulking, dizzy.
         self.life = Life(self)
@@ -194,7 +209,7 @@ class BofrotApp:
     def say(self, text: str, expression: str | None = None, hold: float = 4.0,
             lead: str | None = None, sticky: bool = False,
             then: Callable[[], None] | None = None, then_ms: int = 0, alert: bool = False,
-            speak: bool = True) -> None:
+            speak: bool = True, lead_ms: int = 550) -> None:
         """Bofrot says `text` in his bubble, animating "talking" while it types.
 
         lead: expression flashed first (e.g. surprised when poked).
@@ -213,7 +228,7 @@ class BofrotApp:
         self._after_talk = (expression, hold, then, then_ms)
         if lead:
             self.animator.express(lead, hold=3.0)
-            QTimer.singleShot(550, lambda: self._start_talking(sid, text, sticky, speak))
+            QTimer.singleShot(lead_ms, lambda: self._start_talking(sid, text, sticky, speak))
         else:
             self._start_talking(sid, text, sticky, speak)
 
@@ -352,6 +367,11 @@ class BofrotApp:
             self.chat.close_box()
             self.say(reply.text, reply.expression, hold=5.0, then=self.quit, then_ms=1600)
             return
+        if reply.action == "stats":
+            self._show_bars()
+            self.say(reply.text, "stats", hold=5.0)
+            self.card.hide()
+            return
         self.say(reply.text, reply.expression, hold=6.0 if reply.card else 4.0)
         if reply.card:
             self._follow()
@@ -414,6 +434,47 @@ class BofrotApp:
 
     def _badge_clicked(self) -> None:
         self.act(self.commands.handle("resume" if self.features.pomodoro.paused else "pause"))
+
+    # ----- system stats ----------------------------------------------------------
+    def power_state(self) -> str | None:
+        """What his body is feeling: "critical"/"low" battery, a "hot" CPU, or None."""
+        return self.battery_watch.state or ("hot" if self.cpu_watch.hot else None)
+
+    def _show_bars(self) -> None:
+        s = self.sampler.latest or self.sampler.sample()
+        bars = [(s.cpu / 100, "C", False), (s.ram / 100, "R", False)]
+        if s.battery:
+            bars.append((s.battery.percent / 100, "B", True))
+        self.animator.pose.bars = tuple(bars)
+
+    def _check_stats(self) -> None:
+        s = self.sampler.sample()
+        before = self.power_state()
+        battery = self.battery_watch.update(s.battery)
+        cpu = self.cpu_watch.update(s.cpu)
+        if self.power_state() != before:
+            self.life.refresh_base()
+        name, mode = self.memory.name or "friend", self.settings.get("mode")
+        if battery in ("low", "critical"):
+            pct = str(s.battery.percent)
+            if self.settings.get("sounds"):
+                sound.ding()
+            if battery == "critical":
+                # Dramatic panic: wobbling, wide eyes, frantic hops.
+                self.say(pick("battery_critical", mode, name=name, percent=pct), "panic", hold=5.0, lead="panic",
+                         lead_ms=1600)
+                for i in range(3):
+                    QTimer.singleShot(150 + i * 650, lambda: self.animator.hop(32))
+            else:
+                self.say(pick("battery_low", mode, name=name, percent=pct), "tired", hold=4.0, lead="tired")
+        elif battery == "saved":
+            self.say(pick("battery_saved", mode, name=name), "happy", hold=3.0)
+            self.animator.hop(30)
+        elif cpu == "hot" and not self.features.pomodoro.focusing:
+            now = time.monotonic()
+            if now - self._hot_said_at > HOT_LINE_GAP and not self.life.busy() and self.life.state == "awake":
+                self._hot_said_at = now
+                self.say(pick("cpu_hot", mode, name=name), "hot", hold=4.0)
 
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:

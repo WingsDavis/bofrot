@@ -2,7 +2,7 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 10 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 11 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -199,6 +199,24 @@ hides itself after a few seconds; click it to close it sooner.
 
 You can start with his name too: "hey Bofrot, what time is it?"
 
+### Your PC's health
+
+Ask **"how's my PC?"** (or "system stats", "check my laptop") and he reads out the CPU,
+memory and battery, and shows them as three tiny bars on his visor: **C**PU, **R**AM and
+**B**attery. Green is fine, orange is getting busy and red is worrying. You can also ask
+about one thing: "battery", "how much battery do I have", "CPU usage", "how much memory".
+
+He keeps an eye on things by himself too:
+- **Battery under 20% and not charging:** he looks tired (droopy eyes, a sweat drop), dings
+  and asks you to plug in. He stays tired until you do.
+- **Under 10%:** dramatic panic. Wide eyes, "!!", wobbling and frantic hops, and a louder
+  warning.
+- **Plugged back in:** he thanks you and perks up.
+- **CPU above 85% for a minute:** he fans himself and sweats until it calms down. He
+  mentions it at most once every 30 minutes, and not during a focus session.
+
+The readings come straight from Windows with no extra packages, once every 5 seconds.
+
 ### Moods and his own little life
 
 Bofrot has a mood, from grumpy to over the moon. It goes up when you pat him (a click),
@@ -299,12 +317,13 @@ character/         sprites (artwork + measurements), rig (pose values), renderer
                    moves), life (mood, sleep, sulking, dizzy, hover)
 ui/                pet window, speech bubble, list card, timer badge, chat box, hotkeys,
                    tray, menu
-brain/             commands (text -> reply), productivity, focus and voice commands, lines,
+brain/             commands (text -> reply), productivity, focus, stats and voice commands, lines,
                    AI brain (ai, ai_worker) and key encryption (secrets)
 features/          calculator, time/date parser, saved lists (reminders, notes, to-dos,
-                   countdowns), Pomodoro timer, nudges, mood, idle detection, sounds
+                   countdowns), Pomodoro timer, nudges, mood, system stats, idle
+                   detection, sounds
 data/              JSON storage, settings, memory
-tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI, mood)
+tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI, mood, stats)
 voice/             text to speech (tts), speech recognition (listener), and the glue
                    (controller: push-to-talk, wake word, voice commands)
 assets/references/ character reference sheets

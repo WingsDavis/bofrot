@@ -62,6 +62,12 @@ _LIST = [
     Expression("sulk", face="sad", mouth="frown",
                body={"squash": -0.08, "head_dy": 6, "head_tilt": 5, "turn": 1.0},
                effects=("grumble",), look=(0.95, 0.4), look_local=True, breath=1.5),
+    # System stats (stage 11).
+    Expression("stats", face="bars", look=(0.0, 0.0)),
+    Expression("hot", face="tired", mouth="o", body={"head_dy": 3, "squash": -0.03},
+               effects=("sweat", "fan"), breath=0.7),
+    Expression("panic", face="wide", mouth="o", body={"squash": 0.03},
+               effects=("exclaim", "sweat"), wobble=True),
     Expression("tired", face="tired",
                body={"head_dy": 5, "squash": -0.05, "head_tilt": 6},
                effects=("sweat",), breath=1.5),

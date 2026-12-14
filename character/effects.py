@@ -358,6 +358,7 @@ class OrbitStars(Effect):
 
 class Sweat(Effect):
     """A sweat drop sliding down the side of his head (hot, tired)."""
+    fps = 15                      # slow drip: shown for long stretches (low battery), keep it cheap
 
     def paint(self, p: QPainter, t: float, at: Anchors) -> None:
         u = (t / 1.6) % 1.0
@@ -513,6 +514,40 @@ class Tap(Effect):
             p.setOpacity(base)
 
 
+class Fan(Effect):
+    """A little paper fan flapping beside his head (too hot)."""
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        pt = at.head(88, -120)
+        p.save()
+        p.translate(pt)
+        p.rotate(-35 + 28 * math.sin(t * 14))
+        # handle
+        p.setPen(_pen(C.OUTLINE, 3.0))
+        p.drawLine(QPointF(0, 0), QPointF(0, 16))
+        # pleated fan: a wedge of alternating stripes
+        for i in range(7):
+            a0 = math.radians(-150 + i * 20)
+            a1 = math.radians(-150 + (i + 1) * 20)
+            wedge = QPainterPath(QPointF(0, 0))
+            wedge.lineTo(30 * math.cos(a0), 30 * math.sin(a0))
+            wedge.lineTo(30 * math.cos(a1), 30 * math.sin(a1))
+            wedge.closeSubpath()
+            p.setPen(_pen(C.OUTLINE, 1.4))
+            p.setBrush(C.ORANGE if i % 2 == 0 else C.YELLOW)
+            p.drawPath(wedge)
+        p.restore()
+        # little breeze lines toward his face
+        base = p.opacity()
+        for i in range(2):
+            u = (t * 1.8 + i * 0.5) % 1.0
+            q = at.head(60 - 30 * u, -150 + 18 * i)
+            p.setOpacity(base * math.sin(math.pi * u) * 0.8)
+            p.setPen(_pen(C.STEAM_EDGE, 2.2))
+            p.drawLine(QPointF(q.x() - 7, q.y()), QPointF(q.x() + 7, q.y()))
+        p.setOpacity(base)
+
+
 # ----- layer -----------------------------------------------------------------
 
 class EffectLayer:
@@ -537,6 +572,7 @@ class EffectLayer:
             "sneeze": Sneeze,
             "fly": Fly,
             "tap": Tap,
+            "fan": Fan,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

@@ -18,6 +18,7 @@ from brain.lines import FACTS, JOKES, pick, pick_from
 from brain.focus import Focus
 from brain.voice_cmds import VoiceCommands
 from brain.productivity import HELP, Productivity
+from brain.stats_cmds import StatsCommands
 from brain.reply import Card, Reply  # noqa: F401  (Reply is part of this module's API)
 from data.memory import Memory
 from features.stores import Features
@@ -70,12 +71,15 @@ class CommandHandler:
         self.productivity = Productivity(self, self.features)
         self.focus = Focus(self, self.features)
         self.voice = VoiceCommands(self)
+        self.stats = StatsCommands(self)
+        self.system: Callable[[], object] = lambda: None             # set by the app: latest Snapshot
         self.voice_names: Callable[[], list[str]] = lambda: []      # set by the app
         self.ai_ready: Callable[[], bool] = lambda: False             # set by the app: key present
         self._unknowns = 0
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
             *self.voice.commands(),
             *self.focus.commands(),
+            *self.stats.commands(),
             *self.productivity.commands(),
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),
             (lambda t: bool(_NAME_ASK.search(t)), self._name_ask),

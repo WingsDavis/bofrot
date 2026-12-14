@@ -13,6 +13,7 @@ Eye styles
     sad       slanted tops, high inner corners
     tired     droopy half-lids
     spiral    spinning spirals (dizzy)      dots      three bouncing dots (thinking)
+    bars      tiny CPU / RAM / battery bars (system stats, from pose.bars)
 Mouth styles: smile, open, o, smirk, frown, talk ("" = none).
 """
 from __future__ import annotations
@@ -20,7 +21,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 
 from character import palette as C
 from character import rig as R
@@ -104,7 +105,7 @@ LIDS: dict[str, dict[int, QPainterPath]] = {
 }
 
 _SPIRAL = _spiral()
-NO_BLINK = {"squint", "happy", "closed", "spiral", "dots"}
+NO_BLINK = {"squint", "happy", "closed", "spiral", "dots", "bars"}
 
 _EYE_PEN = QPen(C.EYE, 5.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
 _LID_PEN = QPen(C.EYE, 3.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
@@ -127,6 +128,8 @@ def paint_face(p: QPainter, pose: Pose) -> None:
     dx, dy = _look(pose, face)
     if face == "dots":
         _paint_dots(p, pose.face_time)
+    elif face == "bars":
+        _paint_bars(p, pose.bars, pose.face_time)
     else:
         blink = max(0.0 if face in NO_BLINK else pose.blink, pose.face_squash)
         for side in (-1, 1):
@@ -178,6 +181,40 @@ def _paint_dots(p: QPainter, t: float) -> None:
     for i, x in enumerate((-20.0, 0.0, 20.0)):
         bounce = max(0.0, math.sin(t * 6.0 - i * 0.9))
         p.drawEllipse(QPointF(R.FACE_X + x, R.EYE_CY - 7 * bounce), 6.0, 6.0)
+
+
+_GOOD, _MID, _BAD = QColor("#7BD88F"), C.ORANGE, QColor("#F2644A")
+_BAR_PEN = QPen(C.EYE, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+
+
+def _paint_bars(p: QPainter, bars: tuple, t: float) -> None:
+    """Little level bars on the visor, filling up when they appear. The last can be a battery."""
+    if not bars:
+        return
+    n = len(bars)
+    w, h, gap = 13.0, 32.0, 25.0
+    top = R.EYE_CY - 20
+    grow = 1 - (1 - min(1.0, t / 0.7)) ** 3
+    font = p.font()
+    font.setPixelSize(9)
+    font.setBold(True)
+    p.setFont(font)
+    for i, (frac, label, good_high) in enumerate(bars):
+        x = R.FACE_X + (i - (n - 1) / 2) * gap - w / 2
+        frac = max(0.0, min(1.0, frac))
+        level = frac if not good_high else 1 - frac          # how worrying it is
+        color = _GOOD if level < 0.6 else _MID if level < 0.85 else _BAD
+        fill = (h - 4) * frac * grow
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        p.drawRoundedRect(QRectF(x + 2, top + h - 2 - fill, w - 4, fill), 1.5, 1.5)
+        p.setPen(_BAR_PEN)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(x, top, w, h), 3, 3)
+        if label == "B":                                     # battery nub
+            p.drawLine(QPointF(x + w / 2 - 2.5, top - 2.5), QPointF(x + w / 2 + 2.5, top - 2.5))
+        p.setPen(C.EYE)
+        p.drawText(QRectF(x - 4, top + h + 1, w + 8, 11), Qt.AlignmentFlag.AlignCenter, label)
 
 
 def _paint_mouth(p: QPainter, mouth: str, open_amount: float) -> None:

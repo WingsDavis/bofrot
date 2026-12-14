@@ -27,6 +27,7 @@ class Pose:
     arm_l: float = 0.0       # kept for timelines; the cut-out arms don't move
     arm_r: float = 0.0
     facing: int = 1          # 1 right, -1 left (mirrors the body)
+    bars: tuple = ()         # ((fraction 0..1, label, higher_is_better), ...) for the "bars" face
     turn: float = 0.0        # 0..1, turned half away (sulking): narrower, visor to the side
     sprite: str = ""         # a whole pose from the sheet ("" = the neutral puppet)
     face: str = "oval"       # eye style, see faces.py (puppet only)

@@ -463,6 +463,90 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Here's how often I nag you."],
     },
 
+    # ----- system stats and battery (stage 11) -------------------------------
+    "pc_status_fine": {
+        "chill": ["Your PC's doing fine. CPU at {cpu}%, memory at {ram}%.{battery}",
+                  "All good in here! CPU {cpu}%, RAM {ram}%.{battery}"],
+        "sass": ["Your PC is chilling. CPU {cpu}%, RAM {ram}%.{battery} Unlike some of us.",
+                 "CPU {cpu}%, RAM {ram}%.{battery} It's fine. I checked. You're welcome."],
+    },
+    "pc_status_busy": {
+        "chill": ["Your PC's working hard. CPU at {cpu}%, memory at {ram}%.{battery}",
+                  "It's a bit busy in here. CPU {cpu}%, RAM {ram}%.{battery} Maybe close a few things?"],
+        "sass": ["Your poor PC is sweating. CPU {cpu}%, RAM {ram}%.{battery} How many tabs is that?",
+                 "CPU {cpu}%, RAM {ram}%.{battery} Somebody's pushing it hard."],
+    },
+    "stats_unavailable": {
+        "chill": ["Hmm, I couldn't read your PC's stats just now. Try again in a second?"],
+        "sass": ["Give me a second, I'm still taking your PC's pulse."],
+    },
+    "battery_status": {
+        "chill": ["Battery's at {percent}%.{left}"],
+        "sass": ["{percent}% battery.{left} Plenty, for now."],
+    },
+    "battery_status_low": {
+        "chill": ["Battery's getting low, {percent}%.{left} Time to find the charger."],
+        "sass": ["Only {percent}% left.{left} Charger. Now. Please."],
+    },
+    "battery_status_critical": {
+        "chill": ["Battery's nearly empty, just {percent}%!{left} Please plug in!"],
+        "sass": ["{percent}%?! We're running on fumes!{left} Plug me in!"],
+    },
+    "battery_charging": {
+        "chill": ["Battery's at {percent}% and charging. Nice."],
+        "sass": ["{percent}% and charging. Look at us, being responsible."],
+    },
+    "battery_full": {
+        "chill": ["Battery's full and you're plugged in. All good!"],
+        "sass": ["Fully charged. I'm basically unstoppable."],
+    },
+    "battery_none": {
+        "chill": ["This PC doesn't seem to have a battery. It runs on the wall, so we're all good."],
+        "sass": ["No battery here. We live on wall power, baby."],
+    },
+    "cpu_status": {
+        "chill": ["The CPU's at {cpu}%. Ticking along nicely."],
+        "sass": ["CPU at {cpu}%. Moderately busy. Like me."],
+    },
+    "cpu_low": {
+        "chill": ["The CPU's only at {cpu}%. It's having a relaxed day."],
+        "sass": ["CPU at {cpu}%. It's basically napping."],
+    },
+    "cpu_high": {
+        "chill": ["The CPU's at {cpu}%. It's working really hard right now."],
+        "sass": ["CPU at {cpu}%! What are you making it do?"],
+    },
+    "ram_status": {
+        "chill": ["Memory's at {ram}%: {used} of {total} GB in use."],
+        "sass": ["{ram}% of your memory's in use. {used} of {total} GB. Not bad."],
+    },
+    "ram_high": {
+        "chill": ["Memory's at {ram}%: {used} of {total} GB. Closing a few apps or tabs might help."],
+        "sass": ["{ram}% memory used! {used} of {total} GB. Those browser tabs aren't going to close themselves."],
+    },
+    "battery_low": {
+        "chill": ["Your battery's down to {percent}%, {name}. Could you plug in the charger?",
+                  "Feeling a bit drained... battery's at {percent}%. Charger, please?"],
+        "sass": ["Battery's at {percent}%. I'm getting sleepy here. Charger, please!",
+                 "{percent}% battery. If I faint, it's on you."],
+    },
+    "battery_critical": {
+        "chill": ["Battery's at {percent}%! Plug in now, or save your work. Quick!",
+                  "Oh no, only {percent}% left! Please plug in before we go dark!"],
+        "sass": ["{percent}% BATTERY! THIS IS NOT A DRILL! Plug me in!",
+                 "Mayday, mayday! {percent}%! Save your work and find that charger!"],
+    },
+    "battery_saved": {
+        "chill": ["Ahh, power! Thank you, that feels much better.", "Plugged in. Phew, thank you!"],
+        "sass": ["Sweet, sweet electricity. You saved us.", "Charger found. Crisis averted, no thanks to the battery."],
+    },
+    "cpu_hot": {
+        "chill": ["Phew, your PC's working really hard. It's getting warm in here!",
+                  "The CPU's been flat out for a while. I'm fanning myself over here."],
+        "sass": ["Is it hot in here or is it just your CPU? Because it's your CPU.",
+                 "Your CPU's been maxed out for ages. I'm melting!"],
+    },
+
     # ----- moods, sleep, sulking, dizzy (stage 10) ---------------------------
     "wake_startled": {
         "chill": ["Huh?! Oh, it's you, {name}. I was just resting my eyes.", "Whoa! You're back! I wasn't asleep, promise.",
