@@ -463,6 +463,78 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Here's how often I nag you."],
     },
 
+    # ----- voice -------------------------------------------------------------
+    "voice_on": {
+        "chill": ["Okay, I'll talk out loud again!", "Voice on. Can you hear me?"],
+        "sass": ["Oh, now you want to hear me. Fine.", "Voice back on. You missed me."],
+    },
+    "voice_off": {
+        "chill": ["Okay, I'll keep quiet and just type.", "Going quiet. Text only from now."],
+        "sass": ["Fine. I'll just type. Silently. Judging.", "Muted. Your loss."],
+    },
+    "voice_stop": {
+        "chill": ["Okay."],
+        "sass": ["Fine."],
+    },
+    "voice_faster": {
+        "chill": ["Okay, a bit faster.", "Speeding up!"],
+        "sass": ["Faster? Keep up then.", "Fine, I'll rush."],
+    },
+    "voice_slower": {
+        "chill": ["Okay, I'll slow down.", "Slower it is."],
+        "sass": ["Slower. For you. Of course.", "Fine. Nice. And. Slow."],
+    },
+    "voice_limit": {
+        "chill": ["That's as far as I can go."],
+        "sass": ["That's my limit. Take it or leave it."],
+    },
+    "voice_changed": {
+        "chill": ["How's this? I'm using {name}'s voice now.", "New voice! This is {name}."],
+        "sass": ["New voice: {name}. Still me, though.", "{name}'s voice. Better? Don't answer that."],
+    },
+    "voice_only_one": {
+        "chill": ["I only have one voice on this PC. You can add more in Windows settings, under Time & language, Speech."],
+        "sass": ["This is the only voice I've got. Add more in Windows settings, under Time & language, Speech."],
+    },
+    "voices_show": {
+        "chill": ["Here are the voices I can use. Say \"use {name}\" to pick one."],
+        "sass": ["My voices. Say \"use {name}\" if you're picky."],
+    },
+    "voice_unavailable": {
+        "chill": ["I can't find a voice on this PC, so I'll keep typing."],
+        "sass": ["No voice available. I'm stuck typing."],
+    },
+    "wake_on": {
+        "chill": ["Okay! Say \"Hey Bofrot\" whenever you need me."],
+        "sass": ["Fine, I'll listen for \"Hey Bofrot\". Don't make it weird."],
+    },
+    "wake_off": {
+        "chill": ["Okay, I'll stop listening. Hold Ctrl+Space when you want to talk."],
+        "sass": ["Ears off. Hold Ctrl+Space if you need me."],
+    },
+    "wake_yes": {
+        "chill": ["Yes?", "I'm listening!", "Hmm?"],
+        "sass": ["What?", "Yes?", "You rang?"],
+    },
+    "heard_nothing": {
+        "chill": ["I didn't catch that. Try again?", "Sorry, I didn't hear anything."],
+        "sass": ["I heard nothing. Speak up.", "Was that a whisper? Try again."],
+    },
+    "voice_privacy": {
+        "chill": ["To understand you, Windows needs \"Online speech recognition\" switched on. "
+                  "I've opened the setting for you."],
+        "sass": ["Windows won't let me listen until you switch on \"Online speech recognition\". "
+                 "I opened the setting. Go on."],
+    },
+    "voice_no_mic": {
+        "chill": ["I can't hear anything. Is a microphone plugged in and allowed in Windows privacy settings?"],
+        "sass": ["No microphone? I can't read lips, you know."],
+    },
+    "voice_broken": {
+        "chill": ["My ears aren't working right now. You can still type to me."],
+        "sass": ["Something's wrong with my ears. Type it instead."],
+    },
+
     # ----- web ---------------------------------------------------------------
     "search": {
         "chill": ["Searching for \"{query}\"...", "Let's look that up!"],

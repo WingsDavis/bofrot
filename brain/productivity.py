@@ -414,6 +414,7 @@ HELP = Card("Things I can do", [
     ("Countdowns: countdown to my exam on Jan 20", False),
     ("Focus: start pomodoro, pause, how long left, stop pomodoro", False),
     ("Nudges: water every 45 minutes, stretch off, show nudges", False),
+    ("Voice: hold Ctrl+Space to talk, mute, faster, change your voice", False),
     ("Web: search cute robots, open youtube", False),
     ("Moods: roast me, motivate me, I'm tired", False),
     ("Modes: sass mode, chill mode", False),

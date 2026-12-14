@@ -1,1 +1,9 @@
 PySide6-Essentials>=6.10
+# Voice out: text to speech through Windows SAPI5
+pyttsx3>=2.99
+# Voice in: Windows speech recognition (WinRT)
+winrt-runtime>=3.0
+winrt-Windows.Foundation>=3.0
+winrt-Windows.Foundation.Collections>=3.0
+winrt-Windows.Globalization>=3.0
+winrt-Windows.Media.SpeechRecognition>=3.0

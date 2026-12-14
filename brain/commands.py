@@ -16,6 +16,7 @@ from typing import Callable
 
 from brain.lines import FACTS, JOKES, pick, pick_from
 from brain.focus import Focus
+from brain.voice_cmds import VoiceCommands
 from brain.productivity import HELP, Productivity
 from brain.reply import Card, Reply  # noqa: F401  (Reply is part of this module's API)
 from data.memory import Memory
@@ -63,7 +64,10 @@ class CommandHandler:
         self.features = features or Features()          # in-memory unless the app passes saved ones
         self.productivity = Productivity(self, self.features)
         self.focus = Focus(self, self.features)
+        self.voice = VoiceCommands(self)
+        self.voice_names: Callable[[], list[str]] = lambda: []      # set by the app
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
+            *self.voice.commands(),
             *self.focus.commands(),
             *self.productivity.commands(),
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),

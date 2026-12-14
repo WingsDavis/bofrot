@@ -57,6 +57,7 @@ class SpeechBubble(QWidget):
         self._typer = QTimer(self)
         self._typer.setSingleShot(True)
         self._typer.timeout.connect(self._type_next)
+        self._pinned = False
         self._hider = QTimer(self)
         self._hider.setSingleShot(True)
         self._hider.timeout.connect(self.dismiss)
@@ -83,6 +84,28 @@ class SpeechBubble(QWidget):
         self.raise_()
         self.typing_started.emit()
         self._typer.start(60)
+
+    def show_now(self, text: str) -> None:
+        """Show `text` at once, no typing, until replaced (what he's hearing)."""
+        self._fade.stop()
+        self._typer.stop()
+        self._hider.stop()
+        self._text, self._sticky = text, True
+        self._shown = len(text)
+        self._layout_text()
+        self._place()
+        self.setWindowOpacity(1.0)
+        self.show()
+        self.raise_()
+        self.update()
+
+    def pin(self, on: bool) -> None:
+        """While pinned (he's still speaking) the bubble doesn't time out."""
+        self._pinned = on
+        if on:
+            self._hider.stop()
+        elif self.isVisible() and not self.typing and not self._sticky:
+            self._hider.start(2000)
 
     def point_at(self, above: QPoint, head: QPoint, half_w: int) -> None:
         """Where the tail points: just above Bofrot's head, or at the side of his
@@ -119,7 +142,7 @@ class SpeechBubble(QWidget):
         self.update()
         if self._shown >= len(self._text):
             self.typing_finished.emit()
-            if not self._sticky:
+            if not self._sticky and not self._pinned:
                 self._hider.start(self._read_time_ms())
             return
         ch = self._text[self._shown - 1]

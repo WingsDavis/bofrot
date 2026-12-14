@@ -18,6 +18,10 @@ DEFAULTS: dict[str, Any] = {
     "accessory": None,
     "sounds": True,           # dings for reminders (settings window in stage 12)
     "nudges": {"water": 60, "stretch": 60},   # minutes between nudges; 0 or less = off
+    "voice_out": True,        # read every bubble aloud
+    "voice_id": None,         # a SAPI voice id; None = Windows' default voice
+    "voice_rate": 185,        # words per minute
+    "wake_word": False,       # listen all the time for "Hey Bofrot"
 }
 
 

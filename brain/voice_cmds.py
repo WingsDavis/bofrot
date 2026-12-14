@@ -1,0 +1,72 @@
+"""Stage 8 commands: his voice and his ears.
+
+These only decide what was asked; the app carries it out through the reply's
+action, because the voices live on the speech thread:
+  voice:on, voice:off, voice:stop, voice:faster, voice:slower, voice:next,
+  voice:use:<name>, voice:list, wake:on, wake:off
+"""
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING
+
+from brain.reply import Reply
+
+if TYPE_CHECKING:
+    from brain.commands import CommandHandler
+
+_THING = r"(?:your |the )?(?:voice|speech|talking|text to speech)"
+_OFF = re.compile(rf"^(?:mute(?: yourself)?|be quiet|go quiet|stop talking(?: out loud)?|don'?t talk(?: out loud)?"
+                  rf"|(?:turn |switch )?off {_THING}|(?:turn |switch )?{_THING} off|disable {_THING}"
+                  rf"|stop speaking|no voice|text only|quiet mode)$")
+_ON = re.compile(rf"^(?:unmute(?: yourself)?|talk out loud|speak out loud|speak up|say it out loud|use your voice"
+                 rf"|(?:turn |switch )?on {_THING}|(?:turn |switch )?{_THING} on|enable {_THING})$")
+_STOP = re.compile(r"^(?:stop|shh+|hush|quiet|enough|okay stop|ok stop)$")
+_FASTER = re.compile(r"^(?:talk|speak|go|say it)?\s*(?:a (?:bit|little) )?(?:faster|quicker)(?: please)?$"
+                     r"|^speed up$")
+_SLOWER = re.compile(r"^(?:talk|speak|go|say it)?\s*(?:a (?:bit|little) )?(?:slower|more slowly|slowly)(?: please)?$"
+                     r"|^slow down$")
+_NEXT = re.compile(r"^(?:change|switch|swap) (?:your |the )?voice$|^(?:try |use )?(?:a |another |a different )"
+                   r"(?:voice)$|^next voice$|^different voice$")
+_USE = re.compile(r"^(?:use|switch to|change to|try|talk (?:like|as)|sound like)\s+(?:the\s+)?(?P<name>[a-z]+)"
+                  r"(?:'s)?(?:\s+voice)?$")
+_LIST = re.compile(r"^(?:what|which) voices (?:do you have|are there|can you do|can you use)\??$"
+                   r"|^(?:list|show)(?: me)? (?:your |the )?voices$|^voices$")
+_WAKE_ON = re.compile(r"^(?:listen for (?:hey )?bofrot|(?:turn |switch )?on (?:the )?wake word|wake word on"
+                      r"|start listening(?: for me)?|always listen|listen to me all the time|hands free(?: mode)?(?: on)?)$")
+_WAKE_OFF = re.compile(r"^(?:stop listening(?: for me)?|(?:turn |switch )?off (?:the )?wake word|wake word off"
+                       r"|don'?t listen(?: to me)?|stop listening for (?:hey )?bofrot|hands free(?: mode)? off)$")
+
+
+class VoiceCommands:
+    def __init__(self, h: "CommandHandler") -> None:
+        self.h = h
+
+    def commands(self) -> list:
+        return [
+            (lambda t: _OFF.match(t) is not None, lambda t, raw: self._act("voice_off", "voice:off")),
+            (lambda t: _ON.match(t) is not None, lambda t, raw: self._act("voice_on", "voice:on", "happy")),
+            (lambda t: _STOP.match(t) is not None, lambda t, raw: self._act("voice_stop", "voice:stop")),
+            (lambda t: _FASTER.match(t) is not None, lambda t, raw: self._act("voice_faster", "voice:faster")),
+            (lambda t: _SLOWER.match(t) is not None, lambda t, raw: self._act("voice_slower", "voice:slower")),
+            (lambda t: _NEXT.match(t) is not None, lambda t, raw: self._act("voice_changed", "voice:next", "happy")),
+            (lambda t: _LIST.match(t) is not None, lambda t, raw: self._act("voices_show", "voice:list", "happy")),
+            (lambda t: _WAKE_ON.match(t) is not None, lambda t, raw: self._act("wake_on", "wake:on", "listening")),
+            (lambda t: _WAKE_OFF.match(t) is not None, lambda t, raw: self._act("wake_off", "wake:off")),
+            (self._is_voice_name, self._use),
+        ]
+
+    def _act(self, key: str, action: str, expression: str | None = None) -> Reply:
+        # No text yet: the app does the action, then picks the line (it knows the voice's name).
+        return Reply("", expression, action, line=key)
+
+    def _is_voice_name(self, t: str) -> bool:
+        m = _USE.match(t)
+        if not m:
+            return False
+        names = [n.lower() for n in self.h.voice_names()]
+        return any(n.split()[0] == m.group("name") for n in names)
+
+    def _use(self, t: str, raw: str) -> Reply:
+        name = _USE.match(t).group("name")
+        return self._act("voice_changed", f"voice:use:{name}", "happy")

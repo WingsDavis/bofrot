@@ -1,0 +1,147 @@
+"""Bofrot's voice: text to speech with pyttsx3 (Windows SAPI5), on its own thread.
+
+pyttsx3's own run loop can't be interrupted cleanly, so the worker thread owns
+the pyttsx3 engine (which sets up the voice and rate) and speaks through its
+SAPI voice asynchronously. A new line cuts off the old one, and `stop()` goes
+quiet at once. The UI thread only ever puts commands on a queue.
+
+Signals (`started`, `finished`) carry the id passed to `say`, so the app can
+keep his mouth moving exactly as long as he's speaking.
+"""
+from __future__ import annotations
+
+import html
+import queue
+import re
+import threading
+from dataclasses import dataclass
+
+from PySide6.QtCore import QObject, Signal
+
+# SAPI SpeechVoiceSpeakFlags
+_ASYNC, _PURGE, _XML = 1, 2, 8
+_DONE = 1                          # SpeechRunState.SRSEDone
+
+DEFAULT_RATE = 185                 # words per minute
+PITCH = 3                          # SAPI pitch, -10..10: a touch higher, he's small
+
+
+@dataclass
+class VoiceInfo:
+    id: str
+    name: str
+
+
+def speakable(text: str) -> str:
+    """Tidy a bubble line for reading aloud."""
+    t = text.replace("…", "...")
+    t = re.sub(r"(?<=\d)\s*\*\s*(?=\d)", " times ", t)
+    t = re.sub(r"(?<=\d)\s*[x×]\s*(?=\d)", " times ", t)
+    t = re.sub(r"(?<=\d)\s*/\s*(?=\d)", " divided by ", t)
+    t = re.sub(r"(?<=\d)\s*\^\s*(?=\d)", " to the power of ", t)
+    t = re.sub(r"\s=\s", " equals ", t)
+    t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)            # 1,024 -> 1024
+    t = t.replace("✓", "").replace('"', "")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def friendly_name(name: str) -> str:
+    """'Microsoft Hazel Desktop - English (Great Britain)' -> 'Hazel (Great Britain)'."""
+    m = re.match(r"(?:Microsoft\s+)?(\w+)(?:\s+Desktop)?(?:\s*-\s*\w+\s*\(([^)]+)\))?", name)
+    if not m:
+        return name
+    return f"{m.group(1)} ({m.group(2)})" if m.group(2) else m.group(1)
+
+
+class Speaker(QObject):
+    started = Signal(int)
+    finished = Signal(int)            # also sent when a line is cut off
+    ready = Signal(list)              # list[VoiceInfo], once the engine is up
+    failed = Signal(str)
+
+    def __init__(self, voice_id: str | None = None, rate: int = DEFAULT_RATE) -> None:
+        super().__init__()
+        self._q: queue.Queue = queue.Queue()
+        self.voices: list[VoiceInfo] = []
+        self.available = True
+        self._q.put(("config", voice_id, rate))
+        self._thread = threading.Thread(target=self._run, name="bofrot-tts", daemon=True)
+        self._thread.start()
+
+    # ----- called from the UI thread ----------------------------------------------------
+    def say(self, text: str, sid: int) -> None:
+        text = speakable(text)
+        if text:
+            self._q.put(("say", text, sid))
+
+    def stop(self) -> None:
+        self._q.put(("stop",))
+
+    def set_voice(self, voice_id: str | None) -> None:
+        self._q.put(("config", voice_id, None))
+
+    def set_rate(self, rate: int) -> None:
+        self._q.put(("config", None, rate))
+
+    def shutdown(self) -> None:
+        self._q.put(("quit",))
+
+    # ----- the worker thread --------------------------------------------------------------
+    def _run(self) -> None:
+        try:
+            import comtypes
+            import pythoncom
+            import pyttsx3
+            comtypes.CoInitialize()
+            engine = pyttsx3.init("sapi5")
+            sapi = engine.proxy._driver._tts            # the SAPI SpVoice pyttsx3 set up
+            self.voices = [VoiceInfo(v.id, friendly_name(v.name)) for v in engine.getProperty("voices")]
+        except Exception as e:                           # no SAPI, no voices, no comtypes...
+            self.available = False
+            self.failed.emit(f"{type(e).__name__}: {e}")
+            return
+        self.ready.emit(list(self.voices))
+
+        speaking: int | None = None                      # id of the line being spoken
+        while True:
+            try:
+                cmd = self._q.get(timeout=0.03) if speaking is not None else self._q.get()
+            except queue.Empty:
+                cmd = None
+            try:
+                if cmd is not None:
+                    kind = cmd[0]
+                    if kind == "quit":
+                        sapi.Speak("", _ASYNC | _PURGE)
+                        break
+                    if kind == "config":
+                        _, voice_id, rate = cmd
+                        if voice_id and any(v.id == voice_id for v in self.voices):
+                            engine.setProperty("voice", voice_id)
+                        if rate:
+                            engine.setProperty("rate", int(rate))
+                    elif kind in ("say", "stop"):
+                        if speaking is not None:
+                            sapi.Speak("", _ASYNC | _PURGE)
+                            self.finished.emit(speaking)
+                            speaking = None
+                        if kind == "say":
+                            _, text, sid = cmd
+                            xml = f'<pitch absmiddle="{PITCH}">{html.escape(text, quote=False)}</pitch>'
+                            sapi.Speak(xml, _ASYNC | _PURGE | _XML)
+                            speaking = sid
+                            self.started.emit(sid)
+                if speaking is not None:
+                    pythoncom.PumpWaitingMessages()
+                    if sapi.Status.RunningState == _DONE:
+                        self.finished.emit(speaking)
+                        speaking = None
+            except Exception as e:                       # keep the voice thread alive
+                print(f"Bofrot: speech error: {e}")
+                if speaking is not None:
+                    self.finished.emit(speaking)
+                    speaking = None
+        try:
+            comtypes.CoUninitialize()
+        except Exception:
+            pass

@@ -27,6 +27,7 @@ from ui.hotkeys import Hotkeys
 from ui.menu import BofrotMenu
 from ui.pet_window import PetWindow
 from ui.tray import Tray, make_icon
+from voice.controller import VoiceController
 
 CHAT_HOTKEY = "ctrl+shift+b"
 ALERT_GROW = 1.25          # how much bigger he gets when a reminder goes off
@@ -67,8 +68,9 @@ class BofrotApp:
         # Talking: the bubble types, he animates "talking", then shows the
         # reply's expression. A newer line always replaces an older one.
         self.bubble = SpeechBubble()
-        self.bubble.typing_finished.connect(self._done_talking)
+        self.bubble.typing_finished.connect(self._typed)
         self.bubble.dismissed.connect(self._end_alert)
+        self.bubble.dismissed.connect(self._bubble_dismissed)
         self.card = ListCard()
         self.chat = ChatInput()
         self.chat.submitted.connect(self.handle_text)
@@ -98,6 +100,7 @@ class BofrotApp:
 
         self.hotkeys = Hotkeys()
         self.hotkeys.register(CHAT_HOTKEY, self.toggle_chat)
+        self.voice = VoiceController(self)      # speaking, push-to-talk, wake word
 
         self.menu = BofrotMenu(self)
         self.tray = Tray(icon, self.menu, self.toggle_visible)
@@ -168,7 +171,8 @@ class BofrotApp:
     # ----- talking ---------------------------------------------------------
     def say(self, text: str, expression: str | None = None, hold: float = 4.0,
             lead: str | None = None, sticky: bool = False,
-            then: Callable[[], None] | None = None, then_ms: int = 0, alert: bool = False) -> None:
+            then: Callable[[], None] | None = None, then_ms: int = 0, alert: bool = False,
+            speak: bool = True) -> None:
         """Bofrot says `text` in his bubble, animating "talking" while it types.
 
         lead: expression flashed first (e.g. surprised when poked).
@@ -186,16 +190,43 @@ class BofrotApp:
         self._after_talk = (expression, hold, then, then_ms)
         if lead:
             self.animator.express(lead, hold=3.0)
-            QTimer.singleShot(550, lambda: self._start_talking(sid, text, sticky))
+            QTimer.singleShot(550, lambda: self._start_talking(sid, text, sticky, speak))
         else:
-            self._start_talking(sid, text, sticky)
+            self._start_talking(sid, text, sticky, speak)
 
-    def _start_talking(self, sid: int, text: str, sticky: bool) -> None:
+    def _start_talking(self, sid: int, text: str, sticky: bool, speak: bool = True) -> None:
         if sid != self._say_id:
             return                         # a newer line took over
         self._follow()
         self.bubble.say(text, sticky)
         self.animator.express("talking")
+        if speak and self.voice.speak(text, sid):
+            self.bubble.pin(True)          # stay up while he's still speaking
+        elif self.voice.speaking_sid is not None:
+            self.voice.stop()              # a silent line still cuts off the old one
+
+    def _typed(self) -> None:
+        """The bubble finished typing; he stops talking once his voice has too."""
+        if self.voice.speaking_sid != self._say_id:
+            self._done_talking()
+
+    def speech_done(self, sid: int) -> None:
+        self.bubble.pin(False)
+        if sid == self._say_id and not self.bubble.typing:
+            self._done_talking()
+
+    def _bubble_dismissed(self) -> None:
+        if self.voice.speaking_sid is not None:
+            self.voice.stop()              # clicked away: stop reading it out
+
+    def show_heard(self, text: str) -> None:
+        """Show what he's hearing, straight away (no typing, no voice)."""
+        self._say_id += 1                  # anything pending is out of date
+        self._after_talk = (None, 0.0, None, 0)
+        if not self.pet.isVisible():
+            self.toggle_visible()
+        self._follow()
+        self.bubble.show_now(text)
 
     def _done_talking(self) -> None:
         expression, hold, then, then_ms = self._after_talk
@@ -213,6 +244,11 @@ class BofrotApp:
 
     def act(self, reply: Reply) -> None:
         """Carry out a reply: say it, and do whatever it asks."""
+        if reply.action and reply.action.startswith(("voice:", "wake:")):
+            self.voice.do(reply)
+            if reply.action in ("voice:off", "voice:stop"):
+                self.say(reply.text, reply.expression, speak=False)
+                return
         if reply.action and reply.action.startswith("mode:"):
             self.set_mode(reply.action.split(":", 1)[1])
         if reply.hop:
@@ -392,6 +428,7 @@ class BofrotApp:
         self.settings.set("position", [a.x(), a.y()], save=False)
         self.settings.save()
         self.hotkeys.unregister_all()
+        self.voice.shutdown()
         self.bubble.hide_now()
         self.card.hide()
         self.badge.hide()

@@ -2,7 +2,7 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 7 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 8 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -16,12 +16,15 @@ right-click menu. You can chat with him: he answers in a comic speech bubble, ty
 out while he talks. He is also useful: a calculator, reminders, notes, a to-do list,
 countdowns, web search and site shortcuts, all saved between runs. He runs Pomodoro focus
 sessions with a little timer beside him, and nudges you to drink water and stretch.
+He talks out loud and you can talk to him: hold Ctrl+Space, click the mic in the chat box,
+or say "Hey Bofrot".
 
 ## Requirements
 
 - Windows 10 or 11
 - Python 3.11 or newer
-- About 400 MB of free disk space for the dependencies (PySide6-Essentials)
+- About 430 MB of free disk space for the dependencies (PySide6-Essentials, pyttsx3, WinRT speech)
+- A microphone, if you want to talk to him
 
 ## Setup
 
@@ -74,6 +77,38 @@ Use `pythonw main.py` to run without a console window.
 | `who made you`, `are you real`, `how are you` | small talk |
 | `help` | holds up a card listing what he can do |
 | `bye` | waves goodbye and quits |
+
+### Voice
+
+He reads every bubble out loud while it types (Windows' built-in voices, through pyttsx3),
+and his mouth keeps moving exactly as long as he's speaking. A new line cuts off the old
+one; clicking the bubble stops him.
+
+**Talking to him:**
+- **Hold Ctrl+Space** anywhere, speak, and let go. What he hears shows up live in his
+  bubble, then goes through the same commands as typing.
+- **Click the mic** in the chat box: he listens until you pause.
+- **"Hey Bofrot"** (off by default; turn it on in the right-click menu under Voice, or say
+  "listen for hey Bofrot"). He also accepts close mishearings like "hey bow frot" and
+  "hey bofrat". He perks up and says "Yes?"; then say what you want.
+- While listening he shows the listening pose, with a glowing antenna and sound waves.
+
+Understanding free speech uses Windows' speech recognition, which needs **Settings >
+Privacy & security > Speech > Online speech recognition** switched on. That setting
+sends your speech to Microsoft to turn it into text. The first time you talk to him with
+it off, he tells you and opens that page. The "Hey Bofrot" wake word uses a small offline
+word list and works without it.
+
+| Try | He... |
+|---|---|
+| `mute`, `be quiet`, `voice off` / `voice on`, `unmute` | stops or starts talking out loud |
+| `stop` | stops the current sentence |
+| `talk faster`, `slow down` | changes his speed |
+| `change your voice`, `use Zira`, `what voices do you have` | switches between the Windows voices installed |
+| `listen for hey Bofrot`, `stop listening` | turns the wake word on or off |
+
+The right-click menu has a **Voice** submenu with the same options. More voices can be
+added in Windows under Settings > Time & language > Speech.
 
 ### Getting things done
 
@@ -194,12 +229,13 @@ character/         sprites (artwork + measurements), rig (pose values), renderer
                    faces (eyes + mouths), expressions, effects, palette
 ui/                pet window, speech bubble, list card, timer badge, chat box, hotkeys,
                    tray, menu
-brain/             commands (text -> reply), productivity and focus commands, lines
+brain/             commands (text -> reply), productivity, focus and voice commands, lines
 features/          calculator, time/date parser, saved lists (reminders, notes, to-dos,
                    countdowns), Pomodoro timer, nudges, idle detection, sounds
 data/              JSON storage, settings, memory
-tests/             unit tests (commands, calculator, time parser, productivity, focus)
-voice/             filled in by later stages
+tests/             unit tests (commands, calculator, time parser, productivity, focus, voice)
+voice/             text to speech (tts), speech recognition (listener), and the glue
+                   (controller: push-to-talk, wake word, voice commands)
 assets/references/ character reference sheets
 assets/sprites/    Bofrot cut out of the sheets (generated)
 tools/             build_sprites.py (re-cuts the sprites)
