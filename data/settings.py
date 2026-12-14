@@ -1,0 +1,42 @@
+"""User settings, persisted to %APPDATA%\\Bofrot\\settings.json."""
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+from data.storage import load_json, save_json
+
+FILE = "settings.json"
+
+# Character height in screen pixels, antenna tip to feet.
+SIZES = {"small": 90, "medium": 140, "large": 200}
+
+DEFAULTS: dict[str, Any] = {
+    "size": "medium",
+    "mode": "chill",          # "chill" | "sass"
+    "position": None,         # [x, y] of Bofrot's feet in screen coords
+    "accessory": None,
+}
+
+
+class Settings:
+    def __init__(self) -> None:
+        stored = load_json(FILE, {})
+        self._data = copy.deepcopy(DEFAULTS)
+        if isinstance(stored, dict):
+            self._data.update({k: v for k, v in stored.items() if k in DEFAULTS})
+
+    def get(self, key: str) -> Any:
+        return self._data.get(key, DEFAULTS.get(key))
+
+    def set(self, key: str, value: Any, save: bool = True) -> None:
+        self._data[key] = value
+        if save:
+            self.save()
+
+    def save(self) -> None:
+        save_json(FILE, self._data)
+
+    @property
+    def size_px(self) -> int:
+        return SIZES.get(self.get("size"), SIZES["medium"])
