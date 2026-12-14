@@ -2,7 +2,7 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 9 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 10 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -199,6 +199,42 @@ hides itself after a few seconds; click it to close it sooner.
 
 You can start with his name too: "hey Bofrot, what time is it?"
 
+### Moods and his own little life
+
+Bofrot has a mood, from grumpy to over the moon. It goes up when you pat him (a click),
+chat, compliment him, tick off tasks and finish Pomodoros. It goes down when you insult
+him, poke him over and over, fling him around, or ignore him for a long time while you're
+at the PC. Time away from the PC doesn't count as ignoring him. Left alone, his mood
+drifts back to content. It's saved between runs.
+
+His mood changes:
+- **His resting face:** a little smile when he's great, droopy eyes when he's low, a frown
+  when he's grumpy.
+- **How bouncy he is:** hops and squishes get bigger when he's happy and smaller when he's
+  grumpy.
+- **His random lines:** every 20 to 40 minutes while you're at the PC he says something to
+  match his mood.
+- **His idle antics:** a happy Bofrot fidgets more and picks the fun ones.
+
+**Idle antics:** every 2 to 5 minutes, when nothing else is going on, he does one of:
+looking around, stretching, waving, juggling sparks, sneezing, chasing a fly, or tapping
+his visor until it reboots.
+
+**Sleep:** after 10 minutes with no mouse or keyboard, he lies down and snoozes (Zzz) at a
+low frame rate. He wakes up startled when you come back, or when you click him. A reminder,
+the wake word or the chat box wakes him quietly. He stays awake during a focus session.
+
+**Sulking:** ignore him for about 45 minutes while you're using the PC (less if he's
+already low) and he sits down with his back half-turned under a little storm cloud. Click
+him, chat to him or drag him and he forgives you.
+
+**Pokes:** a few clicks are pats. Lots of clicks in a row make him annoyed, then angry.
+
+**Dizzy:** drag him around fast and he's dizzy (spiral eyes, circling stars) for a moment
+after you drop him.
+
+**Hover:** leave the mouse over him for a second and he waves.
+
 ### Personality modes
 
 - **Chill:** calm, warm and encouraging.
@@ -218,10 +254,12 @@ The animation loop adapts its frame rate so Bofrot costs almost nothing when idl
 | active | hopping, being dragged, wobbling | 60 fps |
 | light | eyes, blinks, talking, effects (Zzz runs at 15 fps) | 15-30 fps |
 | calm | only breathing | ~10 fps |
+| asleep | sleeping (any of the above, capped) | 10 fps |
 
 In light and calm states the body is one of 32 breathing poses per expression, each
 rendered once and reused from a cache; only the face and effects are drawn live. Measured on a 12-core machine at
 150% display scaling: about 0.4% total CPU when idle, under 1% with effects running.
+Asleep: about 0.3% total CPU. His mood, antics and sleep checks run on a 2-second timer.
 Nothing animates while he is hidden.
 
 ## Artwork
@@ -257,15 +295,16 @@ main.py            entry point (single-instance lock, Qt app)
 app.py             wires window, tray, menu and settings together
 character/         sprites (artwork + measurements), rig (pose values), renderer,
                    animator (frame loop), tween (timelines), physics (springs),
-                   faces (eyes + mouths), expressions, effects, palette
+                   faces (eyes + mouths), expressions, effects, palette, antics (idle
+                   moves), life (mood, sleep, sulking, dizzy, hover)
 ui/                pet window, speech bubble, list card, timer badge, chat box, hotkeys,
                    tray, menu
 brain/             commands (text -> reply), productivity, focus and voice commands, lines,
                    AI brain (ai, ai_worker) and key encryption (secrets)
 features/          calculator, time/date parser, saved lists (reminders, notes, to-dos,
-                   countdowns), Pomodoro timer, nudges, idle detection, sounds
+                   countdowns), Pomodoro timer, nudges, mood, idle detection, sounds
 data/              JSON storage, settings, memory
-tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI)
+tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI, mood)
 voice/             text to speech (tts), speech recognition (listener), and the glue
                    (controller: push-to-talk, wake word, voice commands)
 assets/references/ character reference sheets

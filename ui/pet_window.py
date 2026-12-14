@@ -36,6 +36,7 @@ class PetWindow(QWidget):
     drag_started = Signal()
     moved = Signal(QPoint)  # new feet anchor, emitted when a drag ends
     geometry_moved = Signal()  # any move (drags included), for things that follow him
+    hovered = Signal(bool)     # the mouse came in (True) or left (False)
 
     def __init__(self, size_px: int, pose: Pose | None = None) -> None:
         super().__init__(None)
@@ -201,6 +202,12 @@ class PetWindow(QWidget):
         self._press_global = None
         self._dragging = False
         self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def enterEvent(self, _e) -> None:
+        self.hovered.emit(True)
+
+    def leaveEvent(self, _e) -> None:
+        self.hovered.emit(False)
 
     def mouseDoubleClickEvent(self, e: QMouseEvent) -> None:
         if e.button() != Qt.MouseButton.LeftButton or not self.hit(e.position()):

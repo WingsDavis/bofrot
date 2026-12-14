@@ -21,6 +21,7 @@ from data.settings import Settings
 from features import pomodoro as P
 from features import sound
 from features.idle import user_idle_seconds
+from character.life import Life
 from features.stores import Features
 from ui.bubble import SpeechBubble
 from ui.card import ListCard
@@ -73,7 +74,7 @@ class BofrotApp:
         self.pet.clicked.connect(self._clicked)
         self.pet.double_clicked.connect(self.open_chat)
         self.pet.geometry_moved.connect(self._follow)
-        self.pet.drag_started.connect(lambda: self.animator.set_dragging(True))
+        self.pet.drag_started.connect(self._drag_started)
         self.pet.moved.connect(self._dropped)
         self.pet.context_menu_requested.connect(self._show_menu)
 
@@ -114,6 +115,10 @@ class BofrotApp:
         self.hotkeys.register(CHAT_HOTKEY, self.toggle_chat)
         self.voice = VoiceController(self)      # speaking, push-to-talk, wake word
 
+        # Mood, idle antics, sleeping, sulking, dizzy.
+        self.life = Life(self)
+        self.pet.hovered.connect(self.life.hovered)
+
         self.menu = BofrotMenu(self)
         self.tray = Tray(icon, self.menu, self.toggle_visible)
 
@@ -133,9 +138,14 @@ class BofrotApp:
             return self.pet.clamp_anchor(QPoint(int(saved[0]), int(saved[1])))
         return self.pet.default_anchor()
 
+    def _drag_started(self) -> None:
+        self.animator.set_dragging(True)
+        self.life.drag_started()
+
     def _dropped(self, anchor: QPoint) -> None:
         self.animator.set_dragging(False)
         self.settings.set("position", [anchor.x(), anchor.y()])
+        self.life.dropped()
 
     def _show_menu(self, pos: QPoint) -> None:
         self.menu.popup(pos)
@@ -195,6 +205,7 @@ class BofrotApp:
             return
         if not self.pet.isVisible():
             self.toggle_visible()
+        self.life.before_talking()
         if self._alerting and not alert:
             self._end_alert()              # talking to him counts as seeing the reminder
         self._say_id += 1
@@ -253,7 +264,11 @@ class BofrotApp:
 
     def handle_text(self, text: str) -> None:
         """Typed and spoken input both go through the command handler."""
+        self.life.attention()
+        self.life.mood_event("chat")
         reply = self.commands.handle(text)
+        if reply.mood:
+            self.life.mood_event(reply.mood)
         if reply.ai_query:
             self._ask_ai(reply.ai_query, text)
             return
@@ -353,7 +368,7 @@ class BofrotApp:
     def _refresh_pomodoro(self) -> None:
         """Show or hide the timer, and sit quietly while focusing."""
         pomo = self.features.pomodoro
-        self.animator.set_base_expression("chill" if pomo.focusing else "neutral")
+        self.life.refresh_base()                    # sits quietly ("chill") while focusing
         if pomo.running and self.pet.isVisible():
             self._update_badge()
             self.badge.show()
@@ -385,6 +400,7 @@ class BofrotApp:
         if self.settings.get("sounds"):
             sound.ding()
         if event in (P.FOCUS_DONE, P.FOCUS_DONE_LONG):
+            self.life.mood_event("pomodoro")
             self.say(text, "celebrating", hold=6.0)
             self.animator.hop(40)
             QTimer.singleShot(900, lambda: self.animator.hop(30))
@@ -392,6 +408,7 @@ class BofrotApp:
             self.say(text, "chill", hold=3.0, lead="excited")
             self.animator.hop(30)
         else:
+            self.life.mood_event("pomodoro_cycle")
             self.say(text, "happy", hold=5.0)
             self.animator.hop(30)
 
@@ -466,12 +483,15 @@ class BofrotApp:
 
     def _clicked(self) -> None:
         self.voice.end_conversation()
+        if self.life.clicked():
+            return                                        # woke him, unsulked him, or annoyed him
         if self.features.pomodoro.focusing:
             self.say(self.commands.focus.click_text())    # he stays seated, but answers
             return
         self.say(pick("click", self.settings.get("mode")), lead="surprised")
 
     def open_chat(self) -> None:
+        self.life.attention()
         if not self.pet.isVisible():
             self.toggle_visible()
         self._follow()
@@ -503,6 +523,7 @@ class BofrotApp:
         # Qt has already closed the windows by now, but pos() is still valid.
         a = self.pet.anchor()
         self.settings.set("position", [a.x(), a.y()], save=False)
+        self.settings.set("mood", round(self.life.mood.value, 1), save=False)
         self.settings.save()
         self.hotkeys.unregister_all()
         self.voice.shutdown()

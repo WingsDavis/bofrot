@@ -55,7 +55,10 @@ EXPR_CHANNELS = {
     "arm_l": (150, 14, 0.1), "arm_r": (150, 14, 0.1),
     "lean": (150, 15, 0.05), "head_tilt": (160, 14, 0.05),
     "head_dy": (180, 16, 0.05), "squash": (200, 16, 0.001),
+    "turn": (90, 13, 0.003),
 }
+INTERRUPTS = {"talking", "listening", "thinking", "dizzy", "sleeping", "sulk", "angry", "grumpy"}
+SLEEP_MS = 100          # asleep: at most 10 fps (spec: lower the frame rate)
 CURSOR_IDLE_LOOK_BACK = 6.0  # s of a still cursor before he looks at you
 
 
@@ -126,6 +129,14 @@ class Animator(QObject):
         self._last_eyes: tuple = ()
         self._level = "active"
 
+        # Stage 10
+        self.bounce = 1.0                 # mood: how springy hops and pokes are
+        self.sleepy = False               # asleep: cap the frame rate
+        self.drag_speed = 0.0             # smoothed drag speed, design units/s
+        self.drag_peak = 0.0              # fastest during the current/last drag
+        self._ch: dict[str, float] = {}
+        self.antic_serial = 0             # bumped when something interrupts an antic
+
     # ----- control --------------------------------------------------------
     def now(self) -> float:
         return self._clock.elapsed() / 1000.0
@@ -153,6 +164,8 @@ class Animator(QObject):
         """Switch expression. With `hold`, go to `then` (default base) after that many s."""
         e = EXPRESSIONS[name]
         now = self.now()
+        if name in INTERRUPTS:
+            self.interrupt()
         for ch, (old, spring) in self._expr.items():
             new = e.body.get(ch, 0.0)
             spring.x += old - new              # keep the value continuous
@@ -167,6 +180,10 @@ class Animator(QObject):
         self._expr_revert = then or self.base_expression
         self._wake()
 
+    def interrupt(self) -> None:
+        """Cancel the later steps of an idle antic (its moves just finish, so nothing snaps)."""
+        self.antic_serial += 1
+
     def set_base_expression(self, name: str) -> None:
         """The resting expression (e.g. sitting quietly during a focus session)."""
         old, self.base_expression = self.base_expression, name
@@ -179,6 +196,7 @@ class Animator(QObject):
     # ----- actions ---------------------------------------------------------
     def squish(self, strength: float = 1.0) -> None:
         """A quick squash with a wobbly rebound (clicks, pokes)."""
+        strength *= self.bounce
         self.squash.kick(-3.2 * strength)
         self.head.kick(40 * strength)
         self.antenna.kick(140 * strength * random.choice((-1, 1)))
@@ -186,7 +204,8 @@ class Animator(QObject):
 
     def hop(self, height: float = 38.0) -> None:
         """Crouch (anticipation), jump (stretch), land (squash + wobble)."""
-        a, launch, air = 0.13, 0.07, 0.42
+        height *= self.bounce
+        a, launch, air = 0.13, 0.07, 0.42 * min(1.15, max(0.85, self.bounce))
         land = a + air
         tl = Timeline()
         # Anticipation: crouch, arms back, head sinks.
@@ -218,6 +237,7 @@ class Animator(QObject):
             return
         self._dragging = dragging
         if dragging:
+            self.drag_speed = self.drag_peak = 0.0
             self.squash.kick(2.0)          # stretch as he's picked up
         else:
             self.squish(1.2)               # thump when dropped
@@ -232,6 +252,7 @@ class Animator(QObject):
             self.express(self._expr_revert)
         e = self.expression
         ch = self.player.update(now)
+        self._ch = ch
         self.effects.update(now)
         scale = max(0.05, self._get_scale())
         anchor = self._get_anchor()
@@ -273,10 +294,10 @@ class Animator(QObject):
             if self._level == "calm":
                 self._look = [round(v / 0.02) * 0.02 for v in self._look_target]
             self.grow.x = self.grow.v = 0.0
-            key = (step, e.name, self._grow_target)
+            key = (step, e.name, self._grow_target, self.pose.facing)
             live = (round(self._look[0], 3), round(self._look[1], 3), round(blink, 3))
             if self._level == "calm" and key == self.cache_key and live == self._last_eyes:
-                self._timer.setInterval(CALM_MS)
+                self._timer.setInterval(SLEEP_MS if self.sleepy else CALM_MS)
                 return                                   # nothing visible changed
             self.cache_key = key
             self._last_eyes = live
@@ -288,6 +309,7 @@ class Animator(QObject):
         p.lift = lift
         p.grow = max(0.3, self._grow_target + self.grow.x)
         p.lean = self._drag_lean + ch.get("lean", 0.0) + ex["lean"] + wob_lean
+        p.turn = _clamp(ex["turn"], 0.0, 1.0)
         p.head_tilt = ch.get("head_tilt", 0.0) + ex["head_tilt"] + wob_tilt
         p.head_dy = 1.1 * math.sin(phase - 0.7) + self.head.x + ch.get("head_dy", 0.0) + ex["head_dy"]
         sway = 3.0 * math.sin(phase - 1.2)
@@ -337,6 +359,10 @@ class Animator(QObject):
         dvx = _clamp(vx - self._prev_vel[0], -2500, 2500)
         dvy = _clamp(vy - self._prev_vel[1], -2500, 2500)
         self._prev_vel = (vx, vy)
+        if self._dragging:
+            k = 1 - math.exp(-dt * 12)                 # ~80 ms smoothing: ignore single-frame jumps
+            self.drag_speed += (math.hypot(vx, vy) - self.drag_speed) * k
+            self.drag_peak = max(self.drag_peak, self.drag_speed)
 
         # Rotation of the head (lean + tilt) also swings the antenna.
         angle = (self._drag_lean + ch.get("lean", 0.0) + ch.get("head_tilt", 0.0)
@@ -359,8 +385,13 @@ class Animator(QObject):
         if cur != self._cursor:
             self._cursor = cur
             self._cursor_moved_at = now
-        if self.expression.look is not None:
+        local = False
+        if "look_x" in self._ch or "look_y" in self._ch:
+            tx, ty = self._ch.get("look_x", 0.0), self._ch.get("look_y", 0.0)   # an antic
+            local = True
+        elif self.expression.look is not None:
             tx, ty = self.expression.look            # eyes held still (sleeping, dizzy)
+            local = self.expression.look_local
         elif now - self._cursor_moved_at > CURSOR_IDLE_LOOK_BACK and not self._dragging:
             tx, ty = 0.0, 0.15                       # look back at you
         else:
@@ -374,7 +405,8 @@ class Animator(QObject):
             else:
                 reach = min(1.0, dist / (140 * scale + 40))
                 tx, ty = dx / dist * reach, dy / dist * reach
-        tx *= self.pose.facing
+        if not local:
+            tx *= self.pose.facing
         k = 1 - math.exp(-dt * 14)
         self._look[0] += (tx - self._look[0]) * k
         self._look[1] += (ty - self._look[1]) * k
@@ -427,6 +459,16 @@ class Animator(QObject):
         return "calm"
 
     def _interval(self) -> int:
+        ms = self._interval_awake()
+        return max(ms, SLEEP_MS) if self.sleepy and self._level != "active" else ms
+
+    def set_facing(self, facing: int) -> None:
+        if facing != self.pose.facing:
+            self.pose.facing = 1 if facing >= 0 else -1
+            self.squash.kick(-1.2)
+            self._wake()
+
+    def _interval_awake(self) -> int:
         if self._level == "active":
             return ACTIVE_MS
         if self._level == "calm":

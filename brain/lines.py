@@ -463,6 +463,60 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Here's how often I nag you."],
     },
 
+    # ----- moods, sleep, sulking, dizzy (stage 10) ---------------------------
+    "wake_startled": {
+        "chill": ["Huh?! Oh, it's you, {name}. I was just resting my eyes.", "Whoa! You're back! I wasn't asleep, promise.",
+                  "Oh! Hi! I must have dozed off."],
+        "sass": ["Wha... I was NOT sleeping. I was buffering.", "Oh, NOW you're back. I was having a great dream.",
+                 "Ugh, five more minutes... fine, I'm up."],
+    },
+    "sulk_start": {
+        "chill": ["Hmph. I'll just sit here, then.", "Fine. I'll keep myself company."],
+        "sass": ["Hmph. Don't mind me. Nobody ever does.", "Whatever. I didn't want to chat anyway."],
+    },
+    "sulk_end": {
+        "chill": ["Oh! You remembered me! Okay, I forgive you.", "Yay, you're back! I missed you."],
+        "sass": ["Oh, so NOW you notice me. Fine, you're forgiven. Barely.",
+                 "Took you long enough. Okay, I'll stop sulking."],
+    },
+    "click_annoyed": {
+        "chill": ["Okay, okay, I'm here! Easy on the poking.", "Hey, that's a lot of pokes, {name}."],
+        "sass": ["Do I look like a button to you?", "Poke me one more time. I dare you."],
+    },
+    "click_angry": {
+        "chill": ["Right, that's enough poking! I need a minute.", "Stop it! I'm getting really cross now!"],
+        "sass": ["THAT'S IT. I'm filing a complaint.", "Okay, now I'm properly angry. Happy?"],
+    },
+    "dizzy": {
+        "chill": ["Whoa... everything's spinning. Gently next time?", "Wheee... I think I left my stomach over there."],
+        "sass": ["Who taught you to drive? I'm seeing three of you.", "Was that necessary? The room won't stop spinning."],
+    },
+    "idle_great": {
+        "chill": ["Have I told you I like hanging out with you, {name}?", "Today's a good day. I can feel it!",
+                  "I'm in such a good mood. You're doing great, by the way."],
+        "sass": ["I'm in a suspiciously good mood. Don't ruin it.", "Look at us, being productive legends.",
+                 "Honestly? Best desktop in the world. Thanks to me, obviously."],
+    },
+    "idle_good": {
+        "chill": ["Just checking in. Need anything?", "Remember to blink. And maybe sip some water.",
+                  "I'm here if you need me, {name}."],
+        "sass": ["Still here. Still adorable.", "Need a hand? I have two, they just don't move.",
+                 "Working hard or hardly working?"],
+    },
+    "idle_okay": {
+        "chill": ["Hmm, what shall we do next?", "Psst. Don't forget to take a break.",
+                  "I'm just here, keeping your screen company."],
+        "sass": ["I'm bored. Entertain me.", "Is this what you call fun?", "Tap tap. Anyone home?"],
+    },
+    "idle_low": {
+        "chill": ["It's a bit quiet today, isn't it?", "I could use a chat, if you've got a minute."],
+        "sass": ["Nobody talks to the robot. Story of my life.", "I'm fine. Totally fine. Just a bit lonely."],
+    },
+    "idle_grumpy": {
+        "chill": ["I'm in a bit of a mood. A kind word would help.", "Not my best day, honestly."],
+        "sass": ["Don't talk to me. Actually, do. But be nice.", "I'm grumpy and I'm not sorry."],
+    },
+
     # ----- AI brain ----------------------------------------------------------
     "unknown_ai_hint": {
         "chill": ["I don't know that one. If you give me an AI key (right-click me, AI brain), I can chat about anything!"],

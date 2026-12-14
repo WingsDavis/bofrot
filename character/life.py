@@ -1,0 +1,263 @@
+"""Bofrot's inner life: mood, idle antics, sleeping, sulking, getting dizzy.
+
+A slow timer (every 2 s, so idle CPU stays low) checks what you're up to:
+  - no mouse or keyboard for 10 minutes: he falls asleep (fewer frames)
+    and wakes up startled when you come back
+  - nothing happening: an idle antic every 2-5 minutes
+  - you're at the PC but ignoring him for a long time: he sulks, sat with
+    his back half-turned, until you pay him some attention
+  - now and then, a random line that fits his mood
+Pokes, chats, finished tasks and Pomodoros move his mood (features/mood.py),
+which picks his resting face, his random lines and how bouncy he is.
+"""
+from __future__ import annotations
+
+import random
+import time
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QObject, QTimer
+from PySide6.QtGui import QCursor
+
+from brain.lines import pick
+from character import antics
+from features.idle import user_idle_seconds
+from features.mood import Mood
+
+if TYPE_CHECKING:
+    from app import BofrotApp
+
+TICK_MS = 2000
+SLEEP_AFTER = 10 * 60          # s of no input before he dozes off (spec)
+ACTIVE_WITHIN = 60             # s since input that counts as "you're at the PC"
+LINE_GAP = (20 * 60, 40 * 60)  # s between random mood lines
+DIZZY_SPEED = 4000             # design units/s (smoothed) while dragged
+HOVER_WAVE_MS = 1200
+HOVER_WAVE_GAP = 30.0          # s between hover waves
+SAVE_EVERY = 5 * 60
+
+RESTING_FACE = {"great": "content", "good": "neutral", "okay": "neutral", "low": "glum", "grumpy": "grumpy"}
+LINE_FACE = {"great": "happy", "good": "content", "okay": None, "low": "glum", "grumpy": "grumpy"}
+
+
+class Life(QObject):
+    def __init__(self, app: "BofrotApp") -> None:
+        super().__init__()
+        self.app = app
+        self.a = app.animator
+        saved = app.settings.get("mood")
+        self.mood = Mood(saved if isinstance(saved, (int, float)) else 15.0)
+        self.state = "awake"                      # awake, asleep, sulking
+        self.rng = random.Random()
+        now = time.monotonic()
+        self._next_antic = now + self.rng.uniform(60, 150)      # the first one comes sooner
+        self._next_line = now + self.rng.uniform(*LINE_GAP)
+        self._last_antic: str | None = None
+        self._last_wave = 0.0
+        self._saved_value = self.mood.value
+        self._saved_at = now
+        self._level = ""
+
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self.tick)
+        self._timer.start(TICK_MS)
+        self._hover = QTimer(self)
+        self._hover.setSingleShot(True)
+        self._hover.timeout.connect(self._hover_wave)
+        self._apply_mood()
+
+    # ----- the slow tick ----------------------------------------------------------------
+    def tick(self) -> None:
+        idle = user_idle_seconds()
+        self.mood.tick(idle < ACTIVE_WITHIN)
+        self._apply_mood()
+        self._maybe_save()
+        if not self.app.pet.isVisible():
+            return
+        now = time.monotonic()
+        if self.state == "asleep":
+            if idle < 3:
+                self.wake(startled=True)
+            return
+        if self.busy():
+            self._next_antic = max(self._next_antic, now + 20)  # not straight after
+            return
+        focusing = self.app.features.pomodoro.focusing
+        if idle >= SLEEP_AFTER and not focusing:
+            self.sleep()
+            return
+        if self.state == "sulking" or focusing:
+            return
+        if idle < ACTIVE_WITHIN and self.mood.should_sulk():
+            self.sulk()
+            return
+        if now >= self._next_antic:
+            self.do_antic()
+        elif idle < ACTIVE_WITHIN and now >= self._next_line:
+            self._next_line = now + self.rng.uniform(*LINE_GAP)
+            level = self.mood.level
+            self.app.say(pick(f"idle_{level}", self.app.settings.get("mode"),
+                              name=self.app.memory.name or "friend"), LINE_FACE[level], hold=3.0)
+
+    def busy(self) -> bool:
+        app, a = self.app, self.a
+        return (app.bubble.isVisible() or app.chat.isVisible() or app.card.isVisible()
+                or app.ai_pending or app._alerting or app.voice.in_conversation
+                or app.voice.listener.busy or a.player.busy or a._dragging
+                or a.expression.name != a.base_expression)
+
+    # ----- mood ------------------------------------------------------------------------
+    def _apply_mood(self) -> None:
+        self.a.bounce = self.mood.bounce
+        if self.mood.level != self._level:
+            self._level = self.mood.level
+            self.refresh_base()
+
+    def base(self) -> str:
+        if self.state == "asleep":
+            return "sleeping"
+        if self.state == "sulking":
+            return "sulk"
+        if self.app.features.pomodoro.focusing:
+            return "chill"                                   # sits quietly while you focus
+        return RESTING_FACE[self.mood.level]
+
+    def refresh_base(self) -> None:
+        self.a.set_base_expression(self.base())
+
+    def mood_event(self, kind: str) -> None:
+        """Something that moves his mood: "task", "pomodoro", "compliment", ..."""
+        self.mood.event(kind)
+        self._apply_mood()
+
+    def attention(self) -> None:
+        """You did something with him: chatting, dragging, opening the chat box."""
+        self.mood.attention()
+        if self.state == "asleep":
+            self.wake(startled=False)
+        elif self.state == "sulking":
+            self.unsulk(speak=False)
+
+    def _maybe_save(self) -> None:
+        now = time.monotonic()
+        if now - self._saved_at >= SAVE_EVERY and abs(self.mood.value - self._saved_value) >= 1:
+            self.save()
+
+    def save(self) -> None:
+        self._saved_at = time.monotonic()
+        self._saved_value = self.mood.value
+        self.app.settings.set("mood", round(self.mood.value, 1))
+
+    # ----- sleep -------------------------------------------------------------------------
+    def sleep(self) -> None:
+        self.state = "asleep"
+        self.a.sleepy = True
+        self.app.voice.end_conversation()
+        self.refresh_base()
+
+    def wake(self, startled: bool) -> None:
+        if self.state != "asleep":
+            return
+        self.state = "awake"
+        self.a.sleepy = False
+        self.refresh_base()
+        self._next_antic = time.monotonic() + self.rng.uniform(*self.mood.antic_gap)
+        if startled:
+            self.mood.attention()                             # he's seen you: a fresh start
+            self.a.express("surprised", hold=1.2)
+            self.a.hop(40)
+            QTimer.singleShot(650, lambda: self.app.say(
+                pick("wake_startled", self.app.settings.get("mode"), name=self.app.memory.name or "friend"),
+                RESTING_FACE[self.mood.level] if self.mood.level != "okay" else None, hold=2.0))
+
+    def before_talking(self) -> None:
+        """He's about to say something (a reminder, an answer): wake up first."""
+        if self.state == "asleep":
+            self.wake(startled=False)
+
+    # ----- sulking -----------------------------------------------------------------------------
+    def sulk(self) -> None:
+        self.state = "sulking"
+        cursor, me = QCursor.pos().x(), self.app.pet.anchor().x()
+        self.a.set_facing(1 if cursor < me else -1)          # turn away from you
+        self.refresh_base()
+        self.app.say(pick("sulk_start", self.app.settings.get("mode"),
+                          name=self.app.memory.name or "friend"), hold=2.0)
+
+    def unsulk(self, speak: bool = True) -> None:
+        if self.state != "sulking":
+            return
+        self.state = "awake"
+        self.a.set_facing(1)
+        self.mood_event("unsulk")
+        self.refresh_base()
+        self._next_antic = time.monotonic() + self.rng.uniform(*self.mood.antic_gap)
+        if speak:
+            self.app.say(pick("sulk_end", self.app.settings.get("mode"),
+                              name=self.app.memory.name or "friend"), "content", hold=2.5)
+
+    # ----- antics ------------------------------------------------------------------------------
+    def do_antic(self, name: str | None = None) -> str:
+        name = name or antics.pick(self.mood.level, self.rng, self._last_antic)
+        self._last_antic = name
+        if name == "sneeze":
+            took = antics.sneeze(self.a)
+        else:
+            took = antics.ANTICS[name](self.a)
+        lo, hi = self.mood.antic_gap
+        self._next_antic = time.monotonic() + took + self.rng.uniform(lo, hi)
+        return name
+
+    # ----- pokes, drags, hovering --------------------------------------------------------------------
+    def clicked(self) -> bool:
+        """Returns True if the click was handled here (woken, unsulked, annoyed, angry)."""
+        if self.state == "asleep":
+            self.mood_event("woken")
+            self.wake(startled=True)
+            return True
+        if self.state == "sulking":
+            self.mood.attention()
+            self.unsulk()
+            return True
+        kind = self.mood.click()
+        self._apply_mood()
+        mode = self.app.settings.get("mode")
+        if kind == "annoyed":
+            self.app.say(pick("click_annoyed", mode, name=self.app.memory.name or "friend"),
+                         "grumpy", hold=2.5, lead="surprised")
+            return True
+        if kind == "angry":
+            self.app.say(pick("click_angry", mode, name=self.app.memory.name or "friend"),
+                         "angry", hold=3.0, lead="angry")
+            return True
+        return False
+
+    def drag_started(self) -> None:
+        if self.state == "asleep":
+            self.state = "awake"                              # picked up: no time to be startled
+            self.a.sleepy = False
+            self.refresh_base()
+        self.attention()
+
+    def dropped(self) -> None:
+        if self.a.drag_peak < DIZZY_SPEED:
+            return
+        self.mood_event("dizzy")
+        self.a.express("dizzy", hold=2.6)
+        mode = self.app.settings.get("mode")
+        QTimer.singleShot(2500, lambda: self.app.say(
+            pick("dizzy", mode, name=self.app.memory.name or "friend"), hold=2.0))
+
+    def hovered(self, inside: bool) -> None:
+        if inside:
+            self._hover.start(HOVER_WAVE_MS)
+        else:
+            self._hover.stop()
+
+    def _hover_wave(self) -> None:
+        now = time.monotonic()
+        if (self.state != "awake" or self.busy() or now - self._last_wave < HOVER_WAVE_GAP
+                or self.app.features.pomodoro.focusing):
+            return
+        self._last_wave = now
+        self.a.express("happy", hold=1.8)                     # the waving pose

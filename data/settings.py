@@ -23,6 +23,7 @@ DEFAULTS: dict[str, Any] = {
     "voice_rate": 185,        # words per minute
     "wake_word": True,        # listen all the time (offline) for "Hey Bofrot"
     "conversation": True,     # after answering something you said, keep listening for a reply
+    "mood": 15.0,             # -100 grumpy .. 100 over the moon (features/mood.py)
     "ai_provider": "groq",
     "ai_key": "",             # encrypted with Windows DPAPI (brain/secrets.py); never plain text
 }

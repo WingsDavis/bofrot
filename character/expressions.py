@@ -27,6 +27,7 @@ class Expression:
     breath: float = 1.0                        # breathing period multiplier
     talk: bool = False                         # animate the mouth
     wobble: bool = False                       # head keeps swaying (not cacheable)
+    look_local: bool = False                   # `look` is relative to where he faces
 
 
 _LIST = [
@@ -50,8 +51,17 @@ _LIST = [
                body={"head_tilt": 6, "squash": 0.02}, effects=("hearts",)),
     Expression("dizzy", face="spiral", effects=("orbit_stars",), wobble=True, look=(0.0, 0.0)),
     Expression("thinking", face="dots", body={"head_tilt": 5}, look=(0.0, 0.0)),
+    Expression("loading", face="dots", look=(0.0, 0.0)),            # visor rebooting (antic)
     Expression("sad", face="sad", mouth="frown",
                body={"head_dy": 4, "squash": -0.04, "head_tilt": 4}),
+    # Resting faces picked by his mood.
+    Expression("content", mouth="smile", breath=1.1),
+    Expression("glum", face="tired", body={"head_dy": 3, "squash": -0.02}, breath=1.3),
+    Expression("grumpy", face="angry", mouth="frown", body={"head_tilt": -3, "squash": -0.02}),
+    # Ignored for ages: sat down, half turned away, looking off to the side.
+    Expression("sulk", face="sad", mouth="frown",
+               body={"squash": -0.08, "head_dy": 6, "head_tilt": 5, "turn": 1.0},
+               effects=("grumble",), look=(0.95, 0.4), look_local=True, breath=1.5),
     Expression("tired", face="tired",
                body={"head_dy": 5, "squash": -0.05, "head_tilt": 6},
                effects=("sweat",), breath=1.5),

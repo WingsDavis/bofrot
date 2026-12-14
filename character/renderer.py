@@ -101,7 +101,7 @@ class BofrotRenderer:
         t.rotate(pose.lean)
         t.translate(0, -pose.lift)
         t.scale(pose.grow, pose.grow)
-        t.scale(pose.facing / math.sqrt(squash), squash)
+        t.scale(pose.facing / math.sqrt(squash) * (1 - 0.14 * pose.turn), squash)
         return t
 
     @staticmethod
@@ -119,6 +119,10 @@ class BofrotRenderer:
             nx, ny = R.NECK
             local.translate(nx, ny + pose.head_dy)
             local.rotate(pose.head_tilt)
+            if pose.turn:
+                # Turned away: the visor slides toward the side he faces and narrows.
+                local.translate(16 * pose.turn, 0)
+                local.scale(1 - 0.2 * pose.turn, 1)
             local.translate(-nx, -ny)
         return local * body
 

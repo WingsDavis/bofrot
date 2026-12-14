@@ -53,6 +53,10 @@ def _tidy_name(raw: str) -> str | None:
     return name[:30]
 
 _ASK = re.compile(r"^(?:please\s+)?(?:ask(?: the)? (?:ai|brain|groq)|ask(?!\s+me\b)(?: you)?|question)[:,]?\s+(.+)$", re.I)
+# Lines that move his mood (features/mood.py EVENTS).
+MOOD_EVENTS = {"compliment": "compliment", "love": "compliment", "thanks": "thanks", "sorry": "sorry",
+               "insult": "insult", "todo_done": "task", "todo_all_done": "all_tasks"}
+
 
 class CommandHandler:
     def __init__(self, memory: Memory, mode: Callable[[], str],
@@ -202,7 +206,7 @@ class CommandHandler:
 
     def _reply(self, key: str, expression: str | None, **fields: str) -> Reply:
         fields.setdefault("name", self._name())
-        return Reply(pick(key, self.mode, self.rng, **fields), expression)
+        return Reply(pick(key, self.mode, self.rng, **fields), expression, mood=MOOD_EVENTS.get(key))
 
     # ----- commands ----------------------------------------------------------
     def _greet(self) -> Reply:

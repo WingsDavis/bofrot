@@ -379,6 +379,140 @@ class Sweat(Effect):
         p.setOpacity(base_alpha)
 
 
+# ----- stage 10: moods and idle antics -------------------------------------------
+
+def fly_point(t: float) -> tuple[float, float]:
+    """Where the fly is (head space) t seconds into a chase: loops and zigzags round his head."""
+    return (-10 + 92 * math.sin(1.35 * t) + 7 * math.sin(13 * t),
+            -170 + 42 * math.sin(2.3 * t + 0.6) + 6 * math.sin(19 * t + 1))
+
+
+class Grumble(Effect):
+    """A small grey storm cloud with a scribble in it (sulking)."""
+    fps = 12
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        pt = at.head(-30, -222)
+        p.save()
+        p.translate(pt.x() + math.sin(t * 0.9) * 3, pt.y() + math.sin(t * 1.4) * 2)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#8E8780"))
+        for x, y, r in ((0, 0, 13), (-14, 4, 10), (14, 4, 10), (-6, -8, 9), (8, -7, 9)):
+            p.drawEllipse(QPointF(x, y), r, r)
+        scribble = QPainterPath(QPointF(-12, 3))
+        for i in range(6):
+            scribble.lineTo(-12 + 4.5 * (i + 1), 3 + (-6 if i % 2 == 0 else 2))
+        p.setPen(_pen(QColor("#3B3632"), 2.6))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(scribble)
+        p.restore()
+
+
+class Juggle(Effect):
+    """Three sparks juggled over his head."""
+    loop = False
+    lifetime = 3.6
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        for i in range(3):
+            c = t / 0.95 + i / 3
+            u = c % 1.0
+            left_to_right = int(c) % 2 == 0
+            x = -52 + 96 * (u if left_to_right else 1 - u)
+            y = -150 - 95 * 4 * u * (1 - u)
+            pt = at.head(x - 8, y)
+            p.save()
+            p.translate(pt)
+            p.rotate(t * 300 + i * 40)
+            p.setBrush(C.YELLOW if i != 1 else C.ORANGE)
+            p.scale(0.5, 0.5)
+            p.drawPath(_SPARKLE)
+            p.restore()
+
+
+class Sneeze(Effect):
+    """A puff and spray shooting out in front of him, with "ACHOO!"."""
+    loop = False
+    lifetime = 1.0
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        u = min(1.0, t / 0.35)
+        origin = at.head(62, -112)
+        p.save()
+        p.translate(origin)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(C.STEAM_EDGE)
+        for i, (dx, dy, r) in enumerate(((10, 0, 9), (26, -8, 7), (24, 9, 6), (40, 1, 5))):
+            k = ease_out_back(u)
+            p.drawEllipse(QPointF(dx * k * 1.6, dy * k * 1.6), r * k + 1.4, r * k + 1.4)
+        p.setBrush(C.STEAM)
+        for i, (dx, dy, r) in enumerate(((10, 0, 9), (26, -8, 7), (24, 9, 6), (40, 1, 5))):
+            k = ease_out_back(u)
+            p.drawEllipse(QPointF(dx * k * 1.6, dy * k * 1.6), r * k, r * k)
+        p.setBrush(C.SWEAT)
+        for ang in (-30, -10, 12, 30):
+            a = math.radians(ang)
+            d = 30 + 60 * u
+            p.drawEllipse(QPointF(d * math.cos(a), d * math.sin(a)), 3, 3)
+        p.restore()
+        txt = at.head(20, -205)
+        p.save()
+        p.translate(txt)
+        pop = ease_out_back(min(1.0, t / 0.2))
+        p.scale(pop, pop)
+        f = p.font()
+        f.setPixelSize(30)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(_pen(C.ORANGE, 1))
+        p.drawText(QRectF(-80, -20, 160, 40), Qt.AlignmentFlag.AlignCenter, "ACHOO!")
+        p.restore()
+
+
+class Fly(Effect):
+    """A little fly buzzing round his head (he chases it with his eyes)."""
+    loop = False
+    lifetime = 4.6
+    fps = 30
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        x, y = fly_point(t)
+        pt = at.head(x, y)
+        flap = abs(math.sin(t * 60))
+        p.save()
+        p.translate(pt)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(200, 225, 255, 170))
+        p.drawEllipse(QPointF(-4, -5 - 2 * flap), 5, 3 + 2 * flap)
+        p.drawEllipse(QPointF(4, -5 - 2 * flap), 5, 3 + 2 * flap)
+        p.setBrush(QColor("#2B2622"))
+        p.drawEllipse(QPointF(0, 0), 5, 4)
+        p.restore()
+
+
+class Tap(Effect):
+    """Little impact ticks by his visor: tap, tap, tap."""
+    loop = False
+    lifetime = 1.3
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        for i, when in enumerate((0.0, 0.38, 0.76)):
+            u = (t - when) / 0.3
+            if not 0 <= u <= 1:
+                continue
+            pt = at.head(58 + 3 * i, -150 + 5 * i)
+            base = p.opacity()
+            p.setOpacity(base * (1 - u))
+            p.setPen(_pen(C.ORANGE, 3.5))
+            for ang in (-50, 0, 50):
+                a = math.radians(ang)
+                r0, r1 = 8 + 6 * u, 16 + 10 * u
+                p.drawLine(QPointF(pt.x() + r0 * math.cos(a), pt.y() + r0 * math.sin(a)),
+                           QPointF(pt.x() + r1 * math.cos(a), pt.y() + r1 * math.sin(a)))
+            p.setOpacity(base)
+
+
 # ----- layer -----------------------------------------------------------------
 
 class EffectLayer:
@@ -398,6 +532,11 @@ class EffectLayer:
             "soundwave": lambda now: SoundWave(now, antenna_tip),
             "orbit_stars": OrbitStars,
             "sweat": Sweat,
+            "grumble": Grumble,
+            "juggle": Juggle,
+            "sneeze": Sneeze,
+            "fly": Fly,
+            "tap": Tap,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:
