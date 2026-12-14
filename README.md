@@ -1,7 +1,6 @@
 # Bofrot
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
-Named after the Ghanaian snack.
 
 **Status:** stage 4 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
@@ -61,7 +60,7 @@ Use `pythonw main.py` to run without a console window.
 
 | Try | He... |
 |---|---|
-| `hi`, `hello`, `good morning`, `chale` | greets you (by name once he knows it) |
+| `hi`, `hello`, `good morning` | greets you (by name once he knows it) |
 | `my name is Ama`, `call me Kofi` | remembers your name (saved), `what's my name` |
 | `what time is it`, `what's the date`, `what day is it` | tells you |
 | `tell me a joke`, `fun fact` | jokes and facts |

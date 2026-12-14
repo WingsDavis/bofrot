@@ -96,6 +96,13 @@ class Commands(unittest.TestCase):
         self.assertEqual(h.handle("diet plans").expression, "confused")     # not "die"
         self.assertEqual(h.handle("exited").expression, "confused")         # not "exit"
 
+    def test_plain_english_only(self):
+        # The user asked for no regional slang in his lines.
+        from brain.lines import FACTS, JOKES, LINES
+        text = " ".join([*JOKES, *FACTS] + [l for v in LINES.values() for m in v.values() for l in m]).lower()
+        for word in ("chale", "herh", "medaase", "ghana", "jollof", "ei,", "ei!"):
+            self.assertNotIn(word, text)
+
     def test_empty(self):
         self.assertEqual(make().handle("   ").text, "")
 

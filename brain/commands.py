@@ -29,7 +29,7 @@ class Reply:
 
 _GREETING = re.compile(
     r"^(?:hi+|hello+|hey+|heya|hiya|yo+|howdy|sup|wassup|what'?s up|good (?:morning|afternoon|evening|day)"
-    r"|chale|charley|akwaaba|ete sen|agoo)\b[\s,!.]*(?:there|bofrot|buddy|friend|chale)?[\s,!.]*",
+    r"|greetings)\b[\s,!.]*(?:there|bofrot|buddy|friend)?[\s,!.]*",
     re.I)
 _NAME_SET = re.compile(r"^(?:my name is|my name'?s|call me|name'?s)\s+(.+)$", re.I)
 _NAME_ASK = re.compile(r"\b(?:what'?s|what is|do you know|say|tell me) my name\b|^who am i\b", re.I)
@@ -82,9 +82,9 @@ class CommandHandler:
             (lambda t: re.search(r"\bfacts?\b|tell me something", t) is not None, self._fact),
             (lambda t: re.search(r"\bcoin\b|heads or tails", t) is not None, self._coin),
             (lambda t: re.search(r"\broll\b|\bdice\b|\bdie\b", t) is not None, self._dice),
-            (lambda t: re.search(r"\b(?:thanks|thank you|thank u|thx|ty|medaase|medase)\b", t) is not None,
+            (lambda t: re.search(r"\b(?:thanks|thank you|thank u|thx|ty|cheers)\b", t) is not None,
              lambda t, raw: self._reply("thanks", "love")),
-            (lambda t: re.search(r"how are you|how'?s it going|how you dey|how far|how do you do|you good", t)
+            (lambda t: re.search(r"how are you|how'?s it going|how do you do|you good|how have you been", t)
              is not None, lambda t, raw: self._reply("how_are_you", "happy")),
             (lambda t: re.search(r"who are you|what are you|what'?s your name|what is your name", t) is not None,
              lambda t, raw: self._reply("who_are_you", "happy")),
@@ -121,7 +121,7 @@ class CommandHandler:
         return f"{d.strftime('%A')}, {d.day} {d.strftime('%B %Y')}"
 
     def _name(self) -> str:
-        return self.memory.name or ("chale" if self.mode == "sass" else "friend")
+        return self.memory.name or "friend"
 
     def _reply(self, key: str, expression: str | None, **fields: str) -> Reply:
         fields.setdefault("name", self._name())

@@ -1,7 +1,7 @@
 """Bofrot's lines. Every key has a chill and a sass version.
 
-Lines may use {name} (your name, or "chale"/"friend" when he doesn't know
-it yet) and other fields the command passes in. Stage 5 grows this into the
+Lines may use {name} (your name, or "friend" when he doesn't know it
+yet) and other fields the command passes in. Stage 5 grows this into the
 full response library.
 """
 from __future__ import annotations
@@ -11,9 +11,9 @@ import random
 LINES: dict[str, dict[str, list[str]]] = {
     "greet": {
         "chill": ["Hey {name}! Good to see you.", "Hello {name}! How's your day going?",
-                  "Ei, {name}! Welcome back.", "{greeting}, {name}! I'm right here if you need me."],
+                  "Oh hey, {name}! Welcome back.", "{greeting}, {name}! I'm right here if you need me."],
         "sass": ["Oh look, it's {name}. Finally.", "{greeting}, {name}. You took your time.",
-                 "Herh, {name}! I was just about to start without you.",
+                 "Hey {name}! I was just about to start without you.",
                  "Hi {name}. Yes, I'm still adorable. You can say it."],
     },
     "name_set": {
@@ -22,7 +22,7 @@ LINES: dict[str, dict[str, list[str]]] = {
     },
     "name_known": {
         "chill": ["You're {name}, of course! I never forget a friend.", "{name}! How could I forget?"],
-        "sass": ["You're {name}. Did you forget your own name? Chale...",
+        "sass": ["You're {name}. Did you forget your own name?",
                  "{name}. It's literally saved in my memory. And yours, hopefully."],
     },
     "name_unknown": {
@@ -51,7 +51,7 @@ LINES: dict[str, dict[str, list[str]]] = {
     },
     "coin": {
         "chill": ["*flip*... {side}!", "It landed on {side}!"],
-        "sass": ["{side}. Don't ask me to flip again.", "{side}. The coin has spoken, chale."],
+        "sass": ["{side}. Don't ask me to flip again.", "{side}. The coin has spoken."],
     },
     "dice": {
         "chill": ["You rolled {roll}!", "*rattle rattle*... {roll}!"],
@@ -67,11 +67,11 @@ LINES: dict[str, dict[str, list[str]]] = {
     },
     "bye": {
         "chill": ["Bye bye {name}! See you soon.", "Take care, {name}! I'll be here."],
-        "sass": ["Leaving already? Fine. Bye, {name}.", "Ei, you're going? Okay, bye-bye {name}."],
+        "sass": ["Leaving already? Fine. Bye, {name}.", "Oh, you're going? Okay, bye-bye {name}."],
     },
     "thanks": {
         "chill": ["You're welcome, {name}!", "Anytime! That's what I'm here for."],
-        "sass": ["I know, I'm amazing.", "Medaase is accepted. Tips also accepted."],
+        "sass": ["I know, I'm amazing.", "Thanks accepted. Tips also accepted."],
     },
     "how_are_you": {
         "chill": ["I'm doing great, thanks for asking! How about you?", "All good here, just vibing on your desktop."],
@@ -79,7 +79,7 @@ LINES: dict[str, dict[str, list[str]]] = {
                  "Better now that you're here. Don't let it go to your head."],
     },
     "who_are_you": {
-        "chill": ["I'm Bofrot! Your little desktop buddy. Named after the tastiest Ghanaian snack."],
+        "chill": ["I'm Bofrot! Your little desktop buddy, here to help and keep you company."],
         "sass": ["I'm Bofrot. Sweet, round, and better than every other desktop app you have."],
     },
     "mode_chill": {
@@ -87,18 +87,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Okay, okay. Chill mode on. I'll be nice."],
     },
     "mode_sass": {
-        "chill": ["Ohhh, you want sass? Alright, chale. Sass mode on!"],
+        "chill": ["Ohhh, you want sass? Alright. Sass mode on!"],
         "sass": ["I'm already in sass mode. Keep up."],
     },
     "unknown": {
         "chill": ["Hmm, I don't know that one yet. Type \"help\" to see what I can do.",
                   "Sorry {name}, I didn't get that. Try \"help\"."],
-        "sass": ["Chale, I have no idea what that means. Try \"help\".",
+        "sass": ["I have no idea what that means. Try \"help\".",
                  "That's not a command, that's a mystery. \"help\" exists, you know."],
     },
     "click": {
-        "chill": ["Hey! That tickles.", "Hehe, hi!", "Boop!", "Ei! You scared me small.", "Yes? I'm here!"],
-        "sass": ["Hey! Hands off the merchandise.", "Do I look like a button to you?", "Herh! Personal space!",
+        "chill": ["Hey! That tickles.", "Hehe, hi!", "Boop!", "Oh! You scared me a little.", "Yes? I'm here!"],
+        "sass": ["Hey! Hands off the merchandise.", "Do I look like a button to you?", "Hey! Personal space!",
                  "Poke me again and see.", "Yes, yes, I'm real. Stop checking."],
     },
 }
@@ -114,7 +114,7 @@ JOKES = [
     "There are 10 kinds of people: those who understand binary and those who don't.",
     "Why was the maths book sad? It had too many problems.",
     "What do you call a fake noodle? An impasta.",
-    "Why did the jollof rice go to therapy? Too many people arguing about where it's from.",
+    "Why did the computer go to the doctor? It had a virus.",
     "I told my laptop I needed a break. Now it keeps going to sleep on me.",
     "Why did the scarecrow get an award? He was outstanding in his field.",
     "What do you call a robot that always takes the long way round? R2-Detour.",
@@ -123,11 +123,11 @@ JOKES = [
 FACTS = [
     "Octopuses have three hearts.",
     "Botanically, bananas are berries but strawberries aren't.",
-    "Lake Volta in Ghana is the largest artificial lake in the world by surface area.",
+    "Venus spins the opposite way to most planets, so the Sun rises in the west there.",
     "A day on Venus is longer than its whole year.",
-    "Kente cloth comes from Ghana, woven by Asante and Ewe weavers.",
-    "Ghana became independent on 6 March 1957, one of the first African countries to do so.",
-    "Ghana is one of the world's biggest cocoa producers.",
+    "A bolt of lightning is about five times hotter than the surface of the Sun.",
+    "Cows have best friends and get stressed when they're separated.",
+    "The Eiffel Tower grows about 15 cm taller in summer as the metal expands.",
     "Sharks have been around longer than trees.",
     "Wombat poop is cube-shaped.",
     "In 1947 engineers found a real moth stuck in the Harvard Mark II computer: a literal bug.",
