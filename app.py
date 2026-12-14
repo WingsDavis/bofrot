@@ -15,11 +15,14 @@ from character import rig as R
 from character.animator import Animator
 from data.memory import Memory
 from data.settings import Settings
+from features import pomodoro as P
 from features import sound
+from features.idle import user_idle_seconds
 from features.stores import Features
 from ui.bubble import SpeechBubble
 from ui.card import ListCard
 from ui.chat_input import ChatInput
+from ui.timer_badge import TimerBadge
 from ui.hotkeys import Hotkeys
 from ui.menu import BofrotMenu
 from ui.pet_window import PetWindow
@@ -29,6 +32,8 @@ CHAT_HOTKEY = "ctrl+shift+b"
 ALERT_GROW = 1.25          # how much bigger he gets when a reminder goes off
 ALERT_HOP_MS = 1700        # he bounces this often until you click the reminder
 ALERT_HOPS = 18            # ...for about half a minute, then waits quietly
+NUDGE_CHECK_MS = 30_000    # how often to see whether a water/stretch nudge is due
+AWAY_SECONDS = 300         # no mouse or keyboard for this long: you're away, nudges wait
 
 
 class BofrotApp:
@@ -36,7 +41,8 @@ class BofrotApp:
         self.qapp = qapp
         self.settings = Settings()
         self.memory = Memory()
-        self.features = Features.load()
+        self.features = Features.load(self.settings.get("nudges"),
+                                      lambda cfg: self.settings.set("nudges", cfg))
         self.commands = CommandHandler(self.memory, lambda: self.settings.get("mode"),
                                        features=self.features)
 
@@ -79,6 +85,17 @@ class BofrotApp:
         self._alert_hops = 0
         self._alerting = False
 
+        # Pomodoro: a badge with the time left, ticking once a second while it runs.
+        self.badge = TimerBadge()
+        self.badge.clicked.connect(self._badge_clicked)
+        self._pomo_timer = QTimer(self.pet)
+        self._pomo_timer.timeout.connect(self._pomo_tick)
+
+        # Water and stretch nudges.
+        self._nudge_timer = QTimer(self.pet)
+        self._nudge_timer.timeout.connect(self._check_nudges)
+        self._nudge_timer.start(NUDGE_CHECK_MS)
+
         self.hotkeys = Hotkeys()
         self.hotkeys.register(CHAT_HOTKEY, self.toggle_chat)
 
@@ -92,6 +109,7 @@ class BofrotApp:
         self.animator.start()
         QTimer.singleShot(350, lambda: self.animator.hop(30))  # hello hop
         QTimer.singleShot(1500, lambda: self._check_reminders(missed=True))
+        self._refresh_pomodoro()           # carry on a session from before a restart
         qapp.aboutToQuit.connect(self._on_quit)
 
     def _start_anchor(self) -> QPoint:
@@ -113,6 +131,7 @@ class BofrotApp:
             self._end_alert()
             self.bubble.hide_now()
             self.card.hide()
+            self.badge.hide()
             self.chat.close_box()
             self.pet.hide()
             self.animator.stop()          # no frames while hidden
@@ -120,6 +139,7 @@ class BofrotApp:
             self.pet.show()
             self.pet.raise_()
             self.animator.start()
+            self._refresh_pomodoro()
 
     def hop(self) -> None:
         self.animator.hop()
@@ -199,6 +219,8 @@ class BofrotApp:
             self.animator.hop(30)
         if reply.reminders_changed:
             self._schedule_reminders()
+        if reply.pomodoro_changed:
+            self._refresh_pomodoro()
         if reply.action == "quit":
             self.chat.close_box()
             self.say(reply.text, reply.expression, hold=5.0, then=self.quit, then_ms=1600)
@@ -214,6 +236,74 @@ class BofrotApp:
             # Starting the browser can take a moment: keep it off the UI thread.
             QTimer.singleShot(700, lambda: threading.Thread(target=webbrowser.open, args=(url,),
                                                             daemon=True).start())
+
+    # ----- pomodoro ----------------------------------------------------------
+    def _refresh_pomodoro(self) -> None:
+        """Show or hide the timer, and sit quietly while focusing."""
+        pomo = self.features.pomodoro
+        self.animator.set_base_expression("chill" if pomo.focusing else "neutral")
+        if pomo.running and self.pet.isVisible():
+            self._update_badge()
+            self.badge.show()
+            self._follow()
+        else:
+            self.badge.hide()
+            self._follow()
+        if pomo.running and not pomo.paused:
+            if not self._pomo_timer.isActive():
+                self._pomo_timer.start(1000)
+        else:
+            self._pomo_timer.stop()
+
+    def _update_badge(self) -> None:
+        pomo, now = self.features.pomodoro, datetime.now()
+        self.badge.set_state(pomo.phase, P.clock(pomo.remaining(now)), pomo.progress(now), pomo.paused)
+
+    def _pomo_tick(self) -> None:
+        event = self.features.pomodoro.tick(datetime.now())
+        if event:
+            self._pomo_event(event)
+        elif self.badge.isVisible():
+            self._update_badge()
+
+    def _pomo_event(self, event: str) -> None:
+        """A phase ended: he celebrates a finished session, and calls you back after a break."""
+        text = self.commands.focus.event_text(event)
+        self._refresh_pomodoro()
+        if self.settings.get("sounds"):
+            sound.ding()
+        if event in (P.FOCUS_DONE, P.FOCUS_DONE_LONG):
+            self.say(text, "celebrating", hold=6.0)
+            self.animator.hop(40)
+            QTimer.singleShot(900, lambda: self.animator.hop(30))
+        elif event == P.BREAK_DONE:
+            self.say(text, "chill", hold=3.0, lead="excited")
+            self.animator.hop(30)
+        else:
+            self.say(text, "happy", hold=5.0)
+            self.animator.hop(30)
+
+    def _badge_clicked(self) -> None:
+        self.act(self.commands.handle("resume" if self.features.pomodoro.paused else "pause"))
+
+    # ----- nudges -------------------------------------------------------------
+    def _check_nudges(self) -> None:
+        nudges, now = self.features.nudges, datetime.now()
+        kind = nudges.due(now)
+        if not kind:
+            return
+        pomo = self.features.pomodoro
+        if not self.pet.isVisible():
+            nudges.done(kind, now)                         # hidden: skip this one
+        elif pomo.focusing:
+            # He sits quietly during focus: save it for the break.
+            nudges.postpone(kind, now, pomo.remaining(now) / 60 + 0.5)
+        elif user_idle_seconds() > AWAY_SECONDS or self.bubble.isVisible() or self.chat.isVisible():
+            nudges.postpone(kind, now, 1)                  # away or busy: try again soon
+        else:
+            nudges.done(kind, now)
+            self.act(self.commands._reply(f"nudge_{kind}", "happy"))
+            self.animator.hop(30)
 
     # ----- reminders ---------------------------------------------------------
     def _schedule_reminders(self) -> None:
@@ -263,6 +353,9 @@ class BofrotApp:
         QTimer.singleShot(300, self._follow)
 
     def _clicked(self) -> None:
+        if self.features.pomodoro.focusing:
+            self.say(self.commands.focus.click_text())    # he stays seated, but answers
+            return
         self.say(pick("click", self.settings.get("mode")), lead="surprised")
 
     def open_chat(self) -> None:
@@ -284,9 +377,14 @@ class BofrotApp:
         g = ALERT_GROW if self._alerting else 1.0
         head = QPoint(a.x() + round(R.FACE_X * s * g), a.y() + round(R.EYE_CY * s * g))
         self.bubble.point_at(self.pet.head_top(g), head, round(82 * s * g))
-        self.chat.follow(a, round(85 * s), round(R.CHAR_HEIGHT * s))
+        chat_feet = a
+        if self.badge.isVisible():
+            self.badge.place(a, round(85 * s * g))
+            if self.badge.below:
+                chat_feet = QPoint(a.x(), a.y() + self.badge.height())   # chat box goes under the timer
+        self.chat.follow(chat_feet, round(85 * s), round(R.CHAR_HEIGHT * s))
         self.card.follow(a, round(85 * s * g),
-                         self.bubble.frameGeometry() if self.bubble.isVisible() else None)
+                         [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
         # Qt has already closed the windows by now, but pos() is still valid.
@@ -296,4 +394,5 @@ class BofrotApp:
         self.hotkeys.unregister_all()
         self.bubble.hide_now()
         self.card.hide()
+        self.badge.hide()
         self.tray.hide()

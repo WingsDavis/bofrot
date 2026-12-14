@@ -352,6 +352,117 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Never heard of it. No countdown for that."],
     },
 
+    # ----- pomodoro ----------------------------------------------------------
+    "pomo_start": {
+        "chill": ["Focus time! {minutes}. I'll sit quietly with you.",
+                  "Let's do it. {minutes} of focus, starting now.",
+                  "Pomodoro started: {minutes}. You've got this."],
+        "sass": ["{minutes} of focus. No phone. I'm watching.",
+                 "Timer's on: {minutes}. Try not to get distracted by me.",
+                 "Focus mode. {minutes}. Impress me."],
+    },
+    "pomo_already": {
+        "chill": ["We're already in a session. {left} left."],
+        "sass": ["We're already doing one. {left} left. Focus."],
+    },
+    "pomo_status_focus": {
+        "chill": ["{left} of focus left. Session {round} of 4.", "Keep going! {left} to go."],
+        "sass": ["{left} left. Stop checking and get back to it.", "{left} to go. Eyes on your work."],
+    },
+    "pomo_status_break": {
+        "chill": ["Break time: {left} left. Rest your eyes."],
+        "sass": ["Still on break. {left} left. Enjoy it while it lasts."],
+    },
+    "pomo_status_paused": {
+        "chill": ["The timer's paused with {left} left. Say \"resume\" when you're ready."],
+        "sass": ["Paused, with {left} left. Say \"resume\" when you're done slacking."],
+    },
+    "pomo_none": {
+        "chill": ["No Pomodoro running. Say \"start pomodoro\" to begin."],
+        "sass": ["There's no timer running. Say \"start pomodoro\" if you're feeling brave."],
+    },
+    "pomo_paused": {
+        "chill": ["Paused. {left} left whenever you're ready."],
+        "sass": ["Paused. The work will still be there, you know."],
+    },
+    "pomo_resumed": {
+        "chill": ["And we're back! {left} to go."],
+        "sass": ["Back to it. {left} left."],
+    },
+    "pomo_stopped": {
+        "chill": ["Timer stopped. You did {count} today. Nice work!"],
+        "sass": ["Stopped. {count} today. I've seen better, but okay."],
+    },
+    "pomo_stopped_zero": {
+        "chill": ["Timer stopped. We can try again any time."],
+        "sass": ["Giving up already? Fine. Timer stopped."],
+    },
+    "pomo_skip_break": {
+        "chill": ["Skipping the break. Back to focus!"],
+        "sass": ["No break? Look at you. Back to work."],
+    },
+    "pomo_focus_done": {
+        "chill": ["Session done! Take a {minutes}-minute break. Stretch, drink some water.",
+                  "Great focus! {minutes}-minute break now. You earned it."],
+        "sass": ["Done! I'm almost proud. {minutes}-minute break, then back to it.",
+                 "You actually did it. Take {minutes} minutes. Don't get comfortable."],
+    },
+    "pomo_long_break": {
+        "chill": ["Four sessions done! Take a long break: {minutes} minutes. You're amazing!"],
+        "sass": ["Four in a row? Who are you? Take {minutes} minutes. You earned it. Barely."],
+    },
+    "pomo_break_done": {
+        "chill": ["Break's over! Next session: {minutes}. Let's go!"],
+        "sass": ["Break's over. Back to work. {minutes}, go."],
+    },
+    "pomo_cycle_done": {
+        "chill": ["That's a full Pomodoro cycle. Say \"start pomodoro\" if you want another round."],
+        "sass": ["Full cycle done. Want more? \"start pomodoro\". I'll be here, judging."],
+    },
+    "pomo_today": {
+        "chill": ["You've done {count} today. {total} in total!"],
+        "sass": ["{count} today, {total} ever. Not bad. Not great either."],
+    },
+    "pomo_click": {
+        "chill": ["Shh, we're focusing. {left} left.", "Stay with it! {left} to go."],
+        "sass": ["Hey. Focus. {left} left.", "Poking me isn't working. {left} to go."],
+    },
+
+    # ----- nudges -------------------------------------------------------------
+    "nudge_water": {
+        "chill": ["Time for some water! Stay hydrated.", "Water break! Your brain will thank you.",
+                  "Have you had some water lately? Go grab a glass."],
+        "sass": ["Drink some water. You're basically a houseplant with opinions.",
+                 "Hydrate. I'm not asking.", "Water. Now. Then you can go back to ignoring me."],
+    },
+    "nudge_stretch": {
+        "chill": ["Stretch break! Roll your shoulders and stand up for a bit.",
+                  "Time to stretch. Look away from the screen for a moment too.",
+                  "Your back called. It wants a stretch."],
+        "sass": ["You've been sitting like a question mark. Stretch.", "Stand up and stretch. I'll wait.",
+                 "Stretch. Your spine is filing a complaint."],
+    },
+    "nudge_on": {
+        "chill": ["Okay! I'll remind you to {what} every {every}."],
+        "sass": ["Fine. Every {every}, I'll tell you to {what}."],
+    },
+    "nudge_off": {
+        "chill": ["Okay, no more reminders to {what}."],
+        "sass": ["Fine. {what_cap} on your own, then."],
+    },
+    "nudges_off": {
+        "chill": ["Okay, I'll stop nudging you about water and stretching."],
+        "sass": ["Fine. No more nagging. You're on your own."],
+    },
+    "nudges_on": {
+        "chill": ["Nudges are on! Water every {water}, stretch every {stretch}."],
+        "sass": ["Nagging mode on. Water every {water}, stretch every {stretch}."],
+    },
+    "nudges_status": {
+        "chill": ["Here are your nudges."],
+        "sass": ["Here's how often I nag you."],
+    },
+
     # ----- web ---------------------------------------------------------------
     "search": {
         "chill": ["Searching for \"{query}\"...", "Let's look that up!"],

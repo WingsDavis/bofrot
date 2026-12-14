@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Callable
 
 from brain.lines import FACTS, JOKES, pick, pick_from
+from brain.focus import Focus
 from brain.productivity import HELP, Productivity
 from brain.reply import Card, Reply  # noqa: F401  (Reply is part of this module's API)
 from data.memory import Memory
@@ -61,7 +62,9 @@ class CommandHandler:
         self._clock = clock
         self.features = features or Features()          # in-memory unless the app passes saved ones
         self.productivity = Productivity(self, self.features)
+        self.focus = Focus(self, self.features)
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
+            *self.focus.commands(),
             *self.productivity.commands(),
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),
             (lambda t: bool(_NAME_ASK.search(t)), self._name_ask),

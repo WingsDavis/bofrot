@@ -168,10 +168,13 @@ class Animator(QObject):
         self._wake()
 
     def set_base_expression(self, name: str) -> None:
-        """The resting expression (e.g. chill or smug by mode)."""
-        self.base_expression = name
-        if self._expr_until is None:
-            self.express(name)
+        """The resting expression (e.g. sitting quietly during a focus session)."""
+        old, self.base_expression = self.base_expression, name
+        if self._expr_until is not None:
+            if self._expr_revert == old:
+                self._expr_revert = name            # a held expression returns to the new base
+        elif self.expression.name in (old, "neutral") and name != self.expression.name:
+            self.express(name)                      # don't cut off talking or listening
 
     # ----- actions ---------------------------------------------------------
     def squish(self, strength: float = 1.0) -> None:

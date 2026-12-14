@@ -2,7 +2,7 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 6 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 7 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -14,7 +14,8 @@ waves, dizzy stars, sweat.
 You can drag him around, he remembers where you left him, and he has a tray icon and
 right-click menu. You can chat with him: he answers in a comic speech bubble, typing it
 out while he talks. He is also useful: a calculator, reminders, notes, a to-do list,
-countdowns, web search and site shortcuts, all saved between runs.
+countdowns, web search and site shortcuts, all saved between runs. He runs Pomodoro focus
+sessions with a little timer beside him, and nudges you to drink water and stretch.
 
 ## Requirements
 
@@ -94,6 +95,39 @@ Use `pythonw main.py` to run without a console window.
 bounces, and his bubble stays up until you click it (or talk to him). Reminders that came
 due while he was closed pop up when he starts again.
 
+### Focus (Pomodoro)
+
+| Try | He... |
+|---|---|
+| `start pomodoro`, `let's focus` | starts 25 minutes of focus |
+| `start a 50 minute pomodoro`, `focus for 15 minutes` | uses your length instead |
+| `pause`, `resume` (or click the timer) | pauses and resumes |
+| `how long left`, `when is my break` | tells you the time left |
+| `skip break`, `stop pomodoro` | skips the break or stops the timer |
+| `how many pomodoros today` | counts today's sessions and your all-time total |
+
+25 minutes of focus, then a 5-minute break; after 4 sessions, a 15-minute long break, and
+then the timer stops. A small timer with a progress ring floats under his feet, or beside
+him when he stands on the taskbar. During focus he sits quietly. If you poke him he answers
+but stays seated, and nudges wait for the break. When a session ends he dings and
+celebrates, with a cheer in chill mode or a roast in sass mode, and he calls you back when
+the break is over. A running timer survives a restart. (Headphones during focus arrive with
+the accessories in stage 12.)
+
+### Nudges
+
+Every hour he reminds you to drink water, and every hour (half an hour later) to stretch.
+
+| Try | He... |
+|---|---|
+| `water every 45 minutes`, `remind me to stretch every 2 hours` | changes the interval (5 minutes to 10 hours) |
+| `water off`, `turn off stretch reminders`, `stretch reminders on` | turns one kind off or on |
+| `stop nudging me`, `nudges on` | turns them all off or on |
+| `show nudges` | shows the current intervals |
+
+Nudges wait while you're away from the PC (no mouse or keyboard for 5 minutes), while he's
+talking, and during focus sessions. The intervals are saved in `settings.json`.
+
 Lists like tasks, notes, reminders and countdowns appear on a small card beside him. It
 hides itself after a few seconds; click it to close it sooner.
 
@@ -142,7 +176,7 @@ the neutral pose into body, head (eyes painted out) and antenna layers.
 
 Settings, memory and everything he keeps for you are JSON files in `%APPDATA%\Bofrot\`:
 `settings.json`, `memory.json`, `reminders.json`, `notes.json`, `todos.json`,
-`countdowns.json`. Each is written atomically, so a crash can't leave half a file.
+`countdowns.json`, `pomodoro.json`. Each is written atomically, so a crash can't leave half a file.
 
 ## Tests
 
@@ -158,12 +192,13 @@ app.py             wires window, tray, menu and settings together
 character/         sprites (artwork + measurements), rig (pose values), renderer,
                    animator (frame loop), tween (timelines), physics (springs),
                    faces (eyes + mouths), expressions, effects, palette
-ui/                pet window, speech bubble, list card, chat box, global hotkeys, tray, menu
-brain/             commands (text -> reply), productivity commands, lines (chill + sass)
+ui/                pet window, speech bubble, list card, timer badge, chat box, hotkeys,
+                   tray, menu
+brain/             commands (text -> reply), productivity and focus commands, lines
 features/          calculator, time/date parser, saved lists (reminders, notes, to-dos,
-                   countdowns), sounds
+                   countdowns), Pomodoro timer, nudges, idle detection, sounds
 data/              JSON storage, settings, memory
-tests/             unit tests (commands, calculator, time parser, productivity)
+tests/             unit tests (commands, calculator, time parser, productivity, focus)
 voice/             filled in by later stages
 assets/references/ character reference sheets
 assets/sprites/    Bofrot cut out of the sheets (generated)

@@ -42,7 +42,7 @@ class ListCard(QWidget):
         self._rows: list[tuple[str, bool, int]] = []       # text, done, height
         self._feet = QPoint()
         self._half_w = 80
-        self._avoid: QRect | None = None
+        self._avoid: list[QRect] = []
         self._hider = QTimer(self)
         self._hider.setSingleShot(True)
         self._hider.timeout.connect(self.hide)
@@ -56,9 +56,9 @@ class ListCard(QWidget):
         self.raise_()
         self._hider.start(min(30000, 8000 + 1500 * len(self._rows)))
 
-    def follow(self, feet: QPoint, half_w: int, avoid: QRect | None = None) -> None:
-        """Stand beside him at `feet`, keeping clear of `avoid` (the speech bubble)."""
-        self._feet, self._half_w, self._avoid = feet, half_w, avoid
+    def follow(self, feet: QPoint, half_w: int, avoid: list[QRect] | None = None) -> None:
+        """Stand beside him at `feet`, keeping clear of `avoid` (bubble, timer)."""
+        self._feet, self._half_w, self._avoid = feet, half_w, avoid or []
         if self.isVisible():
             self._place()
 
@@ -93,13 +93,16 @@ class ListCard(QWidget):
         left = self._feet.x() - self._half_w - w - 4
         spots = [right, left] if right + w <= area.right() else [left, right]
         spots = [max(area.left() + 2, min(x, area.right() - w - 2)) for x in spots]
-        avoid = self._avoid
         for x in spots:                                            # his right, else his left...
-            if avoid is None or not QRect(x, y, w, h).intersects(avoid):
+            if not any(QRect(x, y, w, h).intersects(r) for r in self._avoid):
                 self.move(x, y)
                 return
-        # ...else tuck it under the bubble, or above it if there's no room below.
+        # ...else tuck it under the things in the way, or above them.
         x = spots[0]
+        avoid = QRect()
+        for r in self._avoid:
+            if QRect(x, y, w, h).intersects(r):
+                avoid = avoid.united(r)
         below = avoid.bottom() + 6
         y = below if below + h <= area.bottom() else max(area.top() + 2, avoid.top() - h - 6)
         self.move(x, y)

@@ -8,9 +8,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 
 from data.storage import load_json, save_json
+from features.nudges import Nudges
+from features.pomodoro import Pomodoro
 
 
 class ListStore:
@@ -222,8 +224,12 @@ class Features:
     notes: Notes = field(default_factory=lambda: Notes(False))
     todos: Todos = field(default_factory=lambda: Todos(False))
     countdowns: Countdowns = field(default_factory=lambda: Countdowns(False))
+    pomodoro: Pomodoro = field(default_factory=lambda: Pomodoro(False))
+    nudges: Nudges = field(default_factory=Nudges)
 
     @classmethod
-    def load(cls) -> "Features":
-        """The saved lists from %APPDATA%\\Bofrot."""
-        return cls(Reminders(), Notes(), Todos(), Countdowns())
+    def load(cls, nudge_config: dict | None = None,
+             save_nudges: Callable[[dict], None] | None = None) -> "Features":
+        """The saved lists and timers from %APPDATA%\\Bofrot."""
+        return cls(Reminders(), Notes(), Todos(), Countdowns(), Pomodoro(),
+                   Nudges(nudge_config, save_nudges))
