@@ -53,7 +53,9 @@ class PetWindow(QWidget):
         self._press_global: QPoint | None = None
         self._press_offset = QPoint()
         self._dragging = False
-        self._cache_key: int | None = None
+        self._cache_key: tuple | None = None
+        self.effects = None                 # EffectLayer, set by the app
+        self.clock = lambda: 0.0            # animation clock, set by the app
         self._frames: OrderedDict[tuple, QPixmap] = OrderedDict()
 
         self.set_size(size_px)
@@ -106,7 +108,7 @@ class PetWindow(QWidget):
         return path.contains(pos)
 
     # ----- painting -------------------------------------------------------
-    def show_frame(self, cache_key: int | None) -> None:
+    def show_frame(self, cache_key: tuple | None) -> None:
         """Repaint. A non-None key names a repeatable body pose that can be cached."""
         self._cache_key = cache_key
         self.update()
@@ -118,7 +120,7 @@ class PetWindow(QWidget):
         pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm)
         p.setTransform(self._char_transform())
-        self.renderer.paint(p, self.pose, eyes=False)
+        self.renderer.paint_base(p, self.pose)
         p.end()
         return pm
 
@@ -127,7 +129,7 @@ class PetWindow(QWidget):
         if key is None:
             p = QPainter(self)
             p.setTransform(self._char_transform())
-            self.renderer.paint(p, self.pose)
+            self.renderer.paint(p, self.pose, self.effects, self.clock())
             p.end()
             return
         key = (key, self.devicePixelRatioF())
@@ -142,7 +144,7 @@ class PetWindow(QWidget):
         p = QPainter(self)
         p.drawPixmap(0, 0, pm)
         p.setTransform(self._char_transform())
-        self.renderer.paint_eyes(p, self.pose)
+        self.renderer.paint_live(p, self.pose, self.effects, self.clock())
         p.end()
 
     # ----- mouse ----------------------------------------------------------

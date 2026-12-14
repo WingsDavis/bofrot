@@ -1,20 +1,21 @@
 """Bofrot's frame loop: turns time, the cursor and his movement into a Pose.
 
 Each frame layers, in order:
-  breathing (never stops) -> scripted timelines (hop, ...) -> springs
+  breathing (never stops) -> expression pose (springs toward each
+  expression's targets) -> scripted timelines (hop, ...) -> physics springs
   (squash overshoot, head follow-through, antenna wobble) -> eye tracking
-  -> blinking -> drag lean.
+  -> blinking -> drag lean. Faces swap during a quick blink.
 
 Springs are driven by how fast Bofrot's head actually moves on screen, so
 dragging him, hopping, or tilting all make the antenna wobble for free.
 
 Frame rate adapts to keep idle CPU low:
-  active  60 fps   hop, drag, springs still wobbling
-  light   30 fps   only eye tracking or a blink
-  calm    ~9 fps   only breathing
+  active  60 fps     hop, drag, springs or an expression still settling
+  light   15-30 fps  eyes, blinks, a talking mouth or effects moving
+  calm    ~9 fps     only breathing
 In light and calm, breathing snaps to CALM_PHASES poses per breath and
-`cache_key` names the pose, so the window reuses a cached image of the
-body and draws only the eyes live.
+`cache_key` = (breathing step, expression) names the body pose, so the
+window reuses a cached image of it and draws only the face and effects live.
 """
 from __future__ import annotations
 
@@ -25,8 +26,12 @@ from typing import Callable
 from PySide6.QtCore import QElapsedTimer, QObject, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor
 
+from character import faces
 from character import rig as R
+from character.effects import EffectLayer
+from character.expressions import EXPRESSIONS, Expression
 from character.physics import Spring
+from character.renderer import BofrotRenderer
 from character.rig import Pose
 from character.tween import (Player, Timeline, ease_in_out_sine, ease_out_back,
                              ease_out_quad)
@@ -43,6 +48,15 @@ BREATH_PERIOD = 3.4      # seconds per breath
 BREATH_SQUASH = 0.022    # +-2.2% height
 
 BLINK_CLOSE, BLINK_HOLD, BLINK_OPEN = 0.055, 0.035, 0.08
+FACE_SWAP = 0.18         # seconds for the blink that hides a face change
+
+# Expression body channels: (stiffness, damping, settle tolerance).
+EXPR_CHANNELS = {
+    "arm_l": (150, 14, 0.1), "arm_r": (150, 14, 0.1),
+    "lean": (150, 15, 0.05), "head_tilt": (160, 14, 0.05),
+    "head_dy": (180, 16, 0.05), "squash": (200, 16, 0.001),
+    "lie": (45, 10, 0.002),
+}
 CURSOR_IDLE_LOOK_BACK = 6.0  # s of a still cursor before he looks at you
 
 
@@ -89,6 +103,20 @@ class Animator(QObject):
         self._drag_lean = 0.0
         self._drag_arms = 0.0
 
+        # Expressions
+        self.effects = EffectLayer(lambda: BofrotRenderer.antenna_tip(self.pose))
+        self.expression: Expression = EXPRESSIONS["neutral"]
+        self.base_expression = "neutral"          # what timed expressions return to
+        self._expr_started = 0.0
+        self._expr_until: float | None = None
+        self._expr_revert = "neutral"
+        self._expr: dict[str, tuple[float, Spring]] = {
+            name: (0.0, Spring(k, c)) for name, (k, c, _tol) in EXPR_CHANNELS.items()}
+        self._swap_start = -1.0
+        self._swap_done = True
+        self._glow = 0.0
+        self._phase = 0.0
+
         # Breathing step when the body is a repeatable pose (calm/light), so
         # the window can reuse a cached image of everything but the eyes.
         # None while active. Anything else that changes the body drawing
@@ -118,6 +146,31 @@ class Animator(QObject):
         self._level = "active"
         self.cache_key = None
         self._timer.setInterval(ACTIVE_MS)
+
+    # ----- expressions -----------------------------------------------------
+    def express(self, name: str, hold: float | None = None, then: str | None = None) -> None:
+        """Switch expression. With `hold`, go to `then` (default base) after that many s."""
+        e = EXPRESSIONS[name]
+        now = self.now()
+        for ch, (old, spring) in self._expr.items():
+            new = e.body.get(ch, 0.0)
+            spring.x += old - new              # keep the value continuous
+            self._expr[ch] = (new, spring)
+        if name != self.expression.name:
+            self.effects.set(e.effects, now)
+            self._expr_started = now
+            if (e.face, e.mouth, e.arms_front) != (self.pose.face, self.pose.mouth, self.pose.arms_front):
+                self._swap_start, self._swap_done = now, False
+        self.expression = e
+        self._expr_until = now + hold if hold else None
+        self._expr_revert = then or self.base_expression
+        self._wake()
+
+    def set_base_expression(self, name: str) -> None:
+        """The resting expression (e.g. chill or smug by mode)."""
+        self.base_expression = name
+        if self._expr_until is None:
+            self.express(name)
 
     # ----- actions ---------------------------------------------------------
     def squish(self, strength: float = 1.0) -> None:
@@ -165,58 +218,99 @@ class Animator(QObject):
         now = self.now()
         dt = _clamp(now - self._last, 0.001, 0.05)
         self._last = now
+        if self._expr_until is not None and now >= self._expr_until:
+            self.express(self._expr_revert)
+        e = self.expression
         ch = self.player.update(now)
+        self.effects.update(now)
         scale = max(0.05, self._get_scale())
         anchor = self._get_anchor()
         lift = ch.get("lift", 0.0)
 
-        self._drive_springs(anchor, scale, lift, ch, dt)
+        for _target, spring in self._expr.values():
+            spring.step(dt)
+        ex = {name: target + spring.x for name, (target, spring) in self._expr.items()}
+        wob_tilt = 9 * math.sin(now * 5.0) if e.wobble else 0.0
+        wob_lean = 3 * math.sin(now * 5.0 + 1.1) if e.wobble else 0.0
+
+        self._drive_springs(anchor, scale, lift, ch, ex, wob_tilt + wob_lean, dt)
         self._track_cursor(anchor, scale, lift, now, dt)
         blink = self._blink(now)
+        swap = self._face_swap(now)
         target_lean = _clamp(-self._prev_vel[0] * 0.012, -14, 14) if self._dragging else 0.0
         self._drag_lean += (target_lean - self._drag_lean) * (1 - math.exp(-dt * 10))
         arms_target = 28.0 if self._dragging else 0.0
         self._drag_arms += (arms_target - self._drag_arms) * (1 - math.exp(-dt * 12))
+        glow_target = 1.0 if e.glow else 0.0
+        self._glow += (glow_target - self._glow) * (1 - math.exp(-dt * 8))
+        self._phase = (self._phase + dt * 2 * math.pi / (BREATH_PERIOD * e.breath)) % (2 * math.pi)
 
         self._level = self._activity()
         if self._level == "active":
-            phase = 2 * math.pi * now / BREATH_PERIOD
+            phase = self._phase
             self.cache_key = None
         else:
-            # Body is a repeatable breathing pose (cacheable); eyes are live.
-            step = int(now / BREATH_PERIOD * CALM_PHASES) % CALM_PHASES
+            # Body is a repeatable breathing pose (cacheable); face and effects are live.
+            step = int(self._phase / (2 * math.pi) * CALM_PHASES) % CALM_PHASES
             phase = 2 * math.pi * step / CALM_PHASES
             for spring in (self.squash, self.head, self.antenna):
                 spring.x = spring.v = 0.0
+            for name, (target, spring) in self._expr.items():
+                spring.x = spring.v = 0.0
+                ex[name] = target
             self._drag_lean = self._drag_arms = 0.0
             if self._level == "calm":
                 self._look = [round(v / 0.02) * 0.02 for v in self._look_target]
-            eyes = (round(self._look[0], 3), round(self._look[1], 3), round(blink, 3))
-            if step == self.cache_key and eyes == self._last_eyes:
+            key = (step, e.name)
+            live = (round(self._look[0], 3), round(self._look[1], 3), round(blink, 3))
+            if self._level == "calm" and key == self.cache_key and live == self._last_eyes:
                 self._timer.setInterval(CALM_MS)
                 return                                   # nothing visible changed
-            self.cache_key = step
-            self._last_eyes = eyes
+            self.cache_key = key
+            self._last_eyes = live
         breathe = math.sin(phase)
 
         p = self.pose
-        p.squash = _clamp(1 + BREATH_SQUASH * breathe + self.squash.x + ch.get("squash", 0.0), 0.6, 1.4)
+        p.squash = _clamp(1 + BREATH_SQUASH * breathe + self.squash.x + ch.get("squash", 0.0)
+                          + ex["squash"], 0.6, 1.4)
         p.lift = lift
-        p.lean = self._drag_lean + ch.get("lean", 0.0)
-        p.head_tilt = ch.get("head_tilt", 0.0)
-        p.head_dy = 1.1 * math.sin(phase - 0.7) + self.head.x + ch.get("head_dy", 0.0)
+        p.lean = self._drag_lean + ch.get("lean", 0.0) + ex["lean"] + wob_lean
+        p.head_tilt = ch.get("head_tilt", 0.0) + ex["head_tilt"] + wob_tilt
+        p.head_dy = 1.1 * math.sin(phase - 0.7) + self.head.x + ch.get("head_dy", 0.0) + ex["head_dy"]
         sway = 3.0 * math.sin(phase - 1.2)
-        p.arm_l = sway + self._drag_arms + ch.get("arm_l", 0.0)
-        p.arm_r = sway + self._drag_arms + ch.get("arm_r", 0.0)
+        p.arm_l = sway + self._drag_arms + ch.get("arm_l", 0.0) + ex["arm_l"]
+        p.arm_r = sway + self._drag_arms + ch.get("arm_r", 0.0) + ex["arm_r"]
+        p.lie = _clamp(ex["lie"], 0.0, 1.15)
         p.antenna = self.antenna.x + 1.5 * math.sin(phase - 1.6) + ch.get("antenna", 0.0)
         p.look_x, p.look_y = self._look
         p.blink = blink
+        p.face_squash = swap
+        p.face_time = now - self._expr_started
+        p.glow = self._glow * (0.65 + 0.35 * math.sin(now * 5.0)) if self._glow > 0.01 else 0.0
+        if e.talk:
+            p.mouth_open = 0.25 + 0.5 * abs(math.sin(now * 11.0)) + 0.25 * abs(math.sin(now * 17.0 + 1.0))
 
-        self._timer.setInterval({"active": ACTIVE_MS, "light": LIGHT_MS}.get(self._level, CALM_MS))
+        self._timer.setInterval(self._interval())
         self.frame.emit()
 
+    def _face_swap(self, now: float) -> float:
+        """Blink amount hiding a face change; swaps the face at the midpoint."""
+        if self._swap_start < 0:
+            return 0.0
+        u = (now - self._swap_start) / FACE_SWAP
+        if u >= 0.5 and not self._swap_done:
+            e = self.expression
+            self.pose.face, self.pose.mouth, self.pose.arms_front = e.face, e.mouth, e.arms_front
+            self.pose.mouth_open = 0.0
+            self._swap_done = True
+        if u >= 1.0:
+            self._swap_start = -1.0
+            return 0.0
+        return math.sin(math.pi * u)
+
     def _drive_springs(self, anchor: QPoint, scale: float, lift: float,
-                       ch: dict[str, float], dt: float) -> None:
+                       ch: dict[str, float], ex: dict[str, float], wobble: float,
+                       dt: float) -> None:
         # Head position in design units, including window movement.
         hx = anchor.x() / scale
         hy = anchor.y() / scale - lift
@@ -230,7 +324,8 @@ class Animator(QObject):
         self._prev_vel = (vx, vy)
 
         # Rotation of the head (lean + tilt) also swings the antenna.
-        angle = self._drag_lean + ch.get("lean", 0.0) + ch.get("head_tilt", 0.0)
+        angle = (self._drag_lean + ch.get("lean", 0.0) + ch.get("head_tilt", 0.0)
+                 + ex["lean"] + ex["head_tilt"] + wobble + ex["lie"] * -R.LIE_ANGLE)
         ang_vel = (angle - self._prev_angle) / dt
         self._prev_angle = angle
         d_ang = _clamp(ang_vel - self._prev_ang_vel, -600, 600)
@@ -249,7 +344,9 @@ class Animator(QObject):
         if cur != self._cursor:
             self._cursor = cur
             self._cursor_moved_at = now
-        if now - self._cursor_moved_at > CURSOR_IDLE_LOOK_BACK and not self._dragging:
+        if self.expression.look is not None:
+            tx, ty = self.expression.look            # eyes held still (sleeping, dizzy)
+        elif now - self._cursor_moved_at > CURSOR_IDLE_LOOK_BACK and not self._dragging:
             tx, ty = 0.0, 0.15                       # look back at you
         else:
             eye_y = anchor.y() + (R.EYE_CY * self.pose.squash - lift) * scale
@@ -295,13 +392,32 @@ class Animator(QObject):
         return 0.0
 
     def _activity(self) -> str:
-        if self.player.busy or self._dragging:
+        if self.player.busy or self._dragging or self._swap_start >= 0 or self.expression.wobble:
             return "active"
         if not (self.squash.settled() and self.head.settled(0.05) and self.antenna.settled(0.2)):
             return "active"
+        for name, (_target, spring) in self._expr.items():
+            if not spring.settled(EXPR_CHANNELS[name][2]):
+                return "active"
         if abs(self._drag_lean) > 0.05 or self._drag_arms > 0.1:
             return "active"
+        if abs(self._glow - (1.0 if self.expression.glow else 0.0)) > 0.02:
+            return "active"
         tx, ty = self._look_target
-        if self._blink_start >= 0 or abs(tx - self._look[0]) + abs(ty - self._look[1]) > 0.01:
+        if (self._blink_start >= 0 or self.effects or self.expression.talk or self._glow > 0.01
+                or abs(tx - self._look[0]) + abs(ty - self._look[1]) > 0.01):
             return "light"
         return "calm"
+
+    def _interval(self) -> int:
+        if self._level == "active":
+            return ACTIVE_MS
+        if self._level == "calm":
+            return CALM_MS
+        fps = self.effects.fps()
+        if self.expression.talk or self._glow > 0.01 or self._blink_start >= 0:
+            fps = max(fps, 30)
+        tx, ty = self._look_target
+        if abs(tx - self._look[0]) + abs(ty - self._look[1]) > 0.01:
+            fps = max(fps, 30)
+        return round(1000 / fps) if fps else LIGHT_MS

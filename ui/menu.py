@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QMenu
 
+from character.expressions import NAMES
+
 if TYPE_CHECKING:
     from app import BofrotApp
 
@@ -21,6 +23,9 @@ class BofrotMenu(QMenu):
         self.show_action.triggered.connect(app.toggle_visible)
         self.addAction(self.show_action)
         self.addAction("Hop!", app.hop)
+        expr_menu = self.addMenu("Try an expression")
+        for name in NAMES:
+            expr_menu.addAction(name.capitalize(), lambda n=name: app.try_expression(n))
         self.addSeparator()
 
         mode_group = QActionGroup(self)

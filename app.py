@@ -22,6 +22,8 @@ class BofrotApp:
         self.pet = PetWindow(self.settings.size_px)
         self.animator = Animator(self.pet.anchor, lambda: self.pet.scale)
         self.pet.pose = self.animator.pose
+        self.pet.effects = self.animator.effects
+        self.pet.clock = self.animator.now
         self.animator.frame.connect(lambda: self.pet.show_frame(self.animator.cache_key))
 
         self.pet.pressed.connect(lambda: self.animator.squish(0.7))
@@ -64,6 +66,13 @@ class BofrotApp:
 
     def hop(self) -> None:
         self.animator.hop()
+
+    def try_expression(self, name: str) -> None:
+        """Show an expression for a few seconds (menu preview until commands exist)."""
+        hold = None if name in ("neutral",) else 6.0
+        self.animator.express(name, hold=hold)
+        if name == "celebrating":
+            self.animator.hop()
 
     def set_mode(self, mode: str) -> None:
         self.settings.set("mode", mode)

@@ -1,8 +1,11 @@
 """Draws Bofrot from layered vector parts.
 
-Layers, back to front: shadow, antenna, body group (legs + torso + arms,
-fused into one silhouette), head, ear rings, visor, eyes. Expressions,
-accessories and effects slot in after the eyes in later stages.
+Two passes:
+  base  shadow, antenna, body group (legs + torso + arms fused into one
+        silhouette), head, ear rings, visor, arms held in front of the head.
+        Depends only on the body pose, so calm frames are cached as images.
+  live  face (eyes + mouth), antenna glow and effects, drawn every frame.
+Accessories slot into the base pass in stage 12.
 
 The painter passed to paint() must already be translated to the point
 between Bofrot's feet and scaled from design units (see rig.py) to pixels.
@@ -15,18 +18,22 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QBrush, QColor, QPainter, QPainterPath, QPen,
                            QPixmap, QRadialGradient, QTransform)
 
+from character import faces
 from character import palette as C
 from character import rig as R
 from character.geometry import squircle
+from character.effects import Anchors, EffectLayer
 from character.rig import Pose
 
 
 def _torso() -> QPainterPath:
-    p = QPainterPath(QPointF(-28, -82))
-    p.cubicTo(-36, -60, -42, -36, -34, -22)
-    p.cubicTo(-26, -12, 26, -12, 34, -22)
-    p.cubicTo(42, -36, 36, -60, 28, -82)
-    p.cubicTo(15, -90, -15, -90, -28, -82)
+    # Pear shape: tucked under the head, flaring to round hips that run
+    # straight into the legs.
+    p = QPainterPath(QPointF(-36, -86))
+    p.cubicTo(-45, -68, -51, -48, -47, -34)
+    p.cubicTo(-41, -21, 41, -21, 47, -34)
+    p.cubicTo(51, -48, 45, -68, 36, -86)
+    p.cubicTo(20, -94, -20, -94, -36, -86)
     p.closeSubpath()
     return p
 
@@ -113,7 +120,7 @@ class BofrotRenderer:
         self._head_brush = _gradient(-22, R.HEAD_CY - 26, 92, 0.6)
         self._crease_pen = QPen(C.OUTLINE, R.STROKE * 0.7, Qt.PenStyle.SolidLine,
                                 Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-        self._stick_pen = QPen(C.OUTLINE, 4.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        self._stick_pen = QPen(C.OUTLINE, R.ANTENNA_STICK, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         self._tip_shine = QColor(255, 196, 140, 170)
 
     # ----- transforms -------------------------------------------------
@@ -123,8 +130,20 @@ class BofrotRenderer:
         t = QTransform()
         t.rotate(pose.lean)
         t.translate(0, -pose.lift)
+        if pose.lie:
+            t.translate(R.LIE_DX * pose.lie, R.LIE_DROP * pose.lie)
+            t.translate(0, R.LIE_PIVOT_Y)
+            t.rotate(-R.LIE_ANGLE * pose.lie)
+            t.translate(0, -R.LIE_PIVOT_Y)
         t.scale(pose.facing / math.sqrt(squash), squash)
         return t
+
+    @staticmethod
+    def antenna_tip(pose: Pose) -> tuple[float, float]:
+        """Centre of the antenna tip, in head space."""
+        bx, by = R.ANTENNA_BASE
+        a = math.radians(R.ANTENNA_TILT + pose.antenna)
+        return bx + (R.ANTENNA_LEN + 9) * math.sin(a), by - (R.ANTENNA_LEN + 9) * math.cos(a)
 
     @staticmethod
     def head_transform(pose: Pose, body: QTransform) -> QTransform:
@@ -132,7 +151,11 @@ class BofrotRenderer:
         local.translate(0, R.NECK_Y + pose.head_dy)
         local.rotate(pose.head_tilt)
         local.translate(0, -R.NECK_Y)
-        return local * body
+        t = local * body
+        if pose.lie:
+            # Lying down: let the head rest on the ground instead of on the body.
+            t = t * QTransform.fromTranslate(R.LIE_HEAD_DX * pose.lie, R.LIE_HEAD_DY * pose.lie)
+        return t
 
     # ----- hit testing --------------------------------------------------
     def silhouette(self, pose: Pose) -> QPainterPath:
@@ -145,8 +168,15 @@ class BofrotRenderer:
         return body_t.map(body).united(head)
 
     # ----- painting -----------------------------------------------------
-    def paint(self, p: QPainter, pose: Pose, eyes: bool = True) -> None:
-        """Draw Bofrot. eyes=False draws everything but the eyes (cacheable base)."""
+    def paint(self, p: QPainter, pose: Pose, effects: EffectLayer | None = None,
+              now: float = 0.0, live: bool = True) -> None:
+        """Draw Bofrot: the base pass, then (if live) the face, glow and effects."""
+        self.paint_base(p, pose)
+        if live:
+            self.paint_live(p, pose, effects, now)
+
+    def paint_base(self, p: QPainter, pose: Pose) -> None:
+        """Everything that depends only on the body pose (cacheable)."""
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p.setPen(Qt.PenStyle.NoPen)
         base = p.transform()
@@ -165,29 +195,38 @@ class BofrotRenderer:
         self._paint_head(p)
         self._paint_ears(p)
         self._paint_visor(p)
-        if eyes:
-            self._paint_eyes(p, pose)
+
+        if any(pose.arms_front):
+            self._paint_front_arms(p, pose, body_t * base)
 
         p.setTransform(base)
 
-    def paint_eyes(self, p: QPainter, pose: Pose) -> None:
-        """Draw only the eyes, for layering over a cached base image."""
+    def paint_live(self, p: QPainter, pose: Pose, effects: EffectLayer | None = None,
+                   now: float = 0.0) -> None:
+        """Face, antenna glow and effects, drawn over the base every frame."""
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         p.setPen(Qt.PenStyle.NoPen)
         base = p.transform()
-        p.setTransform(self.head_transform(pose, self.body_transform(pose)) * base)
-        self._paint_eyes(p, pose)
+        body_t = self.body_transform(pose)
+        head_t = self.head_transform(pose, body_t)
+        p.setTransform(head_t * base)
+        faces.paint_face(p, pose)
+        if pose.glow > 0.01:
+            self._paint_glow(p, pose)
         p.setTransform(base)
+        if effects:
+            effects.paint(p, now, Anchors(head_t, body_t))
 
     def _paint_shadow(self, p: QPainter, pose: Pose) -> None:
         shrink = max(0.45, 1.0 - pose.lift / 140.0)
-        rx, ry = R.SHADOW_RX * shrink, R.SHADOW_RY * shrink
+        rx, ry = R.SHADOW_RX * shrink * (1 + 0.55 * pose.lie), R.SHADOW_RY * shrink
         g = QRadialGradient(QPointF(0, 0), rx)
         g.setColorAt(0.0, C.SHADOW)
         g.setColorAt(0.7, QColor(C.SHADOW.red(), C.SHADOW.green(), C.SHADOW.blue(),
                                  int(C.SHADOW.alpha() * 0.6)))
         g.setColorAt(1.0, QColor(0, 0, 0, 0))
         p.save()
+        p.translate(R.LIE_DX * pose.lie * 0.6, 0)
         p.scale(1.0, ry / rx)
         p.setBrush(QBrush(g))
         p.drawEllipse(QPointF(0, 0), rx, rx)
@@ -207,18 +246,20 @@ class BofrotRenderer:
         p.save()
         p.translate(tx, ty)
         p.rotate(angle)
-        w, h, o = R.ANTENNA_TIP_W, R.ANTENNA_TIP_H, 1.75
+        w, h, o, rad = R.ANTENNA_TIP_W, R.ANTENNA_TIP_H, R.STROKE / 2, 6.5
+        cy = -h / 2 + 2                       # tip sits on the end of the stick
         p.setBrush(C.OUTLINE)
-        p.drawRoundedRect(QRectF(-w / 2 - o, -h / 2 - 2 - o, w + 2 * o, h + 2 * o), 5 + o, 5 + o)
+        p.drawRoundedRect(QRectF(-w / 2 - o, cy - h / 2 - o, w + 2 * o, h + 2 * o), rad + o, rad + o)
         p.setBrush(C.ORANGE)
-        p.drawRoundedRect(QRectF(-w / 2 + o, -h / 2 - 2 + o, w - 2 * o, h - 2 * o), 5 - o, 5 - o)
+        p.drawRoundedRect(QRectF(-w / 2 + o, cy - h / 2 + o, w - 2 * o, h - 2 * o), rad - o, rad - o)
         p.setBrush(self._tip_shine)
-        p.drawRoundedRect(QRectF(-w / 2 + 4, -h / 2 + 1, w - 10, 4), 2, 2)
+        p.drawRoundedRect(QRectF(-w / 2 + 5, cy - h / 2 + 4, w - 13, 4.5), 2.2, 2.2)
         p.restore()
 
     def _paint_body(self, p: QPainter, pose: Pose, world: QTransform) -> None:
         arms = [(side, _arm_transform(side, ang))
-                for side, ang in ((-1, pose.arm_l), (1, pose.arm_r))]
+                for i, (side, ang) in enumerate(((-1, pose.arm_l), (1, pose.arm_r)))
+                if not pose.arms_front[i]]
         # 1) dark grown copies = the outline of the fused silhouette
         p.setBrush(C.OUTLINE)
         p.drawPath(_TORSO_OUT)
@@ -253,30 +294,42 @@ class BofrotRenderer:
         p.drawPath(_HEAD_IN)
 
     def _paint_ears(self, p: QPainter) -> None:
+        # An orange ring seen from the side: thick rim, pale centre.
         for side in (-1, 1):
             cx = side * R.EAR_X
             p.setBrush(C.ORANGE_DARK)
-            p.drawEllipse(QPointF(cx, R.EAR_CY), R.EAR_RX + 0.8, R.EAR_RY + 0.8)
+            p.drawEllipse(QPointF(cx, R.EAR_CY), R.EAR_RX + 1.0, R.EAR_RY + 1.0)
             p.setBrush(C.ORANGE)
-            p.drawEllipse(QPointF(cx, R.EAR_CY), R.EAR_RX - 0.8, R.EAR_RY - 0.8)
+            p.drawEllipse(QPointF(cx, R.EAR_CY), R.EAR_RX - 0.6, R.EAR_RY - 0.6)
             p.setBrush(C.EAR_INNER)
-            p.drawEllipse(QPointF(cx + side * 0.8, R.EAR_CY), R.EAR_RX - 5, R.EAR_RY - 7)
+            p.drawEllipse(QPointF(cx + side * 1.0, R.EAR_CY), R.EAR_RX - 3.6, R.EAR_RY - 4.6)
 
     def _paint_visor(self, p: QPainter) -> None:
         p.setBrush(C.VISOR)
         p.drawPath(_VISOR)
 
-    def _paint_eyes(self, p: QPainter, pose: Pose) -> None:
-        # Keep the look vector inside a unit circle so eyes never leave the visor.
-        lx, ly = pose.look_x, pose.look_y
-        n = math.hypot(lx, ly)
-        if n > 1:
-            lx, ly = lx / n, ly / n
-        dx, dy = lx * R.EYE_LOOK_X, ly * R.EYE_LOOK_Y
-        ry = max(1.2, R.EYE_RY * (1.0 - pose.blink))
-        p.setBrush(C.EYE)
-        for side in (-1, 1):
-            p.drawEllipse(QPointF(side * R.EYE_X + dx, R.EYE_CY + dy), R.EYE_RX, ry)
+    def _paint_front_arms(self, p: QPainter, pose: Pose, world: QTransform) -> None:
+        """Arms raised in front of the head (hands to cheeks, scratching)."""
+        for i, (side, ang) in enumerate(((-1, pose.arm_l), (1, pose.arm_r))):
+            if not pose.arms_front[i]:
+                continue
+            local = _arm_transform(side, ang)
+            p.setTransform(local * world)
+            p.setBrush(C.OUTLINE)
+            p.drawPath(_ARM_OUT)
+            brush = QBrush(self._body_brush)
+            brush.setTransform(local.inverted()[0])
+            p.setBrush(brush)
+            p.drawPath(_ARM)
+
+    def _paint_glow(self, p: QPainter, pose: Pose) -> None:
+        tx, ty = self.antenna_tip(pose)
+        g = QRadialGradient(QPointF(tx, ty), 30)
+        g.setColorAt(0.0, QColor(255, 214, 120, int(230 * pose.glow)))
+        g.setColorAt(0.45, QColor(247, 145, 61, int(120 * pose.glow)))
+        g.setColorAt(1.0, QColor(247, 145, 61, 0))
+        p.setBrush(QBrush(g))
+        p.drawEllipse(QPointF(tx, ty), 30, 30)
 
     # ----- icons ----------------------------------------------------------
     def render_icon(self, px: int) -> QPixmap:
@@ -298,6 +351,6 @@ class BofrotRenderer:
         self._paint_head(p)
         self._paint_ears(p)
         self._paint_visor(p)
-        self._paint_eyes(p, pose)
+        faces.paint_face(p, pose)
         p.end()
         return pm
