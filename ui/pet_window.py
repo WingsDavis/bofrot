@@ -88,10 +88,11 @@ class PetWindow(QWidget):
     def move_anchor_to(self, anchor: QPoint) -> None:
         self.move(anchor - QPoint(round(GROUND_X * self._scale), round(GROUND_Y * self._scale)))
 
-    def head_top(self) -> QPoint:
+    def head_top(self, grow: float = 1.0) -> QPoint:
         """Screen point just above his head, for the speech bubble's tail."""
         a = self.anchor()
-        return QPoint(a.x() + round(R.FACE_X * self._scale), a.y() - round((R.CHAR_HEIGHT + 4) * self._scale))
+        s = self._scale * grow
+        return QPoint(a.x() + round(R.FACE_X * s), a.y() - round((R.CHAR_HEIGHT + 4) * s))
 
     def moveEvent(self, e) -> None:
         super().moveEvent(e)

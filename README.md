@@ -2,7 +2,7 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 5 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 6 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -13,7 +13,8 @@ with code-drawn faces. Effects: Zzz, stars, "!", "?", hearts, anger mark, steam,
 waves, dizzy stars, sweat.
 You can drag him around, he remembers where you left him, and he has a tray icon and
 right-click menu. You can chat with him: he answers in a comic speech bubble, typing it
-out while he talks.
+out while he talks. He is also useful: a calculator, reminders, notes, a to-do list,
+countdowns, web search and site shortcuts, all saved between runs.
 
 ## Requirements
 
@@ -70,8 +71,31 @@ Use `pythonw main.py` to run without a console window.
 | `I'm tired / sad / stressed / bored / happy` | reacts and encourages you |
 | `you're cute`, `good job`, `I love you`, `shut up`, `lol`, `sorry`, `ok` | reacts in character |
 | `who made you`, `are you real`, `how are you` | small talk |
-| `help` | lists what he can do |
+| `help` | holds up a card listing what he can do |
 | `bye` | waves goodbye and quits |
+
+### Getting things done
+
+| Try | He... |
+|---|---|
+| `what's 45 * 12`, `15% of 200`, `square root of 81`, `2^10`, `50 + 10%` | works it out (a safe parser, never `eval`) |
+| `remind me in 20 minutes to drink water` | sets a reminder |
+| `remind me to call my mum at 5pm`, `remind me tomorrow at 9am about the meeting` | times and dates work before or after the task |
+| `show reminders`, `cancel reminder 2`, `cancel all reminders` | lists or cancels them |
+| `note: buy charger`, `take a note ...`, `show notes`, `delete note 1` | keeps notes |
+| `add task finish report`, `add milk to my list`, `show tasks` | keeps a to-do list and holds it up on a card |
+| `done 2`, `done finish report`, `remove task 1`, `clear done` | ticks things off (he celebrates) |
+| `countdown to my exam on Jan 20`, `my birthday is on 20 March` | saves a countdown |
+| `how many days until my exam`, `how long until christmas`, `show countdowns`, `delete countdown exam` | counts down (Christmas, New Year, Valentine's and Halloween are built in) |
+| `search cute robots`, `google X`, `look up X`, `youtube lofi`, `play X on youtube` | searches in your browser |
+| `open youtube / github / gmail / maps / spotify / ...`, `open example.com` | opens the site |
+
+**When a reminder goes off** he gets bigger, dings (the Windows notification sound),
+bounces, and his bubble stays up until you click it (or talk to him). Reminders that came
+due while he was closed pop up when he starts again.
+
+Lists like tasks, notes, reminders and countdowns appear on a small card beside him. It
+hides itself after a few seconds; click it to close it sooner.
 
 You can start with his name too: "hey Bofrot, what time is it?"
 
@@ -116,8 +140,9 @@ the neutral pose into body, head (eyes painted out) and antenna layers.
 
 ## Where data lives
 
-Settings, notes, to-dos and memory are JSON files in `%APPDATA%\Bofrot\`
-(`settings.json`, `memory.json`, ...).
+Settings, memory and everything he keeps for you are JSON files in `%APPDATA%\Bofrot\`:
+`settings.json`, `memory.json`, `reminders.json`, `notes.json`, `todos.json`,
+`countdowns.json`. Each is written atomically, so a crash can't leave half a file.
 
 ## Tests
 
@@ -133,11 +158,13 @@ app.py             wires window, tray, menu and settings together
 character/         sprites (artwork + measurements), rig (pose values), renderer,
                    animator (frame loop), tween (timelines), physics (springs),
                    faces (eyes + mouths), expressions, effects, palette
-ui/                pet window, speech bubble, chat box, global hotkeys, tray icon, menu
-brain/             commands (text -> reply) and lines (chill + sass variants)
+ui/                pet window, speech bubble, list card, chat box, global hotkeys, tray, menu
+brain/             commands (text -> reply), productivity commands, lines (chill + sass)
+features/          calculator, time/date parser, saved lists (reminders, notes, to-dos,
+                   countdowns), sounds
 data/              JSON storage, settings, memory
-tests/             unit tests (command handler)
-voice/ features/   filled in by later stages
+tests/             unit tests (commands, calculator, time parser, productivity)
+voice/             filled in by later stages
 assets/references/ character reference sheets
 assets/sprites/    Bofrot cut out of the sheets (generated)
 tools/             build_sprites.py (re-cuts the sprites)

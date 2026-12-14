@@ -83,6 +83,8 @@ class Animator(QObject):
         self.squash = Spring(stiffness=320, damping=12, limit=0.35)
         self.head = Spring(stiffness=240, damping=13, limit=14)
         self.antenna = Spring(stiffness=170, damping=6.5, limit=48)
+        self.grow = Spring(stiffness=140, damping=9)    # size: x is the offset from _grow_target
+        self._grow_target = 1.0
 
         self._prev_head: tuple[float, float] | None = None
         self._prev_vel = (0.0, 0.0)
@@ -202,6 +204,12 @@ class Animator(QObject):
         tl.at(land, lambda: self.squish(1.3))
         self.play(tl)
 
+    def set_grow(self, size: float) -> None:
+        """Ease to `size` times his normal size, with a springy overshoot."""
+        self.grow.x += self._grow_target - size
+        self._grow_target = size
+        self._wake()
+
     def set_dragging(self, dragging: bool) -> None:
         if dragging == self._dragging:
             return
@@ -228,6 +236,7 @@ class Animator(QObject):
 
         for _target, spring in self._expr.values():
             spring.step(dt)
+        self.grow.step(dt)
         ex = {name: target + spring.x for name, (target, spring) in self._expr.items()}
         wob_tilt = 9 * math.sin(now * 5.0) if e.wobble else 0.0
         wob_lean = 3 * math.sin(now * 5.0 + 1.1) if e.wobble else 0.0
@@ -260,7 +269,8 @@ class Animator(QObject):
             self._drag_lean = self._drag_arms = 0.0
             if self._level == "calm":
                 self._look = [round(v / 0.02) * 0.02 for v in self._look_target]
-            key = (step, e.name)
+            self.grow.x = self.grow.v = 0.0
+            key = (step, e.name, self._grow_target)
             live = (round(self._look[0], 3), round(self._look[1], 3), round(blink, 3))
             if self._level == "calm" and key == self.cache_key and live == self._last_eyes:
                 self._timer.setInterval(CALM_MS)
@@ -273,6 +283,7 @@ class Animator(QObject):
         p.squash = _clamp(1 + BREATH_SQUASH * breathe + self.squash.x + ch.get("squash", 0.0)
                           + ex["squash"], 0.6, 1.4)
         p.lift = lift
+        p.grow = max(0.3, self._grow_target + self.grow.x)
         p.lean = self._drag_lean + ch.get("lean", 0.0) + ex["lean"] + wob_lean
         p.head_tilt = ch.get("head_tilt", 0.0) + ex["head_tilt"] + wob_tilt
         p.head_dy = 1.1 * math.sin(phase - 0.7) + self.head.x + ch.get("head_dy", 0.0) + ex["head_dy"]
@@ -396,7 +407,8 @@ class Animator(QObject):
     def _activity(self) -> str:
         if self.player.busy or self._dragging or self._swap_start >= 0 or self.expression.wobble:
             return "active"
-        if not (self.squash.settled() and self.head.settled(0.05) and self.antenna.settled(0.2)):
+        if not (self.squash.settled() and self.head.settled(0.05) and self.antenna.settled(0.2)
+                and self.grow.settled(0.002)):
             return "active"
         for name, (_target, spring) in self._expr.items():
             if not spring.settled(EXPR_CHANNELS[name][2]):

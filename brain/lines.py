@@ -184,15 +184,192 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Sass mode, obviously. Say \"chill mode\" if you can't handle it."],
     },
 
+    # ----- calculator --------------------------------------------------------
+    "calc": {
+        "chill": ["{sum} = {answer}", "That's {answer}!", "{sum} is {answer}."],
+        "sass": ["{answer}. Did you really need me for that?", "{sum} = {answer}. Easy.",
+                 "{answer}. I didn't even have to think."],
+    },
+    "calc_zero": {
+        "chill": ["Dividing by zero breaks maths, even for me. Try another number?"],
+        "sass": ["Divide by zero? Nice try. I'm not breaking the universe for you."],
+    },
+    "calc_bad": {
+        "chill": ["Hmm, I couldn't work that one out. Try something like \"45 * 12\"."],
+        "sass": ["That sum is beyond even me. Or it's nonsense. Probably nonsense."],
+    },
+
+    # ----- reminders ----------------------------------------------------------
+    "reminder_set": {
+        "chill": ["Okay! I'll remind you {phrase} {when}.", "Got it. {when_cap}, I'll remind you {phrase}."],
+        "sass": ["Fine. I'll nag you {phrase} {when}.", "Noted. {when_cap}, I'm reminding you {phrase}. No excuses."],
+    },
+    "reminder_no_time": {
+        "chill": ["When should I remind you? Try \"remind me in 20 minutes to stretch\"."],
+        "sass": ["Remind you when, exactly? Try \"remind me at 5pm to call mum\"."],
+    },
+    "reminder_past": {
+        "chill": ["That time has already passed. Pick a time in the future?"],
+        "sass": ["That's in the past. I'm good, but not time-travel good."],
+    },
+    "reminder_fire": {
+        "chill": ["Hey {name}! Reminder: {text}", "Time to {text}!", "Reminder, {name}: {text}"],
+        "sass": ["Ahem. You asked me to nag you: {text}", "Hey! {text}. Don't pretend you forgot.",
+                 "Reminder: {text}. You're welcome."],
+    },
+    "reminder_missed": {
+        "chill": ["While I was away, you had a reminder: {text}"],
+        "sass": ["You closed me, so this is late: {text}"],
+    },
+    "reminders_none": {
+        "chill": ["No reminders set right now."],
+        "sass": ["Zero reminders. Living dangerously, I see."],
+    },
+    "reminders_show": {
+        "chill": ["Here are your reminders."],
+        "sass": ["Your reminders. Try to actually do them."],
+    },
+    "reminder_cancelled": {
+        "chill": ["Done, I cancelled the reminder to {text}."],
+        "sass": ["Cancelled: {text}. Freedom."],
+    },
+    "reminders_cleared": {
+        "chill": ["All {count} reminders cleared."],
+        "sass": ["Wiped all {count} reminders. Hope you remember things yourself."],
+    },
+    "reminder_which": {
+        "chill": ["Which one? Say \"cancel reminder 2\", for example."],
+        "sass": ["Which one? Give me a number. \"cancel reminder 2\"."],
+    },
+    "reminder_not_found": {
+        "chill": ["I couldn't find that reminder. Say \"show reminders\" to see the numbers."],
+        "sass": ["There's no reminder with that number. \"show reminders\", maybe?"],
+    },
+
+    # ----- notes -------------------------------------------------------------
+    "note_saved": {
+        "chill": ["Saved that note!", "Got it, note saved.", "Noted!"],
+        "sass": ["Saved. My memory is better than yours anyway.", "Noted. Literally."],
+    },
+    "notes_none": {
+        "chill": ["You don't have any notes yet. Try \"note: buy a charger\"."],
+        "sass": ["No notes. Not a single thought written down."],
+    },
+    "notes_show": {
+        "chill": ["Here are your notes."],
+        "sass": ["Your notes. Riveting stuff."],
+    },
+    "note_deleted": {
+        "chill": ["Deleted that note."],
+        "sass": ["Gone. Like it never happened."],
+    },
+    "notes_cleared": {
+        "chill": ["Cleared all {count} notes."],
+        "sass": ["All {count} notes deleted. Clean slate."],
+    },
+    "note_not_found": {
+        "chill": ["I couldn't find that note. Say \"show notes\" to see the numbers."],
+        "sass": ["No note with that number. Check \"show notes\"."],
+    },
+
+    # ----- to-dos ------------------------------------------------------------
+    "todo_added": {
+        "chill": ["Added to your list: {text}", "Okay, \"{text}\" is on your list."],
+        "sass": ["Added: {text}. Now actually do it.", "On the list. I'll be watching."],
+    },
+    "todos_none": {
+        "chill": ["Your to-do list is empty. Nice and clear!"],
+        "sass": ["Nothing on your list. Suspicious."],
+    },
+    "todos_show": {
+        "chill": ["Here's your list. You've got this!", "Here's what's on your list."],
+        "sass": ["Your list. It's not going to do itself.", "Behold, your responsibilities."],
+    },
+    "todo_done": {
+        "chill": ["Nice work! Ticked off: {text}", "Done and dusted: {text}. Great job!"],
+        "sass": ["Look at you being productive. {text}: done.", "Finished {text}? Wow. I'm impressed. A little."],
+    },
+    "todo_all_done": {
+        "chill": ["That's everything on your list. You're amazing!"],
+        "sass": ["List cleared. Okay, I'm actually impressed."],
+    },
+    "todo_already_done": {
+        "chill": ["\"{text}\" is already done!"],
+        "sass": ["You already did \"{text}\". Trying to get double credit?"],
+    },
+    "todo_removed": {
+        "chill": ["Removed \"{text}\" from your list."],
+        "sass": ["\"{text}\" deleted. Problem solved, technically."],
+    },
+    "todo_not_found": {
+        "chill": ["I couldn't find that task. Say \"show tasks\" to see the list."],
+        "sass": ["No such task. Check \"show tasks\"."],
+    },
+    "todos_cleared": {
+        "chill": ["Cleared {count} finished tasks."],
+        "sass": ["Swept away {count} finished tasks."],
+    },
+
+    # ----- countdowns --------------------------------------------------------
+    "countdown_days": {
+        "chill": ["{days} until {event} ({date}).", "{event}: {days} to go ({date})."],
+        "sass": ["{days} until {event} ({date}). Better start preparing.", "{event}? {days} left ({date}). Tick tock."],
+    },
+    "countdown_today": {
+        "chill": ["{event} is today! Good luck!"],
+        "sass": ["{event} is TODAY. Hope you're ready."],
+    },
+    "countdown_tomorrow": {
+        "chill": ["{event} is tomorrow!"],
+        "sass": ["{event} is tomorrow. No pressure."],
+    },
+    "countdown_past": {
+        "chill": ["{event} has already passed. I hope it went well!"],
+        "sass": ["{event} already happened. You missed the countdown."],
+    },
+    "countdown_saved": {
+        "chill": ["Counting down to {event}: {days} to go ({date})."],
+        "sass": ["Countdown set. {event} in {days} ({date}). Clock's ticking."],
+    },
+    "countdown_need_date": {
+        "chill": ["When is {event}? Try \"countdown to {event} on Jan 20\"."],
+        "sass": ["I'd love to count down, but when is {event}? \"countdown to {event} on Jan 20\"."],
+    },
+    "countdowns_none": {
+        "chill": ["No countdowns yet. Try \"countdown to my exam on Jan 20\"."],
+        "sass": ["Nothing to count down to. Plan something exciting."],
+    },
+    "countdowns_show": {
+        "chill": ["Here's what's coming up."],
+        "sass": ["Your upcoming stuff."],
+    },
+    "countdown_deleted": {
+        "chill": ["Removed the countdown to {event}."],
+        "sass": ["Countdown to {event}: cancelled."],
+    },
+    "countdown_not_found": {
+        "chill": ["I don't have a countdown for that."],
+        "sass": ["Never heard of it. No countdown for that."],
+    },
+
+    # ----- web ---------------------------------------------------------------
+    "search": {
+        "chill": ["Searching for \"{query}\"...", "Let's look that up!"],
+        "sass": ["Fine, I'll google it for you.", "Searching \"{query}\". You could have typed that yourself."],
+    },
+    "open_site": {
+        "chill": ["Opening {site}!", "Here's {site}."],
+        "sass": ["Opening {site}. Don't get lost in there.", "{site}, coming up. Try to come back."],
+    },
+    "open_unknown": {
+        "chill": ["I don't know that site, so I'll search for it."],
+        "sass": ["Never heard of it. Searching instead."],
+    },
+
     # ----- general -----------------------------------------------------------
     "help": {
-        "chill": ["Here's what I can do so far: greet you, remember your name (\"my name is ...\"), "
-                  "tell the time, date or day, tell a joke or a fun fact, flip a coin, roll a dice "
-                  "(try \"roll 2d20\"), cheer you up (\"motivate me\"), switch to sass or chill mode, "
-                  "and say bye. More soon!"],
-        "sass": ["Fine, here's my CV: greetings, remembering your name (\"my name is ...\"), "
-                 "time, date, day, jokes, facts, coin flips, dice (\"roll 2d20\"), roasts (\"roast me\"), "
-                 "pep talks, sass mode, chill mode, and leaving (\"bye\"). Impressive, I know."],
+        "chill": ["Here's what I can do! Try any of these.", "Lots of things! Here's a list."],
+        "sass": ["Fine, here's my CV. Impressive, I know.", "Here. Read it slowly."],
     },
     "bye": {
         "chill": ["Bye bye {name}! See you soon.", "Take care, {name}! I'll be here."],

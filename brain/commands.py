@@ -11,20 +11,14 @@ from __future__ import annotations
 
 import random
 import re
-from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
 from brain.lines import FACTS, JOKES, pick, pick_from
+from brain.productivity import HELP, Productivity
+from brain.reply import Card, Reply  # noqa: F401  (Reply is part of this module's API)
 from data.memory import Memory
-
-
-@dataclass
-class Reply:
-    text: str
-    expression: str | None = None     # shown after the talking animation
-    action: str | None = None         # "quit", "mode:sass", "mode:chill"
-    hop: bool = False
+from features.stores import Features
 
 
 _GREETING = re.compile(
@@ -59,12 +53,16 @@ def _tidy_name(raw: str) -> str | None:
 
 class CommandHandler:
     def __init__(self, memory: Memory, mode: Callable[[], str],
-                 rng: random.Random | None = None, clock: Callable[[], datetime] = datetime.now) -> None:
+                 rng: random.Random | None = None, clock: Callable[[], datetime] = datetime.now,
+                 features: Features | None = None) -> None:
         self.memory = memory
         self._mode = mode
         self.rng = rng or random.Random()
         self._clock = clock
-        self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply]]] = [
+        self.features = features or Features()          # in-memory unless the app passes saved ones
+        self.productivity = Productivity(self, self.features)
+        self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
+            *self.productivity.commands(),
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),
             (lambda t: bool(_NAME_ASK.search(t)), self._name_ask),
             (lambda t: re.fullmatch(r"(?:switch to |go |turn on |enable |use )?(?:sass|sassy)(?: mode)?"
@@ -80,7 +78,7 @@ class CommandHandler:
              is not None,
              lambda t, raw: self._reply("mode_status", "smug" if self.mode == "sass" else "chill")),
             (lambda t: re.fullmatch(r"help|what can you do|commands|what do you do|\?", t) is not None,
-             lambda t, raw: self._reply("help", "happy")),
+             self._help),
             (lambda t: re.match(r"(?:bye|goodbye|good bye|bye bye|quit|exit|see (?:you|ya)|later|good ?night)\b", t)
              is not None, self._bye),
             (lambda t: re.search(r"\b(?:what time|the time|time is it|current time)\b|^time$", t) is not None,
@@ -156,7 +154,12 @@ class CommandHandler:
                 return self._greet()
         for test, run in self._commands:
             if test(t):
-                return run(t, raw)
+                reply = run(t, raw)
+                if reply is not None:
+                    return reply
+        reply = self.productivity.calculator(t, raw)
+        if reply is not None:
+            return reply
         return self._reply("unknown", "confused")
 
     # ----- helpers ---------------------------------------------------------
@@ -184,6 +187,11 @@ class CommandHandler:
         greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening"
         reply = self._reply("greet", "happy", greeting=greeting)
         reply.hop = True
+        return reply
+
+    def _help(self, t: str, raw: str) -> Reply:
+        reply = self._reply("help", "happy")
+        reply.card = HELP
         return reply
 
     def _name_set(self, t: str, raw: str) -> Reply:

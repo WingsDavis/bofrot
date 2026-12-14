@@ -16,6 +16,7 @@ DEFAULTS: dict[str, Any] = {
     "mode": "chill",          # "chill" | "sass"
     "position": None,         # [x, y] of Bofrot's feet in screen coords
     "accessory": None,
+    "sounds": True,           # dings for reminders (settings window in stage 12)
 }
 
 

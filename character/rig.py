@@ -17,6 +17,7 @@ class Pose:
     squash: float = 1.0      # vertical scale around the feet; width compensates
     lift: float = 0.0        # hop height in design units (shadow stays down)
     lean: float = 0.0        # whole-body tilt, degrees
+    grow: float = 1.0        # overall size multiplier (reminders make him bigger)
     head_tilt: float = 0.0   # degrees, around the neck (puppet only)
     head_dy: float = 0.0     # head bob, design units (puppet only)
     look_x: float = 0.0      # -1..1, eyes left/right

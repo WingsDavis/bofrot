@@ -83,7 +83,8 @@ class Commands(unittest.TestCase):
         self.assertEqual(r.expression, "happy")
 
     def test_help(self):
-        self.assertIn("joke", make().handle("help").text)
+        card = make().handle("help").card
+        self.assertTrue(any("joke" in text for text, _ in card.items))
 
     def test_unknown_is_confused(self):
         r = make().handle("purple monkey dishwasher")

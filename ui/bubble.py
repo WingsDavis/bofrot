@@ -135,7 +135,8 @@ class SpeechBubble(QWidget):
 
     # ----- layout ---------------------------------------------------------------
     def _layout_text(self) -> None:
-        layout = QTextLayout(self._text, self.font_)
+        # QTextLayout breaks lines on U+2028, not on "\n".
+        layout = QTextLayout(self._text.replace("\n", "\u2028"), self.font_)
         opt = QTextOption()
         opt.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         layout.setTextOption(opt)

@@ -100,6 +100,7 @@ class BofrotRenderer:
         t = QTransform()
         t.rotate(pose.lean)
         t.translate(0, -pose.lift)
+        t.scale(pose.grow, pose.grow)
         t.scale(pose.facing / math.sqrt(squash), squash)
         return t
 
@@ -201,7 +202,7 @@ class BofrotRenderer:
     def _paint_shadow(self, p: QPainter, pose: Pose) -> None:
         art = self.sprite(pose.sprite) if pose.sprite else self._layers["body"]
         width = art.rect.width() if pose.sprite else 165.0
-        shrink = max(0.45, 1.0 - pose.lift / 140.0)
+        shrink = max(0.45, 1.0 - pose.lift / 140.0) * pose.grow
         rx, ry = width * 0.4 * shrink, R.SHADOW_RY * shrink
         cx = art.rect.center().x() * pose.facing if pose.sprite else 0.0
         g = QRadialGradient(QPointF(0, 0), rx)
