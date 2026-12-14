@@ -87,7 +87,7 @@ class PetWindow(QWidget):
         """Keep Bofrot fully on a screen's work area (above the taskbar)."""
         screen = QGuiApplication.screenAt(anchor) or QGuiApplication.primaryScreen()
         area = screen.availableGeometry()
-        half_w = round(95 * self._scale)
+        half_w = round(115 * self._scale)
         height = round(R.CHAR_HEIGHT * self._scale)
         x = min(max(anchor.x(), area.left() + half_w), area.right() - half_w)
         y = min(max(anchor.y(), area.top() + height), area.bottom() - 2)

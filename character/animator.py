@@ -55,7 +55,6 @@ EXPR_CHANNELS = {
     "arm_l": (150, 14, 0.1), "arm_r": (150, 14, 0.1),
     "lean": (150, 15, 0.05), "head_tilt": (160, 14, 0.05),
     "head_dy": (180, 16, 0.05), "squash": (200, 16, 0.001),
-    "lie": (45, 10, 0.002),
 }
 CURSOR_IDLE_LOOK_BACK = 6.0  # s of a still cursor before he looks at you
 
@@ -159,7 +158,7 @@ class Animator(QObject):
         if name != self.expression.name:
             self.effects.set(e.effects, now)
             self._expr_started = now
-            if (e.face, e.mouth, e.arms_front) != (self.pose.face, self.pose.mouth, self.pose.arms_front):
+            if (e.face, e.mouth, e.sprite) != (self.pose.face, self.pose.mouth, self.pose.sprite):
                 self._swap_start, self._swap_done = now, False
         self.expression = e
         self._expr_until = now + hold if hold else None
@@ -280,7 +279,6 @@ class Animator(QObject):
         sway = 3.0 * math.sin(phase - 1.2)
         p.arm_l = sway + self._drag_arms + ch.get("arm_l", 0.0) + ex["arm_l"]
         p.arm_r = sway + self._drag_arms + ch.get("arm_r", 0.0) + ex["arm_r"]
-        p.lie = _clamp(ex["lie"], 0.0, 1.15)
         p.antenna = self.antenna.x + 1.5 * math.sin(phase - 1.6) + ch.get("antenna", 0.0)
         p.look_x, p.look_y = self._look
         p.blink = blink
@@ -300,7 +298,10 @@ class Animator(QObject):
         u = (now - self._swap_start) / FACE_SWAP
         if u >= 0.5 and not self._swap_done:
             e = self.expression
-            self.pose.face, self.pose.mouth, self.pose.arms_front = e.face, e.mouth, e.arms_front
+            if e.sprite != self.pose.sprite:
+                self.squash.kick(-2.2)          # a little "boing" as he pops into the pose
+                self.antenna.kick(90 * random.choice((-1, 1)))
+            self.pose.face, self.pose.mouth, self.pose.sprite = e.face, e.mouth, e.sprite
             self.pose.mouth_open = 0.0
             self._swap_done = True
         if u >= 1.0:
@@ -325,7 +326,7 @@ class Animator(QObject):
 
         # Rotation of the head (lean + tilt) also swings the antenna.
         angle = (self._drag_lean + ch.get("lean", 0.0) + ch.get("head_tilt", 0.0)
-                 + ex["lean"] + ex["head_tilt"] + wobble + ex["lie"] * -R.LIE_ANGLE)
+                 + ex["lean"] + ex["head_tilt"] + wobble)
         ang_vel = (angle - self._prev_angle) / dt
         self._prev_angle = angle
         d_ang = _clamp(ang_vel - self._prev_ang_vel, -600, 600)
@@ -350,7 +351,8 @@ class Animator(QObject):
             tx, ty = 0.0, 0.15                       # look back at you
         else:
             eye_y = anchor.y() + (R.EYE_CY * self.pose.squash - lift) * scale
-            dx = cur.x() - anchor.x()
+            eye_x = anchor.x() + R.FACE_X * self.pose.facing * scale
+            dx = cur.x() - eye_x
             dy = cur.y() - eye_y
             dist = math.hypot(dx, dy)
             if dist < 1:

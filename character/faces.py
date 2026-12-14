@@ -131,12 +131,13 @@ def paint_face(p: QPainter, pose: Pose) -> None:
         blink = max(0.0 if face in NO_BLINK else pose.blink, pose.face_squash)
         for side in (-1, 1):
             p.save()
-            p.translate(side * R.EYE_X + dx, R.EYE_CY + dy)
+            ex, ey = R.EYE_POS[side]
+            p.translate(ex + dx, ey + dy)
             _paint_eye(p, face, side, blink, pose.face_time)
             p.restore()
     if pose.mouth:
         p.save()
-        p.translate(dx * 0.5, R.MOUTH_Y + dy * 0.4)
+        p.translate(R.FACE_X + dx * 0.5, R.MOUTH_Y + dy * 0.4)
         _paint_mouth(p, pose.mouth, pose.mouth_open)
         p.restore()
     p.setPen(Qt.PenStyle.NoPen)
@@ -176,7 +177,7 @@ def _paint_dots(p: QPainter, t: float) -> None:
     p.setBrush(C.EYE)
     for i, x in enumerate((-20.0, 0.0, 20.0)):
         bounce = max(0.0, math.sin(t * 6.0 - i * 0.9))
-        p.drawEllipse(QPointF(x, R.EYE_CY - 7 * bounce), 6.0, 6.0)
+        p.drawEllipse(QPointF(R.FACE_X + x, R.EYE_CY - 7 * bounce), 6.0, 6.0)
 
 
 def _paint_mouth(p: QPainter, mouth: str, open_amount: float) -> None:

@@ -3,11 +3,15 @@
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 Named after the Ghanaian snack.
 
-**Status:** stage 3 of 14. Bofrot is drawn in code, sits on top of your windows in a
-transparent frameless window, and is alive: he breathes, blinks, follows your cursor
-with his eyes, squashes and stretches, and his antenna wobbles with spring physics.
-He has 17 expressions with effects (Zzz, stars, "!", "?", hearts, anger mark, steam,
-sound waves, dizzy stars, sweat).
+**Status:** stage 3 of 14. Bofrot is built from the reference artwork, cut out into a
+puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
+in code on the visor. He sits on top of your windows in a transparent frameless window and
+is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
+tilts his head, and his antenna wobbles with spring physics.
+He has 17 expressions. Nine are poses straight from the sticker sheet (waving, excited,
+smug, sitting, sleeping, angry, surprised, confused, celebrating); the rest use the puppet
+with code-drawn faces. Effects: Zzz, stars, "!", "?", hearts, anger mark, steam, sound
+waves, dizzy stars, sweat.
 You can drag him around, he remembers where you left him, and he has a tray icon and
 right-click menu.
 
@@ -36,8 +40,8 @@ Use `pythonw main.py` to run without a console window.
 ## Using him
 
 - **Click** him: he squishes and wobbles.
-- **Drag** him with the left mouse button: he leans against the motion with his arms
-  up, then thumps down when dropped. He remembers where you dropped him.
+- **Drag** him with the left mouse button: he leans against the motion and his antenna
+  swings, then he thumps down when dropped. He remembers where you dropped him.
 - **Right-click** him for the menu: hide, hop, chill/sass mode, accessories (stage 12),
   settings (stage 12), quit.
 - **Right-click > Try an expression** previews each expression for a few seconds:
@@ -60,8 +64,22 @@ The animation loop adapts its frame rate so Bofrot costs almost nothing when idl
 
 In light and calm states the body is one of 32 breathing poses per expression, each
 rendered once and reused from a cache; only the face and effects are drawn live. Measured on a 12-core machine at
-150% display scaling: about 0.2% total CPU when idle, about 1% while hopping non-stop.
+150% display scaling: about 0.4% total CPU when idle, under 1% with effects running.
 Nothing animates while he is hidden.
+
+## Artwork
+
+Bofrot's sprites in `assets/sprites/` are cut automatically from the sheets in
+`assets/references/`. The app only reads the sprites. To re-cut them after changing a
+reference sheet (needs numpy, only for this tool):
+
+```powershell
+pip install numpy
+python tools\build_sprites.py
+```
+
+The tool removes the background and stray marks, measures the visor and eyes, and splits
+the neutral pose into body, head (eyes painted out) and antenna layers.
 
 ## Where data lives
 
@@ -72,13 +90,15 @@ Settings, notes, to-dos and memory are JSON files in `%APPDATA%\Bofrot\`.
 ```
 main.py            entry point (single-instance lock, Qt app)
 app.py             wires window, tray, menu and settings together
-character/         palette, shapes, rig (pose values), renderer,
+character/         sprites (artwork + measurements), rig (pose values), renderer,
                    animator (frame loop), tween (timelines), physics (springs),
-                   faces (eyes + mouths), expressions, effects
+                   faces (eyes + mouths), expressions, effects, palette
 ui/                pet window, tray icon, shared menu
 data/              JSON storage and settings
 brain/ voice/ features/   filled in by later stages
 assets/references/ character reference sheets
+assets/sprites/    Bofrot cut out of the sheets (generated)
+tools/             build_sprites.py (re-cuts the sprites)
 ```
 
 ## Build the .exe

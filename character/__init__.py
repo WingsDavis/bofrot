@@ -1,1 +1,1 @@
-"""Bofrot character: geometry, rig and renderer."""
+"""Bofrot character: artwork, rig, renderer, animation and effects."""
