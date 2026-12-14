@@ -23,6 +23,8 @@ from datetime import timedelta
 
 from PySide6.QtCore import QObject, Signal
 
+from voice.vlog import vlog
+
 PRIVACY_HRESULT = -2147199735        # 0x80045509: online speech privacy not accepted
 NO_MIC_HRESULTS = (-1072845856, -2147024891)   # no audio device / access denied
 
@@ -32,6 +34,23 @@ WAKE_PHRASES = [
     "hey boffrot", "hey buffrot", "hey bow fruit", "hey bo fruit", "hey boff rot", "hey bowf rot",
     "hey bofrog", "hey bow frog", "hi bofrot", "hello bofrot", "okay bofrot", "ok bofrot",
 ]
+STOP_TIMEOUT = 2.5                   # seconds to wait for Windows to stop listening
+
+
+async def _within(start, seconds: float) -> bool:
+    """Start a WinRT operation (`start()`) and await it, but no longer than
+    `seconds`. True if it finished (or failed at once, e.g. nothing to stop)."""
+    async def run():
+        await start()
+    try:
+        await asyncio.wait_for(run(), seconds)
+        return True
+    except asyncio.TimeoutError:
+        return False
+    except Exception:
+        return True                      # it finished, with an error we don't care about
+
+
 TAP_TIMEOUT = 8.0                    # a tap gives up after this long without a sentence
 _WAKE_RX = re.compile(r"^\s*(?:hey|hi|hello|okay|ok)\s+b\w*\s*f?r\w*\W*", re.I)
 
@@ -64,6 +83,7 @@ class Listener(QObject):
         self._tap_id = 0
         self._cancelled = False
         self._mode = ""                 # "hold" (push-to-talk/tap) or "once" (mic button)
+        self._session_lock = asyncio.Lock()   # starts and stops of the dictation session take turns
 
     # ----- public, called from the UI thread ----------------------------------------
     def begin_hold(self) -> None:
@@ -118,6 +138,7 @@ class Listener(QObject):
             self._report(e)
 
     def _report(self, e: BaseException) -> None:
+        vlog(f"error: {type(e).__name__}: {e}")
         code = getattr(e, "winerror", None) or getattr(e, "hresult", None)
         if code == PRIVACY_HRESULT or "privacy policy" in str(e).lower():
             self.error.emit("privacy")
@@ -141,18 +162,25 @@ class Listener(QObject):
             if int(result.status) != 0:
                 raise RuntimeError(f"speech setup failed ({result.status})")
             rec.add_hypothesis_generated(lambda _s, args: self._on_hypothesis(args.hypothesis.text))
+            rec.add_recognition_quality_degrading(
+                lambda _s, args: vlog(f"dictation audio problem: {args.problem!r}"))
+            rec.add_state_changed(lambda _s, args: vlog(f"dictation state: {args.state!r}"))
             sess = rec.continuous_recognition_session
             sess.auto_stop_silence_timeout = timedelta(seconds=30)
             sess.add_result_generated(lambda _s, args: self._on_result(args.result))
+            sess.add_completed(lambda _s, args: self._dictation_completed(args.status))
             self._dictation = rec
+            vlog(f"dictation ready (language {rec.current_language.language_tag})")
         return self._dictation
 
     def _on_hypothesis(self, text: str) -> None:
+        vlog(f"dictation hypothesis: {text!r}")
         so_far = " ".join(self._parts + [text]).strip()
         if so_far:
             self.partial.emit(so_far)
 
     def _on_result(self, result) -> None:
+        vlog(f"dictation result: status={result.status!r} confidence={result.confidence!r} text={result.text!r}")
         if int(result.status) == 0 and result.text:
             self._parts.append(result.text)
             self.partial.emit(" ".join(self._parts))
@@ -167,46 +195,75 @@ class Listener(QObject):
         self._busy = True
         self._mode = "hold"
         self._cancelled = False
-        await self._pause_wake()
-        rec = await self._get_dictation()
+        vlog("push-to-talk: start")
         self._parts = []
         self.listening.emit(True)
-        try:
-            await rec.continuous_recognition_session.start_async()
-        except Exception:
-            await self._resume_wake()
-            raise
+        async with self._session_lock:            # a stop waits until this start is done
+            await self._pause_wake()
+            try:
+                rec = await self._get_dictation()
+                await self._wait_idle()
+                await rec.continuous_recognition_session.start_async()
+            except Exception:
+                self._discard_dictation()
+                self._busy = False
+                self.listening.emit(False)
+                await self._resume_wake()
+                raise
 
     async def _end_hold(self, keep_listening: bool = False) -> None:
-        if not self._busy or self._dictation is None or self._mode != "hold":
+        if not self._busy or self._mode != "hold":
             return
-        if keep_listening:
+        if keep_listening and not self._parts:
             # A tap: keep the session open and finish after the first full sentence
             # (or after a long silence).
-            if self._parts:
-                keep_listening = False
-            else:
-                self._stop_on_result = True
-                self._tap_id += 1
-                tap = self._tap_id
+            self._stop_on_result = True
+            self._tap_id += 1
+            tap = self._tap_id
+
+            async def give_up() -> None:
                 await asyncio.sleep(TAP_TIMEOUT)
                 if self._busy and self._stop_on_result and tap == self._tap_id:
                     await self._end_hold()
-                return
+            asyncio.ensure_future(give_up())
+            return
         self._stop_on_result = False
         self._tap_id += 1
-        try:
-            # Stopping finishes the last phrase and fires its result first.
-            await self._dictation.continuous_recognition_session.stop_async()
-        except Exception:
-            pass
-        await asyncio.sleep(0.05)
-        text = " ".join(self._parts).strip()
-        self._parts = []
-        self._busy = False
-        self.listening.emit(False)
-        self.heard.emit(text)
+        async with self._session_lock:
+            if not self._busy or self._dictation is None:
+                return
+            sess = self._dictation.continuous_recognition_session
+            # Stopping finishes the last phrase and fires its result first. It can
+            # hang, so give up after a bit and start fresh next time.
+            if not await _within(sess.stop_async, STOP_TIMEOUT):
+                vlog("push-to-talk: stop hung, cancelling")
+                if not await _within(sess.cancel_async, STOP_TIMEOUT):
+                    self._discard_dictation()
+            await asyncio.sleep(0.05)
+            text = " ".join(self._parts).strip()
+            vlog(f"push-to-talk: end, heard {text!r}")
+            self._parts = []
+            self._busy = False
+            self.listening.emit(False)
+            self.heard.emit(text)
         await self._resume_wake()
+
+    def _dictation_completed(self, status) -> None:
+        """Windows ended the session itself (e.g. a long silence): wrap up the hold."""
+        vlog(f"dictation session completed: {status!r}")
+        if self._busy and self._mode == "hold":
+            self._stop_on_result = False
+            self._call(self._end_hold())
+
+    def _discard_dictation(self) -> None:
+        """A recogniser that errored can stay stuck: use a fresh one next time."""
+        if self._dictation is not None:
+            vlog("dictation recogniser discarded")
+            try:
+                self._dictation.close()
+            except Exception:
+                pass
+            self._dictation = None
 
     async def _wait_idle(self, limit: float = 2.0) -> None:
         """Windows refuses a new recognition until the last one has fully wound down."""
@@ -221,6 +278,7 @@ class Listener(QObject):
             return
         self._busy = True
         self._mode = "once"
+        vlog("listen once: start")
         await self._pause_wake()
         try:
             rec = await self._get_dictation()
@@ -234,6 +292,7 @@ class Listener(QObject):
             finally:
                 self._busy = False
                 self.listening.emit(False)
+            vlog(f"one-shot result: status={result.status!r} confidence={result.confidence!r} text={result.text!r}")
             text = result.text if int(result.status) == 0 else ""
             text = " ".join(self._parts + [text]).strip()
             self._parts = []
@@ -253,7 +312,7 @@ class Listener(QObject):
         for stop in (lambda: self._dictation.continuous_recognition_session.cancel_async(),
                      lambda: self._dictation.stop_recognition_async()):
             try:
-                await stop()
+                await _within(stop, STOP_TIMEOUT)
             except Exception:
                 pass                                     # whichever isn't running complains
         await asyncio.sleep(0.05)
@@ -279,13 +338,18 @@ class Listener(QObject):
             result = await rec.compile_constraints_async()
             if int(result.status) != 0:
                 raise RuntimeError(f"wake word setup failed ({result.status})")
+            rec.add_recognition_quality_degrading(
+                lambda _s, args: vlog(f"wake audio problem: {args.problem!r}"))
             sess = rec.continuous_recognition_session
             sess.add_result_generated(lambda _s, args: self._on_wake(args.result))
-            sess.add_completed(lambda _s, _args: self._call(self._wake_completed()))
+            sess.add_completed(lambda _s, args: (vlog(f"wake session completed: {args.status!r}"),
+                                                 self._call(self._wake_completed())))
             self._wake_rec = rec
+            vlog("wake word ready")
         return self._wake_rec
 
     def _on_wake(self, result) -> None:
+        vlog(f"wake heard: status={result.status!r} confidence={result.confidence!r} text={result.text!r}")
         # Confidence: 0 high, 1 medium, 2 low, 3 rejected.
         if int(result.status) == 0 and int(result.confidence) <= 1:
             self.woke.emit()
@@ -304,12 +368,13 @@ class Listener(QObject):
         rec.continuous_recognition_session.auto_stop_silence_timeout = timedelta(hours=24)
         await rec.continuous_recognition_session.start_async()
         self._wake_running = True
+        vlog("wake listening started")
 
     async def _pause_wake(self) -> None:
         if self._wake_running and self._wake_rec is not None:
             self._wake_running = False
             try:
-                await self._wake_rec.continuous_recognition_session.cancel_async()
+                await _within(self._wake_rec.continuous_recognition_session.cancel_async, STOP_TIMEOUT)
             except Exception:
                 pass
 
