@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from brain.lines import FACTS, JOKES, pick
+from brain.lines import FACTS, JOKES, pick, pick_from
 from data.memory import Memory
 
 
@@ -34,6 +34,9 @@ _GREETING = re.compile(
 _NAME_SET = re.compile(r"^(?:my name is|my name'?s|call me|name'?s)\s+(.+)$", re.I)
 _NAME_ASK = re.compile(r"\b(?:what'?s|what is|do you know|say|tell me) my name\b|^who am i\b", re.I)
 _DICE = re.compile(r"\b(\d{1,2})?\s*d(\d{1,3})\b", re.I)
+# "I'm (so) tired", "feeling a bit down", ...
+_FEEL = r"\b(?:i'?m|im|i am|i feel|feeling|i'?m feeling)\s+(?:so |really |very |a bit |a little |kinda |super |pretty )?"
+_YOU_ARE = r"\b(?:you'?re|you are|ur|you look|youre)\s+(?:so |really |very |such an? |an? |the |kinda )?"
 _COUNT = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "2": 2, "3": 3, "4": 4, "5": 5}
 
 
@@ -64,10 +67,18 @@ class CommandHandler:
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply]]] = [
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),
             (lambda t: bool(_NAME_ASK.search(t)), self._name_ask),
-            (lambda t: re.fullmatch(r"(?:switch to |go |turn on |enable )?(?:sass|sassy)(?: mode)?", t) is not None,
+            (lambda t: re.fullmatch(r"(?:switch to |go |turn on |enable |use )?(?:sass|sassy)(?: mode)?"
+                                    r"|be (?:sassy|mean|rude|savage)", t) is not None,
              lambda t, raw: self._mode_switch("sass")),
-            (lambda t: re.fullmatch(r"(?:switch to |go |turn on |enable )?chill(?: mode)?", t) is not None,
+            (lambda t: re.fullmatch(r"(?:switch to |go |turn on |enable |use )?chill(?: mode)?"
+                                    r"|be (?:nice|calm|kind|chill)|calm down", t) is not None,
              lambda t, raw: self._mode_switch("chill")),
+            (lambda t: re.search(r"\b(?:switch|toggle|change|swap|flip) (?:your |the )?(?:mode|personality)\b"
+                                 r"|\bother mode\b", t) is not None,
+             lambda t, raw: self._mode_switch("chill" if self.mode == "sass" else "sass")),
+            (lambda t: re.search(r"\b(?:what|which) mode\b|\bcurrent mode\b|are you in (?:sass|chill)", t)
+             is not None,
+             lambda t, raw: self._reply("mode_status", "smug" if self.mode == "sass" else "chill")),
             (lambda t: re.fullmatch(r"help|what can you do|commands|what do you do|\?", t) is not None,
              lambda t, raw: self._reply("help", "happy")),
             (lambda t: re.match(r"(?:bye|goodbye|good bye|bye bye|quit|exit|see (?:you|ya)|later|good ?night)\b", t)
@@ -82,12 +93,52 @@ class CommandHandler:
             (lambda t: re.search(r"\bfacts?\b|tell me something", t) is not None, self._fact),
             (lambda t: re.search(r"\bcoin\b|heads or tails", t) is not None, self._coin),
             (lambda t: re.search(r"\broll\b|\bdice\b|\bdie\b", t) is not None, self._dice),
-            (lambda t: re.search(r"\b(?:thanks|thank you|thank u|thx|ty|cheers)\b", t) is not None,
-             lambda t, raw: self._reply("thanks", "love")),
             (lambda t: re.search(r"how are you|how'?s it going|how do you do|you good|how have you been", t)
              is not None, lambda t, raw: self._reply("how_are_you", "happy")),
             (lambda t: re.search(r"who are you|what are you|what'?s your name|what is your name", t) is not None,
              lambda t, raw: self._reply("who_are_you", "happy")),
+            (lambda t: re.search(r"who (?:made|created|built|programmed) you|who'?s your (?:creator|maker)", t)
+             is not None, lambda t, raw: self._reply("who_made_you", "happy")),
+            (lambda t: re.search(r"\bare you (?:an? )?(?:ai|robot|real|alive|human|bot|person)\b", t) is not None,
+             lambda t, raw: self._reply("are_you_ai", "thinking")),
+            # Mood and feelings (sad/stressed before happy: "not good" is not good).
+            (lambda t: re.search(_FEEL + r"(?:sad|down|lonely|upset|depressed|unhappy|not (?:ok|okay|good|great|well)"
+                                 r"|bad|awful|terrible|miserable)\b", t) is not None,
+             lambda t, raw: self._reply("user_sad", "love")),
+            (lambda t: re.search(_FEEL + r"(?:stressed|anxious|overwhelmed|nervous|worried|panicking|freaking out)"
+                                 r"|\bstressed out\b|\btoo much work\b", t) is not None,
+             lambda t, raw: self._reply("user_stressed", "chill")),
+            (lambda t: re.search(_FEEL + r"(?:tired|sleepy|exhausted|drained|worn out|knackered)\b", t) is not None,
+             lambda t, raw: self._reply("user_tired", "tired")),
+            (lambda t: re.search(_FEEL + r"bored\b|^bored$|\bso bored\b|\bboring day\b", t) is not None,
+             lambda t, raw: self._reply("user_bored", "thinking")),
+            (lambda t: re.search(_FEEL + r"(?:happy|great|good|awesome|amazing|excited|well|fantastic|wonderful)\b", t)
+             is not None, self._user_happy),
+            (lambda t: re.search(r"\b(?:thanks|thank you|thank u|thx|ty|cheers)\b", t) is not None,
+             lambda t, raw: self._reply("thanks", "love")),
+            (lambda t: re.search(r"\bmotivat|\bencourage me\b|\bpep talk\b|\bcheer me up\b"
+                                 r"|\bi can'?t do (?:this|it)\b|\bi give up\b", t) is not None, self._motivate),
+            (lambda t: re.search(r"\broast\b", t) is not None,
+             lambda t, raw: self._reply("roast", "smug" if self.mode == "sass" else "happy")),
+            # What you think of him.
+            (lambda t: re.search(r"\b(?:i )?love (?:you|u)\b|\bilu\b", t) is not None,
+             lambda t, raw: self._reply("love", "love")),
+            (lambda t: re.search(_YOU_ARE + r"(?:dumb|stupid|useless|annoying|ugly|bad|boring|trash|lame|weird|idiot)\b"
+                                 r"|\bshut up\b|\bi hate (?:you|u)\b|\bgo away\b", t) is not None,
+             lambda t, raw: self._reply("insult", "smug" if self.mode == "sass" else "sad")),
+            (lambda t: re.search(_YOU_ARE + r"(?:cute|adorable|awesome|great|amazing|best|smart|clever|cool|funny|"
+                                 r"nice|sweet|good|helpful|lovely|brilliant)\b"
+                                 r"|\bgood (?:job|bot|boy|robot|work)\b|\bwell done\b|\bi like (?:you|u)\b", t)
+             is not None, lambda t, raw: self._reply("compliment", "love")),
+            # Little reactions.
+            (lambda t: re.fullmatch(r"(?:lol|lmao|rofl|haha\w*|hehe\w*|xd|:d|that'?s funny)", t) is not None,
+             lambda t, raw: self._reply("laugh", "happy")),
+            (lambda t: re.search(r"\bsorry\b|\bmy bad\b|\bapologi[sz]e", t) is not None,
+             lambda t, raw: self._reply("sorry", "love" if self.mode == "chill" else "smug")),
+            (lambda t: re.fullmatch(r"(?:(?:i'?m |im |i am )?(?:ok|okay|fine|alright)(?: thanks| thank you)?|k|kk|"
+                                    r"cool|nice|great|sure|yes|yeah|yep|yup|no|nope|nah|good|awesome|wow|oh|hmm+|"
+                                    r"ah|i see)", t) is not None,
+             lambda t, raw: self._reply("ack", None)),
         ]
 
     # ----- entry point ------------------------------------------------------
@@ -149,8 +200,21 @@ class CommandHandler:
         return self._reply("name_unknown", "confused")
 
     def _mode_switch(self, mode: str) -> Reply:
-        reply = self._reply(f"mode_{mode}", "smug" if mode == "sass" else "chill")
-        reply.action = f"mode:{mode}"
+        expression = "smug" if mode == "sass" else "chill"
+        if mode == self.mode:
+            return self._reply("mode_already", expression)
+        # Announced in the new mode's voice.
+        reply = Reply(pick("mode_on", mode, self.rng, name=self._name()), expression, f"mode:{mode}")
+        return reply
+
+    def _user_happy(self, t: str, raw: str) -> Reply:
+        reply = self._reply("user_happy", "celebrating")
+        reply.hop = True
+        return reply
+
+    def _motivate(self, t: str, raw: str) -> Reply:
+        reply = self._reply("motivate", "excited")
+        reply.hop = True
         return reply
 
     def _bye(self, t: str, raw: str) -> Reply:
@@ -160,11 +224,11 @@ class CommandHandler:
 
     def _joke(self, t: str, raw: str) -> Reply:
         intro = pick("joke_intro", self.mode, self.rng)
-        return Reply(intro + self.rng.choice(JOKES), "excited")
+        return Reply(intro + pick_from(JOKES, "joke", self.rng), "excited")
 
     def _fact(self, t: str, raw: str) -> Reply:
         intro = pick("fact_intro", self.mode, self.rng)
-        return Reply(intro + self.rng.choice(FACTS), "smug" if self.mode == "sass" else "happy")
+        return Reply(intro + pick_from(FACTS, "fact", self.rng), "smug" if self.mode == "sass" else "happy")
 
     def _coin(self, t: str, raw: str) -> Reply:
         side = self.rng.choice(["Heads", "Tails"])

@@ -2,7 +2,7 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 4 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 5 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -65,11 +65,25 @@ Use `pythonw main.py` to run without a console window.
 | `what time is it`, `what's the date`, `what day is it` | tells you |
 | `tell me a joke`, `fun fact` | jokes and facts |
 | `flip a coin`, `roll a dice`, `roll two dice`, `roll 2d20` | flips and rolls |
-| `sass mode`, `chill mode` | switches personality (more in stage 5) |
+| `sass mode`, `chill mode`, `be nice`, `be mean`, `switch mode`, `what mode are you in` | switches personality |
+| `roast me`, `motivate me`, `cheer me up` | roasts (sass) or pep talks |
+| `I'm tired / sad / stressed / bored / happy` | reacts and encourages you |
+| `you're cute`, `good job`, `I love you`, `shut up`, `lol`, `sorry`, `ok` | reacts in character |
+| `who made you`, `are you real`, `how are you` | small talk |
 | `help` | lists what he can do |
 | `bye` | waves goodbye and quits |
 
 You can start with his name too: "hey Bofrot, what time is it?"
+
+### Personality modes
+
+- **Chill:** calm, warm and encouraging.
+- **Sass:** cheeky and sarcastic, with playful roasts. He goes easy on you when you're
+  actually down.
+
+Switch from the tray, the right-click menu, or by typing it; he announces the switch in his
+new voice. Every reply has a chill and a sass version, and he avoids repeating the same
+line twice in a row. (Sunglasses in sass mode arrive with the accessories in stage 12.)
 
 ## Performance
 

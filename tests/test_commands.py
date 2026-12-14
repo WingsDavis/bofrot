@@ -103,6 +103,54 @@ class Commands(unittest.TestCase):
         for word in ("chale", "herh", "medaase", "ghana", "jollof", "ei,", "ei!"):
             self.assertNotIn(word, text)
 
+    def test_mode_switch_speaks_in_the_new_mode(self):
+        from brain.lines import LINES
+        r = make("chill").handle("sass mode")
+        self.assertIn(r.text, LINES["mode_on"]["sass"])
+        self.assertEqual(r.expression, "smug")
+        r = make("sass").handle("be nice")
+        self.assertEqual(r.action, "mode:chill")
+
+    def test_already_in_mode(self):
+        r = make("sass").handle("sass mode")
+        self.assertIsNone(r.action)
+
+    def test_toggle_and_status(self):
+        self.assertEqual(make("chill").handle("switch mode").action, "mode:sass")
+        self.assertEqual(make("sass").handle("toggle mode").action, "mode:chill")
+        self.assertIn("sass", make("sass").handle("what mode are you in").text.lower())
+
+    def test_feelings(self):
+        h = make()
+        self.assertEqual(h.handle("I'm so tired").expression, "tired")
+        self.assertEqual(h.handle("feeling a bit down").expression, "love")
+        self.assertEqual(h.handle("I am not good").expression, "love")        # sad, not happy
+        self.assertEqual(h.handle("im stressed out").expression, "chill")
+        self.assertEqual(h.handle("I'm good thanks").expression, "celebrating")
+        self.assertIsNone(h.handle("i'm fine").expression)                    # just acknowledged
+
+    def test_roast_depends_on_mode(self):
+        from brain.lines import LINES
+        self.assertIn(make("sass").handle("roast me").text, LINES["roast"]["sass"])
+        self.assertIn(make("chill").handle("roast me").text, LINES["roast"]["chill"])
+
+    def test_compliments_and_insults(self):
+        h = make()
+        self.assertEqual(h.handle("you're so cute").expression, "love")
+        self.assertEqual(h.handle("good job bofrot").expression, "love")
+        self.assertEqual(h.handle("you are useless").expression, "sad")
+        self.assertEqual(make("sass").handle("shut up").expression, "smug")
+
+    def test_no_immediate_repeats(self):
+        h = make()
+        texts = [h.handle("tell me a joke").text for _ in range(30)]
+        self.assertTrue(all(a != b for a, b in zip(texts, texts[1:])))
+
+    def test_every_key_has_both_modes(self):
+        from brain.lines import LINES
+        for key, modes in LINES.items():
+            self.assertTrue(modes.get("chill") and modes.get("sass"), key)
+
     def test_empty(self):
         self.assertEqual(make().handle("   ").text, "")
 

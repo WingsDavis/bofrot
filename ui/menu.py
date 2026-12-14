@@ -35,7 +35,7 @@ class BofrotMenu(QMenu):
         self.mode_actions: dict[str, QAction] = {}
         for key, label in (("chill", "Chill mode"), ("sass", "Sass mode")):
             act = QAction(label, self, checkable=True)
-            act.triggered.connect(lambda _=False, k=key: app.set_mode(k))
+            act.triggered.connect(lambda _=False, k=key: app.switch_mode(k))
             mode_group.addAction(act)
             self.addAction(act)
             self.mode_actions[key] = act

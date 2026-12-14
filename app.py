@@ -108,6 +108,14 @@ class BofrotApp:
     def set_mode(self, mode: str) -> None:
         self.settings.set("mode", mode)
 
+    def switch_mode(self, mode: str) -> None:
+        """Menu/tray switch: change mode and announce it in the new voice."""
+        if mode == self.settings.get("mode"):
+            return
+        self.set_mode(mode)
+        self.say(pick("mode_on", mode, name=self.memory.name or "friend"),
+                 "smug" if mode == "sass" else "chill")
+
     def quit(self) -> None:
         self.qapp.quit()
 
