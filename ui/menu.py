@@ -20,6 +20,7 @@ class BofrotMenu(QMenu):
         self.show_action = QAction("Hide Bofrot", self)
         self.show_action.triggered.connect(app.toggle_visible)
         self.addAction(self.show_action)
+        self.addAction("Hop!", app.hop)
         self.addSeparator()
 
         mode_group = QActionGroup(self)

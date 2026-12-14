@@ -1,7 +1,7 @@
 """The frameless, transparent, always-on-top window Bofrot lives in.
 
-The window is a little larger than Bofrot so effects (Zzz, stars, antenna
-wobble) have room. Fully transparent pixels let clicks fall through to the
+The window is larger than Bofrot so hops, stretches, antenna wobble and
+effects (Zzz, stars) have room. Fully transparent pixels let clicks fall through to the
 windows underneath, and presses outside his silhouette are ignored.
 
 Position is tracked by Bofrot's *feet* (the anchor), so changing his size
@@ -9,8 +9,10 @@ keeps him standing in the same spot.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
+
 from PySide6.QtCore import QPoint, QPointF, Qt, Signal
-from PySide6.QtGui import QCursor, QGuiApplication, QMouseEvent, QPainter, QTransform
+from PySide6.QtGui import QGuiApplication, QMouseEvent, QPainter, QPixmap, QTransform
 from PySide6.QtWidgets import QWidget
 
 from character import rig as R
@@ -18,17 +20,22 @@ from character.renderer import BofrotRenderer
 from character.rig import Pose
 
 # Canvas around the character, in design units.
-CANVAS_W, CANVAS_H = 300.0, 280.0
-GROUND_X, GROUND_Y = 150.0, 260.0
+# Height leaves room for a full stretch (+14%) at the top of a 38-unit hop.
+CANVAS_W, CANVAS_H = 300.0, 330.0
+GROUND_X, GROUND_Y = 150.0, 310.0
 
 DRAG_THRESHOLD = 4  # px before a press becomes a drag
+FRAME_CACHE_SIZE = 40  # breathing poses kept as ready-made images (32 per breath)
 
 
 class PetWindow(QWidget):
     context_menu_requested = Signal(QPoint)
+    pressed = Signal()
+    clicked = Signal()
+    drag_started = Signal()
     moved = Signal(QPoint)  # new feet anchor, emitted when a drag ends
 
-    def __init__(self, size_px: int) -> None:
+    def __init__(self, size_px: int, pose: Pose | None = None) -> None:
         super().__init__(None)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -41,19 +48,27 @@ class PetWindow(QWidget):
         self.setWindowTitle("Bofrot")
 
         self.renderer = BofrotRenderer()
-        self.pose = Pose()
+        self.pose = pose or Pose()  # shared with the Animator, which mutates it
         self._scale = 1.0
         self._press_global: QPoint | None = None
         self._press_offset = QPoint()
         self._dragging = False
+        self._cache_key: int | None = None
+        self._frames: OrderedDict[tuple, QPixmap] = OrderedDict()
 
         self.set_size(size_px)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
 
     # ----- geometry -------------------------------------------------------
+    @property
+    def scale(self) -> float:
+        """Screen pixels per design unit."""
+        return self._scale
+
     def set_size(self, size_px: int) -> None:
         anchor = self.anchor() if self.isVisible() else None
         self._scale = size_px / R.CHAR_HEIGHT
+        self._frames.clear()
         self.setFixedSize(round(CANVAS_W * self._scale), round(CANVAS_H * self._scale))
         if anchor is not None:
             self.move_anchor_to(anchor)
@@ -91,10 +106,43 @@ class PetWindow(QWidget):
         return path.contains(pos)
 
     # ----- painting -------------------------------------------------------
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
+    def show_frame(self, cache_key: int | None) -> None:
+        """Repaint. A non-None key names a repeatable body pose that can be cached."""
+        self._cache_key = cache_key
+        self.update()
+
+    def _render_frame(self) -> QPixmap:
+        dpr = self.devicePixelRatioF()
+        pm = QPixmap(round(self.width() * dpr), round(self.height() * dpr))
+        pm.setDevicePixelRatio(dpr)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
         p.setTransform(self._char_transform())
-        self.renderer.paint(p, self.pose)
+        self.renderer.paint(p, self.pose, eyes=False)
+        p.end()
+        return pm
+
+    def paintEvent(self, _event) -> None:
+        key = self._cache_key
+        if key is None:
+            p = QPainter(self)
+            p.setTransform(self._char_transform())
+            self.renderer.paint(p, self.pose)
+            p.end()
+            return
+        key = (key, self.devicePixelRatioF())
+        pm = self._frames.get(key)
+        if pm is None:
+            pm = self._render_frame()
+            self._frames[key] = pm
+            if len(self._frames) > FRAME_CACHE_SIZE:
+                self._frames.popitem(last=False)
+        else:
+            self._frames.move_to_end(key)
+        p = QPainter(self)
+        p.drawPixmap(0, 0, pm)
+        p.setTransform(self._char_transform())
+        self.renderer.paint_eyes(p, self.pose)
         p.end()
 
     # ----- mouse ----------------------------------------------------------
@@ -106,6 +154,7 @@ class PetWindow(QWidget):
             self._press_global = e.globalPosition().toPoint()
             self._press_offset = self._press_global - self.pos()
             self._dragging = False
+            self.pressed.emit()
         elif e.button() == Qt.MouseButton.RightButton:
             self.context_menu_requested.emit(e.globalPosition().toPoint())
 
@@ -116,6 +165,7 @@ class PetWindow(QWidget):
         if not self._dragging and (g - self._press_global).manhattanLength() >= DRAG_THRESHOLD:
             self._dragging = True
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.drag_started.emit()
         if self._dragging:
             self.move(g - self._press_offset)
 
@@ -125,6 +175,8 @@ class PetWindow(QWidget):
         if self._dragging:
             self.move_anchor_to(self.clamp_anchor(self.anchor()))
             self.moved.emit(self.anchor())
+        else:
+            self.clicked.emit()
         self._press_global = None
         self._dragging = False
         self.setCursor(Qt.CursorShape.OpenHandCursor)
