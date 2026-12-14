@@ -22,6 +22,9 @@ class BofrotMenu(QMenu):
         self.show_action = QAction("Hide Bofrot", self)
         self.show_action.triggered.connect(app.toggle_visible)
         self.addAction(self.show_action)
+        chat = self.addAction("Chat with Bofrot…", app.open_chat)
+        chat.setShortcut("Ctrl+Shift+B")             # shown as a hint; the real hotkey is global
+        chat.setShortcutVisibleInContextMenu(True)
         self.addAction("Hop!", app.hop)
         expr_menu = self.addMenu("Try an expression")
         for name in NAMES:

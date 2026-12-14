@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from collections import OrderedDict
 
-from PySide6.QtCore import QPoint, QPointF, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QMouseEvent, QPainter, QPixmap, QTransform
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from character import rig as R
 from character.renderer import BofrotRenderer
@@ -31,9 +31,11 @@ FRAME_CACHE_SIZE = 40  # breathing poses kept as ready-made images (32 per breat
 class PetWindow(QWidget):
     context_menu_requested = Signal(QPoint)
     pressed = Signal()
-    clicked = Signal()
+    clicked = Signal()       # a single click (waits out the double-click time)
+    double_clicked = Signal()
     drag_started = Signal()
     moved = Signal(QPoint)  # new feet anchor, emitted when a drag ends
+    geometry_moved = Signal()  # any move (drags included), for things that follow him
 
     def __init__(self, size_px: int, pose: Pose | None = None) -> None:
         super().__init__(None)
@@ -57,6 +59,9 @@ class PetWindow(QWidget):
         self.effects = None                 # EffectLayer, set by the app
         self.clock = lambda: 0.0            # animation clock, set by the app
         self._frames: OrderedDict[tuple, QPixmap] = OrderedDict()
+        self._click_timer = QTimer(self)
+        self._click_timer.setSingleShot(True)
+        self._click_timer.timeout.connect(self.clicked.emit)
 
         self.set_size(size_px)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -82,6 +87,19 @@ class PetWindow(QWidget):
 
     def move_anchor_to(self, anchor: QPoint) -> None:
         self.move(anchor - QPoint(round(GROUND_X * self._scale), round(GROUND_Y * self._scale)))
+
+    def head_top(self) -> QPoint:
+        """Screen point just above his head, for the speech bubble's tail."""
+        a = self.anchor()
+        return QPoint(a.x() + round(R.FACE_X * self._scale), a.y() - round((R.CHAR_HEIGHT + 4) * self._scale))
+
+    def moveEvent(self, e) -> None:
+        super().moveEvent(e)
+        self.geometry_moved.emit()
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self.geometry_moved.emit()
 
     def clamp_anchor(self, anchor: QPoint) -> QPoint:
         """Keep Bofrot fully on a screen's work area (above the taskbar)."""
@@ -178,7 +196,15 @@ class PetWindow(QWidget):
             self.move_anchor_to(self.clamp_anchor(self.anchor()))
             self.moved.emit(self.anchor())
         else:
-            self.clicked.emit()
+            self._click_timer.start(QApplication.doubleClickInterval())
         self._press_global = None
         self._dragging = False
         self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def mouseDoubleClickEvent(self, e: QMouseEvent) -> None:
+        if e.button() != Qt.MouseButton.LeftButton or not self.hit(e.position()):
+            e.ignore()
+            return
+        self._click_timer.stop()
+        self._press_global = None
+        self.double_clicked.emit()

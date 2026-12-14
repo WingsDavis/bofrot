@@ -3,7 +3,7 @@
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 Named after the Ghanaian snack.
 
-**Status:** stage 3 of 14. Bofrot is built from the reference artwork, cut out into a
+**Status:** stage 4 of 14. Bofrot is built from the reference artwork, cut out into a
 puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
 in code on the visor. He sits on top of your windows in a transparent frameless window and
 is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
@@ -13,7 +13,8 @@ smug, sitting, sleeping, angry, surprised, confused, celebrating); the rest use 
 with code-drawn faces. Effects: Zzz, stars, "!", "?", hearts, anger mark, steam, sound
 waves, dizzy stars, sweat.
 You can drag him around, he remembers where you left him, and he has a tray icon and
-right-click menu.
+right-click menu. You can chat with him: he answers in a comic speech bubble, typing it
+out while he talks.
 
 ## Requirements
 
@@ -39,7 +40,11 @@ Use `pythonw main.py` to run without a console window.
 
 ## Using him
 
-- **Click** him: he squishes and wobbles.
+- **Click** him: he squishes, looks surprised and says something about it.
+- **Double-click** him, or press **Ctrl+Shift+B** anywhere, to open the chat box. Type and
+  press Enter; the box stays open so you can keep chatting. Esc or clicking elsewhere
+  closes it, Up/Down recall what you typed. Click a speech bubble to skip the typing or
+  close it; otherwise it hides itself after a few seconds.
 - **Drag** him with the left mouse button: he leans against the motion and his antenna
   swings, then he thumps down when dropped. He remembers where you dropped him.
 - **Right-click** him for the menu: hide, hop, chill/sass mode, accessories (stage 12),
@@ -51,6 +56,21 @@ Use `pythonw main.py` to run without a console window.
   seconds and he looks back at you.
 - **Tray icon:** left-click shows or hides him; right-click opens the same menu.
 - Only one Bofrot runs at a time.
+
+### Things to say
+
+| Try | He... |
+|---|---|
+| `hi`, `hello`, `good morning`, `chale` | greets you (by name once he knows it) |
+| `my name is Ama`, `call me Kofi` | remembers your name (saved), `what's my name` |
+| `what time is it`, `what's the date`, `what day is it` | tells you |
+| `tell me a joke`, `fun fact` | jokes and facts |
+| `flip a coin`, `roll a dice`, `roll two dice`, `roll 2d20` | flips and rolls |
+| `sass mode`, `chill mode` | switches personality (more in stage 5) |
+| `help` | lists what he can do |
+| `bye` | waves goodbye and quits |
+
+You can start with his name too: "hey Bofrot, what time is it?"
 
 ## Performance
 
@@ -83,7 +103,14 @@ the neutral pose into body, head (eyes painted out) and antenna layers.
 
 ## Where data lives
 
-Settings, notes, to-dos and memory are JSON files in `%APPDATA%\Bofrot\`.
+Settings, notes, to-dos and memory are JSON files in `%APPDATA%\Bofrot\`
+(`settings.json`, `memory.json`, ...).
+
+## Tests
+
+```powershell
+python -m unittest discover tests
+```
 
 ## Project layout
 
@@ -93,9 +120,11 @@ app.py             wires window, tray, menu and settings together
 character/         sprites (artwork + measurements), rig (pose values), renderer,
                    animator (frame loop), tween (timelines), physics (springs),
                    faces (eyes + mouths), expressions, effects, palette
-ui/                pet window, tray icon, shared menu
-data/              JSON storage and settings
-brain/ voice/ features/   filled in by later stages
+ui/                pet window, speech bubble, chat box, global hotkeys, tray icon, menu
+brain/             commands (text -> reply) and lines (chill + sass variants)
+data/              JSON storage, settings, memory
+tests/             unit tests (command handler)
+voice/ features/   filled in by later stages
 assets/references/ character reference sheets
 assets/sprites/    Bofrot cut out of the sheets (generated)
 tools/             build_sprites.py (re-cuts the sprites)
