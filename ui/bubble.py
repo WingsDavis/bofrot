@@ -62,6 +62,7 @@ class SpeechBubble(QWidget):
         self._hider.timeout.connect(self.dismiss)
         self._fade = QPropertyAnimation(self, b"windowOpacity", self)
         self._fade.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._fade.finished.connect(self._hide_now)       # the fade only ever fades out
 
     # ----- public -------------------------------------------------------------
     @property
@@ -102,11 +103,6 @@ class SpeechBubble(QWidget):
         self._fade.setDuration(160)
         self._fade.setStartValue(self.windowOpacity())
         self._fade.setEndValue(0.0)
-        try:
-            self._fade.finished.disconnect()
-        except (RuntimeError, TypeError):
-            pass
-        self._fade.finished.connect(self._hide_now)
         self._fade.start()
 
     def hide_now(self) -> None:
