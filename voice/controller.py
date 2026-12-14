@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
+import time
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, QTimer
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from app import BofrotApp
 
 PTT_HOTKEY = "ctrl+space"
+TAP_SECONDS = 0.45          # released sooner than this: a tap, listen until a pause
 VK_SPACE = 0x20
 RATE_STEP, RATE_MIN, RATE_MAX = 25, 110, 285
 RATES = {"Slow": 150, "Normal": DEFAULT_RATE, "Fast": 225}
@@ -51,6 +53,7 @@ class VoiceController(QObject):
         self._from_chat = False
         self._just_woke = False
 
+        self._ptt_pressed = 0.0
         self._ptt_poll = QTimer(self)
         self._ptt_poll.timeout.connect(self._poll_ptt)
         self.ptt_ok = app.hotkeys.register(PTT_HOTKEY, self._ptt_down)
@@ -58,6 +61,7 @@ class VoiceController(QObject):
         app.commands.voice_names = lambda: [v.name for v in self.speaker.voices]
         if s.get("wake_word"):
             self.listener.set_wake(True)
+        QTimer.singleShot(3000, self.listener.warm_up)
 
     # ----- speaking -----------------------------------------------------------------------
     @property
@@ -85,16 +89,21 @@ class VoiceController(QObject):
     # ----- listening ------------------------------------------------------------------------
     def _ptt_down(self) -> None:
         if self.listener.busy:
+            if not self._ptt_poll.isActive():
+                self.listener.end_hold()             # second tap: that's all, go
             return
         self._from_chat = False
         self.stop()                                  # don't let him hear himself
+        self._listening(True)                        # show it at once; the mic follows
         self.listener.begin_hold()
+        self._ptt_pressed = time.monotonic()
         self._ptt_poll.start(40)
 
     def _poll_ptt(self) -> None:
         if sys.platform != "win32" or not ctypes.windll.user32.GetAsyncKeyState(VK_SPACE) & 0x8000:
             self._ptt_poll.stop()
-            self.listener.end_hold()
+            tapped = time.monotonic() - self._ptt_pressed < TAP_SECONDS
+            self.listener.end_hold(keep_listening=tapped)
 
     def _mic_clicked(self) -> None:
         if self.listener.busy:

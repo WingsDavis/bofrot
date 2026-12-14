@@ -85,8 +85,9 @@ and his mouth keeps moving exactly as long as he's speaking. A new line cuts off
 one; clicking the bubble stops him.
 
 **Talking to him:**
-- **Hold Ctrl+Space** anywhere, speak, and let go. What he hears shows up live in his
-  bubble, then goes through the same commands as typing.
+- **Hold Ctrl+Space** anywhere, speak, and let go. Or just **tap** it and speak: he
+  stops listening after your sentence (tap again to finish sooner). What he hears shows
+  up live in his bubble, then goes through the same commands as typing.
 - **Click the mic** in the chat box: he listens until you pause.
 - **"Hey Bofrot"** (off by default; turn it on in the right-click menu under Voice, or say
   "listen for hey Bofrot"). He also accepts close mishearings like "hey bow frot" and

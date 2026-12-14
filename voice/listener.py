@@ -32,6 +32,7 @@ WAKE_PHRASES = [
     "hey boffrot", "hey buffrot", "hey bow fruit", "hey bo fruit", "hey boff rot", "hey bowf rot",
     "hey bofrog", "hey bow frog", "hi bofrot", "hello bofrot", "okay bofrot", "ok bofrot",
 ]
+TAP_TIMEOUT = 8.0                    # a tap gives up after this long without a sentence
 _WAKE_RX = re.compile(r"^\s*(?:hey|hi|hello|okay|ok)\s+b\w*\s*f?r\w*\W*", re.I)
 
 
@@ -59,14 +60,18 @@ class Listener(QObject):
         self._wake_running = False
         self._busy = False           # a push-to-talk or one-shot is running
         self._parts: list[str] = []
-        self._hold_done: asyncio.Future | None = None
+        self._stop_on_result = False    # tap-to-talk: stop after the first sentence
+        self._tap_id = 0
+        self._cancelled = False
+        self._mode = ""                 # "hold" (push-to-talk/tap) or "once" (mic button)
 
     # ----- public, called from the UI thread ----------------------------------------
     def begin_hold(self) -> None:
         self._call(self._begin_hold())
 
-    def end_hold(self) -> None:
-        self._call(self._end_hold())
+    def end_hold(self, keep_listening: bool = False) -> None:
+        """Key released. With keep_listening (a quick tap) he carries on until you pause."""
+        self._call(self._end_hold(keep_listening))
 
     def listen_once(self) -> None:
         self._call(self._listen_once())
@@ -79,6 +84,17 @@ class Listener(QObject):
 
     def shutdown(self) -> None:
         self._call(self._shutdown())
+
+    def warm_up(self) -> None:
+        """Set the recogniser up ahead of time: the first setup takes a couple of
+        seconds, which would otherwise eat the start of your first sentence."""
+        self._call(self._warm_up())
+
+    async def _warm_up(self) -> None:
+        try:
+            await self._get_dictation()
+        except Exception as e:
+            print(f"Bofrot: speech recognition isn't ready: {e}")
 
     @property
     def busy(self) -> bool:
@@ -140,12 +156,17 @@ class Listener(QObject):
         if int(result.status) == 0 and result.text:
             self._parts.append(result.text)
             self.partial.emit(" ".join(self._parts))
+            if self._stop_on_result:
+                self._stop_on_result = False
+                self._call(self._end_hold())
 
     # ----- push-to-talk ---------------------------------------------------------------------
     async def _begin_hold(self) -> None:
         if self._busy:
             return
         self._busy = True
+        self._mode = "hold"
+        self._cancelled = False
         await self._pause_wake()
         rec = await self._get_dictation()
         self._parts = []
@@ -156,9 +177,24 @@ class Listener(QObject):
             await self._resume_wake()
             raise
 
-    async def _end_hold(self) -> None:
-        if not self._busy or self._dictation is None:
+    async def _end_hold(self, keep_listening: bool = False) -> None:
+        if not self._busy or self._dictation is None or self._mode != "hold":
             return
+        if keep_listening:
+            # A tap: keep the session open and finish after the first full sentence
+            # (or after a long silence).
+            if self._parts:
+                keep_listening = False
+            else:
+                self._stop_on_result = True
+                self._tap_id += 1
+                tap = self._tap_id
+                await asyncio.sleep(TAP_TIMEOUT)
+                if self._busy and self._stop_on_result and tap == self._tap_id:
+                    await self._end_hold()
+                return
+        self._stop_on_result = False
+        self._tap_id += 1
         try:
             # Stopping finishes the last phrase and fires its result first.
             await self._dictation.continuous_recognition_session.stop_async()
@@ -172,15 +208,26 @@ class Listener(QObject):
         self.heard.emit(text)
         await self._resume_wake()
 
+    async def _wait_idle(self, limit: float = 2.0) -> None:
+        """Windows refuses a new recognition until the last one has fully wound down."""
+        waited = 0.0
+        while self._dictation is not None and int(self._dictation.state) != 0 and waited < limit:
+            await asyncio.sleep(0.03)
+            waited += 0.03
+
     # ----- one shot -----------------------------------------------------------------------------
-    async def _listen_once(self) -> None:
+    async def _listen_once(self, keep_parts: bool = False) -> None:
         if self._busy:
             return
         self._busy = True
+        self._mode = "once"
         await self._pause_wake()
         try:
             rec = await self._get_dictation()
-            self._parts = []
+            await self._wait_idle()
+            self._cancelled = False
+            if not keep_parts:
+                self._parts = []
             self.listening.emit(True)
             try:
                 result = await rec.recognize_async()
@@ -188,7 +235,10 @@ class Listener(QObject):
                 self._busy = False
                 self.listening.emit(False)
             text = result.text if int(result.status) == 0 else ""
-            self.heard.emit(text or "")
+            text = " ".join(self._parts + [text]).strip()
+            self._parts = []
+            if not self._cancelled:
+                self.heard.emit(text)
         finally:
             self._busy = False
             await self._resume_wake()
@@ -196,6 +246,9 @@ class Listener(QObject):
     async def _cancel(self) -> None:
         if not self._busy or self._dictation is None:
             return
+        self._cancelled = True
+        self._stop_on_result = False
+        self._tap_id += 1
         self._parts = []
         for stop in (lambda: self._dictation.continuous_recognition_session.cancel_async(),
                      lambda: self._dictation.stop_recognition_async()):
@@ -203,6 +256,11 @@ class Listener(QObject):
                 await stop()
             except Exception:
                 pass                                     # whichever isn't running complains
+        await asyncio.sleep(0.05)
+        if self._busy:                                   # a cancelled push-to-talk session
+            self._busy = False
+            self.listening.emit(False)
+            await self._resume_wake()
 
     # ----- wake word ------------------------------------------------------------------------------
     async def _set_wake(self, on: bool) -> None:
