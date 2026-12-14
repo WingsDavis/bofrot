@@ -51,6 +51,25 @@ class Commands(unittest.TestCase):
             self.assertIn("sass", LINES[key])
 
 
+class Conversation(unittest.TestCase):
+    def test_end_phrases(self):
+        from voice.controller import _END
+        for t in ("bye", "okay bye", "thanks, that's all", "never mind", "no thanks", "that's it", "OK thank you bye"):
+            self.assertTrue(_END.match(t), t)
+        for t in ("quit", "exit", "what time is it", "nothing much, how are you",
+                  "never mind the joke, tell me a fact"):
+            self.assertFalse(_END.match(t), t)
+
+    def test_convo_commands(self):
+        self.assertEqual(make().handle("conversation mode off").action, "convo:off")
+        self.assertEqual(make().handle("keep listening").action, "convo:on")
+
+    def test_wake_and_conversation_on_by_default(self):
+        from data.settings import DEFAULTS
+        self.assertTrue(DEFAULTS["wake_word"])
+        self.assertTrue(DEFAULTS["conversation"])
+
+
 class Helpers(unittest.TestCase):
     def test_speakable(self):
         self.assertEqual(speakable("45 * 12 = 540"), "45 times 12 equals 540")

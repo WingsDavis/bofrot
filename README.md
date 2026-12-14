@@ -89,9 +89,13 @@ one; clicking the bubble stops him.
   stops listening after your sentence (tap again to finish sooner). What he hears shows
   up live in his bubble, then goes through the same commands as typing.
 - **Click the mic** in the chat box: he listens until you pause.
-- **"Hey Bofrot"** (off by default; turn it on in the right-click menu under Voice, or say
-  "listen for hey Bofrot"). He also accepts close mishearings like "hey bow frot" and
-  "hey bofrat". He perks up and says "Yes?"; then say what you want.
+- **"Hey Bofrot"** (on by default; switch it off in the right-click menu under Voice, or say
+  "stop listening"). He also accepts close mishearings like "hey bow frot" and
+  "hey bofrat". He dings, says "Yes?", and then you say what you want.
+- **Conversation mode** (on by default): after he answers something you said, he keeps
+  listening for a few seconds, so you can just reply without "Hey Bofrot" or a key. Go
+  quiet, click him or start typing and the conversation ends. Say "bye", "that's all" or
+  "never mind" to end it out loud; that doesn't close him (say "quit" for that).
 - While listening he shows the listening pose, with a glowing antenna and sound waves.
 
 Understanding free speech uses Windows' speech recognition, which needs **Settings >
@@ -107,6 +111,7 @@ word list and works without it.
 | `talk faster`, `slow down` | changes his speed |
 | `change your voice`, `use Zira`, `what voices do you have` | switches between the Windows voices installed |
 | `listen for hey Bofrot`, `stop listening` | turns the wake word on or off |
+| `conversation mode off`, `keep listening` | turns conversation mode off or on |
 
 The right-click menu has a **Voice** submenu with the same options. More voices can be
 added in Windows under Settings > Time & language > Speech.

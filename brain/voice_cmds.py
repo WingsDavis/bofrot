@@ -34,6 +34,10 @@ _LIST = re.compile(r"^(?:what|which) voices (?:do you have|are there|can you do|
                    r"|^(?:list|show)(?: me)? (?:your |the )?voices$|^voices$")
 _WAKE_ON = re.compile(r"^(?:listen for (?:hey )?bofrot|(?:turn |switch )?on (?:the )?wake word|wake word on"
                       r"|start listening(?: for me)?|always listen|listen to me all the time|hands free(?: mode)?(?: on)?)$")
+_CONVO_ON = re.compile(r"^(?:(?:turn |switch )?on conversation mode|conversation mode on|keep listening"
+                       r"|(?:enable|start) conversation mode)$")
+_CONVO_OFF = re.compile(r"^(?:(?:turn |switch )?off conversation mode|conversation mode off"
+                        r"|(?:disable|stop) conversation mode|don'?t keep listening)$")
 _WAKE_OFF = re.compile(r"^(?:stop listening(?: for me)?|(?:turn |switch )?off (?:the )?wake word|wake word off"
                        r"|don'?t listen(?: to me)?|stop listening for (?:hey )?bofrot|hands free(?: mode)? off)$")
 
@@ -53,6 +57,8 @@ class VoiceCommands:
             (lambda t: _LIST.match(t) is not None, lambda t, raw: self._act("voices_show", "voice:list", "happy")),
             (lambda t: _WAKE_ON.match(t) is not None, lambda t, raw: self._act("wake_on", "wake:on", "listening")),
             (lambda t: _WAKE_OFF.match(t) is not None, lambda t, raw: self._act("wake_off", "wake:off")),
+            (lambda t: _CONVO_ON.match(t) is not None, lambda t, raw: self._act("convo_on", "convo:on", "happy")),
+            (lambda t: _CONVO_OFF.match(t) is not None, lambda t, raw: self._act("convo_off", "convo:off")),
             (self._is_voice_name, self._use),
         ]
 

@@ -516,6 +516,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Yes?", "I'm listening!", "Hmm?"],
         "sass": ["What?", "Yes?", "You rang?"],
     },
+    "convo_end": {
+        "chill": ["Okay! Say \"Hey Bofrot\" if you need me.", "Talk soon!", "Okay, I'm here if you need me."],
+        "sass": ["Finally, some peace. Kidding. Mostly.", "Okay. You know where to find me.", "Bye for now."],
+    },
+    "convo_on": {
+        "chill": ["Okay! After I answer, I'll keep listening for a few seconds so you can just reply."],
+        "sass": ["Fine, I'll keep listening after I answer. Don't make me wait."],
+    },
+    "convo_off": {
+        "chill": ["Okay, I'll stop listening after each answer."],
+        "sass": ["Fine. One question at a time, then."],
+    },
     "heard_nothing": {
         "chill": ["I didn't catch that. Try again?", "Sorry, I didn't hear anything."],
         "sass": ["I heard nothing. Speak up.", "Was that a whisper? Try again."],

@@ -99,6 +99,12 @@ class BofrotMenu(QMenu):
         wake.triggered.connect(lambda on: app.act(Reply("", "listening" if on else None,
                                                         "wake:on" if on else "wake:off",
                                                         line="wake_on" if on else "wake_off")))
+        convo = m.addAction("Conversation mode (keep listening after answers)")
+        convo.setCheckable(True)
+        convo.setChecked(bool(s.get("conversation")))
+        convo.triggered.connect(lambda on: app.act(Reply("", "happy" if on else None,
+                                                         "convo:on" if on else "convo:off",
+                                                         line="convo_on" if on else "convo_off")))
         ptt = m.addAction("Hold Ctrl+Space to talk" if voice.ptt_ok else "Ctrl+Space is taken by another app")
         ptt.setEnabled(False)
 

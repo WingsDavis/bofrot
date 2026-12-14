@@ -21,7 +21,8 @@ DEFAULTS: dict[str, Any] = {
     "voice_out": True,        # read every bubble aloud
     "voice_id": None,         # a SAPI voice id; None = Windows' default voice
     "voice_rate": 185,        # words per minute
-    "wake_word": False,       # listen all the time for "Hey Bofrot"
+    "wake_word": True,        # listen all the time (offline) for "Hey Bofrot"
+    "conversation": True,     # after answering something you said, keep listening for a reply
 }
 
 

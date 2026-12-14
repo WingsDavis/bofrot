@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import sys
 import time
 from typing import TYPE_CHECKING
@@ -31,6 +32,14 @@ VK_SPACE = 0x20
 RATE_STEP, RATE_MIN, RATE_MAX = 25, 110, 285
 RATES = {"Slow": 150, "Normal": DEFAULT_RATE, "Fast": 225}
 PRIVACY_SETTINGS = "ms-settings:privacy-speech"
+FOLLOW_UP_DELAY_MS = 350     # after he finishes answering, start listening for your reply
+# Said out loud, these end the conversation without closing Bofrot ("quit" still closes him).
+_END = re.compile(r"^(?:(?:ok(?:ay)?|alright|right|well|thanks|thank you)[,!. ]+)*"
+                  r"(?:bye|goodbye|good bye|bye bye|see (?:you|ya)(?: later)?|later|that'?s all|that is all"
+                  r"|that'?s it|never ?mind|nothing|no thanks|no thank you|i'?m good|i'?m done|we'?re done"
+                  r"|stop listening|go to sleep|thanks,? that'?s all|that will be all|that'?ll be all)"
+                  r"(?:[,!. ]+(?:thanks|thank you|bofrot|bye|for now|then))*[.!? ]*$",
+                  re.I)
 
 
 class VoiceController(QObject):
@@ -52,6 +61,9 @@ class VoiceController(QObject):
         self._privacy_opened = False
         self._from_chat = False
         self._just_woke = False
+        self.in_conversation = False      # he answered something you said and is waiting for more
+        self._reply_sid: int | None = None
+        self._follow_up = False           # the current listen is a follow-up (no "Listening..." bubble)
 
         self._ptt_pressed = 0.0
         self._ptt_poll = QTimer(self)
@@ -93,6 +105,7 @@ class VoiceController(QObject):
                 self.listener.end_hold()             # second tap: that's all, go
             return
         self._from_chat = False
+        self._follow_up = False
         self.stop()                                  # don't let him hear himself
         self._listening(True)                        # show it at once; the mic follows
         self.listener.begin_hold()
@@ -108,8 +121,10 @@ class VoiceController(QObject):
     def _mic_clicked(self) -> None:
         if self.listener.busy:
             self.listener.cancel()
+            self.end_conversation()
             return
         self._from_chat = True
+        self._follow_up = False
         self.stop()
         self.listener.listen_once()
 
@@ -117,6 +132,7 @@ class VoiceController(QObject):
         if self.listener.busy or not self.app.pet.isVisible():
             return
         self._from_chat = False
+        self._follow_up = False
         self.stop()
         if self.app.settings.get("sounds"):
             sound.ding()
@@ -129,7 +145,8 @@ class VoiceController(QObject):
         self.app.chat.set_listening(on)
         if on:
             self.app.animator.express("listening")
-            if not (self._from_chat and self.app.chat.isVisible()) and not self._just_woke:
+            quiet = self._just_woke or self._follow_up or (self._from_chat and self.app.chat.isVisible())
+            if not quiet:
                 self.app.show_heard("Listening...")
             self._just_woke = False
         elif self.app.animator.expression.name == "listening":
@@ -144,13 +161,47 @@ class VoiceController(QObject):
 
     def _heard(self, text: str) -> None:
         text = strip_wake(text.strip()).strip()
+        follow_up, self._follow_up = self._follow_up, False
         if self.app.chat.isVisible():
             self.app.chat.show_heard("")
         if not text:
-            self.app.say(self.app.commands._reply("heard_nothing", None).text, "confused", hold=2.5)
+            if follow_up:
+                self.end_conversation()      # you've stopped talking: no fuss
+            else:
+                self.app.say(self.app.commands._reply("heard_nothing", None).text, "confused", hold=2.5)
             return
         self.app.chat.line.remember(text)
+        if _END.match(text):
+            self.end_conversation()
+            self.app.say(self.app.commands._reply("convo_end", None).text, "happy", hold=3.0)
+            return
+        self.in_conversation = bool(self.app.settings.get("conversation"))
         self.app.handle_text(text)
+        self._reply_sid = self.app._say_id   # his answer to what you just said
+
+    # ----- conversation mode -------------------------------------------------------------------
+    def after_talking(self, sid: int) -> None:
+        """He finished saying something. If it was his answer to you, listen for your reply."""
+        if not self.in_conversation or sid != self._reply_sid:
+            return
+        self._reply_sid = None
+        QTimer.singleShot(FOLLOW_UP_DELAY_MS, self._listen_for_reply)
+
+    def _listen_for_reply(self) -> None:
+        if not self.in_conversation or self.listener.busy or not self.app.pet.isVisible():
+            return
+        if self.app._alerting:
+            return                           # a reminder is up: let it have the stage
+        self._from_chat = False
+        self._follow_up = True
+        self.listener.listen_once()
+
+    def end_conversation(self) -> None:
+        self.in_conversation = False
+        self._reply_sid = None
+        if self._follow_up and self.listener.busy:
+            self.listener.cancel()
+        self._follow_up = False
 
     def _error(self, kind: str) -> None:
         self.app.chat.set_listening(False)
@@ -211,6 +262,10 @@ class VoiceController(QObject):
                 fields["name"] = other.name.split(" (")[0]
         elif action in ("wake:on", "wake:off"):
             self.set_wake(action == "wake:on")
+        elif action in ("convo:on", "convo:off"):
+            s.set("conversation", action == "convo:on")
+            if action == "convo:off":
+                self.end_conversation()
         reply.text = self.app.commands._reply(key, None, **fields).text
 
     def set_voice(self, voice_id: str) -> None:

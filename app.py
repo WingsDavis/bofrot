@@ -73,7 +73,7 @@ class BofrotApp:
         self.bubble.dismissed.connect(self._bubble_dismissed)
         self.card = ListCard()
         self.chat = ChatInput()
-        self.chat.submitted.connect(self.handle_text)
+        self.chat.submitted.connect(self._typed_text)
         self._say_id = 0
         self._after_talk: tuple = (None, 0.0, None, 0)
 
@@ -231,6 +231,7 @@ class BofrotApp:
     def _done_talking(self) -> None:
         expression, hold, then, then_ms = self._after_talk
         self._after_talk = (None, 0.0, None, 0)
+        self.voice.after_talking(self._say_id)   # conversation mode: listen for a reply
         if expression:
             self.animator.express(expression, hold=hold)
         elif self.animator.expression.name == "talking":
@@ -239,8 +240,12 @@ class BofrotApp:
             QTimer.singleShot(then_ms, then)
 
     def handle_text(self, text: str) -> None:
-        """Typed (and later spoken) input goes through the command handler."""
+        """Typed and spoken input both go through the command handler."""
         self.act(self.commands.handle(text))
+
+    def _typed_text(self, text: str) -> None:
+        self.voice.end_conversation()          # switched to the keyboard
+        self.handle_text(text)
 
     def act(self, reply: Reply) -> None:
         """Carry out a reply: say it, and do whatever it asks."""
@@ -389,6 +394,7 @@ class BofrotApp:
         QTimer.singleShot(300, self._follow)
 
     def _clicked(self) -> None:
+        self.voice.end_conversation()
         if self.features.pomodoro.focusing:
             self.say(self.commands.focus.click_text())    # he stays seated, but answers
             return
