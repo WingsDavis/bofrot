@@ -299,6 +299,17 @@ asleep or sulking.
 
 Or untick **Settings > General > Walking**.
 
+### Time of day
+
+- **Morning:** the first time you're at the PC each morning (5 am to noon) he says good
+  morning and has a big stretch.
+- **Lunch:** between 12:30 and 2:30 pm he reminds you to go and eat.
+- **Late:** after 11 pm he suggests wrapping up; from 1 am he tells you the time and to go
+  to sleep (at most every 45 minutes, three times a night).
+
+Each one happens once (and survives a restart), only while you're at the PC, never during
+a focus session. Switch it off in **Settings > General > Time of day**.
+
 ### Personality modes
 
 - **Chill:** calm, warm and encouraging.

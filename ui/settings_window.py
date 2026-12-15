@@ -95,6 +95,11 @@ class SettingsWindow(QDialog):
         walk.toggled.connect(toggle_walk)
         form.addRow("Walking:", walk)
 
+        tod = QCheckBox("Morning hello, lunch reminder, and telling me to sleep late at night")
+        tod.setChecked(bool(s.get("time_of_day")))
+        tod.toggled.connect(lambda on: s.set("time_of_day", on))
+        form.addRow("Time of day:", tod)
+
         start = QCheckBox("Start Bofrot when I sign in to Windows")
         start.setChecked(startup.enabled())
         self._start_note = _note("")

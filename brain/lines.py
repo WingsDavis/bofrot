@@ -429,6 +429,31 @@ LINES: dict[str, dict[str, list[str]]] = {
     },
 
     # ----- nudges -------------------------------------------------------------
+    # ----- time of day (v2) --------------------------------------------------------
+    "tod_morning": {
+        "chill": ["Good morning, {name}! Ready for a great day?", "Morning! I saved you a spot on the desktop.",
+                  "Good morning! Let's make today a good one."],
+        "sass": ["Oh, you're up. Good morning, I suppose.", "Morning, {name}. The desktop missed you. I didn't.",
+                 "Rise and shine. Mostly shine. Please."],
+    },
+    "tod_lunch": {
+        "chill": ["Lunch time! Go eat something nice.", "It's lunch o'clock. Your tummy says hi.",
+                  "Time for a lunch break! I'll guard the desktop."],
+        "sass": ["Lunch. Go. Even robots know you need fuel.", "Eat something that isn't snacks off your keyboard.",
+                 "It's lunch time. Starving won't make you code faster."],
+    },
+    "tod_late": {
+        "chill": ["It's getting late, {name}. Maybe start wrapping up?", "Late night, huh? Don't stay up too long.",
+                  "It's past eleven. Your bed misses you."],
+        "sass": ["It's late. Your bed called. I said you were busy being stubborn.",
+                 "Past eleven and still here? Bold.", "Late again? Your future self is going to be grumpy."],
+    },
+    "tod_very_late": {
+        "chill": ["It's {time}. Please go to sleep, {name}.", "It's {time} in the morning! Sleep is important.",
+                  "{time}?! Time for bed. Everything will still be here tomorrow."],
+        "sass": ["It's {time}. Go to sleep.", "{time}. Why are we awake? Bed. Now.",
+                 "It's {time}. Even I'm tired, and I'm made of plastic."],
+    },
     "nudge_water": {
         "chill": ["Time for some water! Stay hydrated.", "Water break! Your brain will thank you.",
                   "Have you had some water lately? Go grab a glass."],

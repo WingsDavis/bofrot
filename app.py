@@ -21,6 +21,7 @@ from data.memory import Memory
 from data.settings import Settings
 from features import pomodoro as P
 from features import sound
+from features.daytime import DayTime
 from features.idle import user_idle_seconds
 from character.life import Life
 from character.walker import Walker
@@ -117,6 +118,7 @@ class BofrotApp:
         self._nudge_timer = QTimer(self.pet)
         self._nudge_timer.timeout.connect(self._check_nudges)
         self._nudge_timer.start(NUDGE_CHECK_MS)
+        self.daytime = DayTime(self.settings.get("daytime"), lambda st: self.settings.set("daytime", st))
 
         self.hotkeys = Hotkeys()
         self.hotkeys.register(CHAT_HOTKEY, self.toggle_chat)
@@ -511,6 +513,7 @@ class BofrotApp:
 
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:
+        self._check_daytime()
         nudges, now = self.features.nudges, datetime.now()
         kind = nudges.due(now)
         if not kind:
@@ -527,6 +530,33 @@ class BofrotApp:
             nudges.done(kind, now)
             self.act(self.commands._reply(f"nudge_{kind}", "happy"))
             self.animator.hop(30)
+
+    # ----- time of day (v2) ---------------------------------------------------
+    def _check_daytime(self) -> None:
+        """Morning hello, lunch reminder, late-night nagging. Only when you're at the
+        PC (idle under a minute), he's free, and you're not in a focus session."""
+        if not self.settings.get("time_of_day") or not self.pet.isVisible():
+            return
+        if (self.features.pomodoro.focusing or user_idle_seconds() > 60 or self.life.state != "awake"
+                or self.life.busy()):
+            return
+        now = datetime.now()
+        kind = self.daytime.due(now)
+        if not kind:
+            return
+        self.daytime.done(kind, now)
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        if kind == "morning":
+            self.say(pick("tod_morning", mode, name=name), "happy", hold=4.0)
+            QTimer.singleShot(4500, lambda: not self.life.busy() and self.life.do_antic("stretch"))
+        elif kind == "lunch":
+            self.say(pick("tod_lunch", mode, name=name), "excited", hold=4.0)
+            self.animator.hop(28)
+        elif kind == "late":
+            self.say(pick("tod_late", mode, name=name), "tired", hold=4.0)
+        else:
+            self.say(pick("tod_very_late", mode, name=name, time=now.strftime("%I:%M").lstrip("0")),
+                     "tired", hold=5.0, lead="surprised")
 
     # ----- reminders ---------------------------------------------------------
     def _schedule_reminders(self) -> None:
