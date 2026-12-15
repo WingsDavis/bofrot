@@ -34,6 +34,7 @@ from character.chaos import Chaos
 from character.perch import Percher
 from character.peek import Peeker
 from character.climb import Climber
+from character.throw import Thrower
 from character.walker import Walker
 from features.stats import BatteryWatch, CpuWatch, PlugWatch, Sampler
 from features import pcwatch
@@ -192,6 +193,8 @@ class BofrotApp:
         self.percher = Percher(self)                     # v2: sits on the title bar of your window
         self.peeker = Peeker(self)                       # v2: hides behind a window and peeks out
         self.climber = Climber(self)                     # v2: climbs the screen edges, hangs from the top
+        self.thrower = Thrower(self)                     # v2: fling him and he flies
+        self.pet.thrown.connect(self.thrower.throw)
 
         self.menu = BofrotMenu(self)
         self.tray = Tray(icon, self.menu, self.toggle_visible)
@@ -217,6 +220,7 @@ class BofrotApp:
         self.percher.cancel()                            # picked up off his perch
         self.peeker.cancel()
         self.climber.cancel()
+        self.thrower.cancel()                            # caught him mid-air
         self.animator.set_dragging(True)
         self.life.drag_started()
 
@@ -1321,6 +1325,7 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.thrower.cancel()
         self.peeker.cancel()
         self._off_wall()
         if self._note is not None:

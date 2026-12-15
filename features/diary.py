@@ -40,7 +40,7 @@ KIND_WORDS = {"code": "coding", "youtube": "on YouTube", "video": "watching vide
               "music": "listening to music", "pdf": "reading PDFs", "chat": "chatting", "word": "writing",
               "excel": "in spreadsheets", "slides": "making slides", "terminal": "in the terminal"}
 COUNTERS = ("task", "pomodoro", "pat", "annoyed", "angry", "chat", "fed", "fell", "found", "reminder", "hungry",
-            "walks", "dizzy")
+            "walks", "dizzy", "thrown")
 
 
 def nice_name(exe: str) -> str:
@@ -135,6 +135,10 @@ def compose(log: dict, mode: str = "chill", name: str = "friend", rng: random.Ra
         n = c["fell"]
         facts.append((2.7, f"Fell off a window {'once' if n == 1 else f'{n} times'}. " +
                       ("Someone keeps moving them ON PURPOSE." if sass else "Ouch. Still worth it for the view.")))
+    if c.get("thrown", 0):
+        n = c["thrown"]
+        facts.append((2.6, f"Got thrown across the screen {'once' if n == 1 else f'{n} times'}. " +
+                      ("I'm calling a lawyer." if sass else "Wheee! Okay, it was a bit fun.")))
     if c.get("found", 0):
         facts.append((1.7, "Played hide and seek. " + ("Got found. Rigged." if sass else "You found me! So fun.")))
     chats = c.get("chat", 0)

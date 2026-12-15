@@ -9,7 +9,8 @@ keeps him standing in the same spot.
 """
 from __future__ import annotations
 
-from collections import OrderedDict
+import time
+from collections import OrderedDict, deque
 
 from PySide6.QtCore import QPoint, QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QMouseEvent, QPainter, QPixmap, QTransform
@@ -25,6 +26,7 @@ CANVAS_W, CANVAS_H = 300.0, 330.0
 GROUND_X, GROUND_Y = 150.0, 310.0
 
 DRAG_THRESHOLD = 4  # px before a press becomes a drag
+THROW_SPEED = 900.0  # px/s: let go faster than this and he's thrown (v2)
 FRAME_CACHE_SIZE = 40  # breathing poses kept as ready-made images (32 per breath)
 
 
@@ -35,6 +37,7 @@ class PetWindow(QWidget):
     double_clicked = Signal()
     drag_started = Signal()
     moved = Signal(QPoint)  # new feet anchor, emitted when a drag ends
+    thrown = Signal(float, float)  # v2: let go while moving fast: release velocity (px/s)
     geometry_moved = Signal()  # any move (drags included), for things that follow him
     hovered = Signal(bool)     # the mouse came in (True) or left (False)
 
@@ -57,6 +60,7 @@ class PetWindow(QWidget):
         self._press_global: QPoint | None = None
         self._press_offset = QPoint()
         self._dragging = False
+        self._trail: deque = deque(maxlen=12)   # (time, global pos) while dragging, for throwing
         self._cache_key: tuple | None = None
         self.effects = None                 # EffectLayer, set by the app
         self.clock = lambda: 0.0            # animation clock, set by the app
@@ -192,18 +196,35 @@ class PetWindow(QWidget):
             self.drag_started.emit()
         if self._dragging:
             self.move(g - self._press_offset)
+            self._trail.append((time.monotonic(), g))
 
     def mouseReleaseEvent(self, e: QMouseEvent) -> None:
         if e.button() != Qt.MouseButton.LeftButton or self._press_global is None:
             return
         if self._dragging:
-            self.move_anchor_to(self.clamp_anchor(self.anchor()))
-            self.moved.emit(self.anchor())
+            v = self._release_velocity()
+            if v is not None and (v[0] ** 2 + v[1] ** 2) ** 0.5 >= THROW_SPEED:
+                self.thrown.emit(*v)                     # v2: flung: he flies
+            else:
+                self.move_anchor_to(self.clamp_anchor(self.anchor()))
+                self.moved.emit(self.anchor())
+            self._trail.clear()
         else:
             self._click_timer.start(QApplication.doubleClickInterval())
         self._press_global = None
         self._dragging = False
         self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def _release_velocity(self) -> tuple[float, float] | None:
+        """How fast the pointer was moving over the last ~0.1 s of the drag."""
+        now = time.monotonic()
+        recent = [(t, p) for t, p in self._trail if now - t <= 0.1]
+        if len(recent) < 2 or now - recent[-1][0] > 0.05:
+            return None                                  # it had stopped before you let go
+        (t0, p0), (t1, p1) = recent[0], recent[-1]
+        if t1 - t0 < 0.01:
+            return None
+        return (p1.x() - p0.x()) / (t1 - t0), (p1.y() - p0.y()) / (t1 - t0)
 
     def enterEvent(self, _e) -> None:
         self.hovered.emit(True)

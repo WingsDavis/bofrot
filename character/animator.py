@@ -113,6 +113,7 @@ class Animator(QObject):
 
         self._dragging = False
         self._drag_lean = 0.0
+        self.throw_lean = 0.0                    # v2: tilt while flying through the air
         self._drag_arms = 0.0
 
         # Expressions
@@ -365,7 +366,8 @@ class Animator(QObject):
                           + ex["squash"], 0.6, 1.4)
         p.lift = lift + self._walk_bob
         p.grow = max(0.3, self._grow_target + self.grow.x)
-        p.lean = self._drag_lean + ch.get("lean", 0.0) + ex["lean"] + wob_lean + self._walk_lean
+        p.lean = (self._drag_lean + ch.get("lean", 0.0) + ex["lean"] + wob_lean + self._walk_lean
+                  + self.throw_lean)
         p.turn = _clamp(ex["turn"], 0.0, 1.0)
         p.head_tilt = ch.get("head_tilt", 0.0) + ex["head_tilt"] + wob_tilt
         p.head_dy = 1.1 * math.sin(phase - 0.7) + self.head.x + ch.get("head_dy", 0.0) + ex["head_dy"]

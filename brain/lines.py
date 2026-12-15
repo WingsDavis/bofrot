@@ -613,6 +613,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "throw_wheee": {
+        "chill": ["Wheeeee!", "Waaah!"],
+        "sass": ["HEY!", "Put me DOWN! Oh wait..."],
+    },
+    "throw_land": {
+        "chill": ["Again! Again!", "Woo! That was fun!", "Stuck the landing!"],
+        "sass": ["Rude. But fun.", "I'll allow it. Once.", "Ten points for distance."],
+    },
+    "throw_dizzy": {
+        "chill": ["Whoa... the room is spinning...", "Ooh, my circuits are all wobbly."],
+        "sass": ["Was that necessary?!", "I am NOT a ball. Remember that."],
+    },
     "bday_set": {
         "chill": ["Got it! Your birthday is {date}. Only {days} days to go! I'll remember.",
                   "{date}! Noted. I'm already planning the party."],

@@ -353,6 +353,9 @@ item. Switch it off in **Settings > General > Hunger**.
   first time you're at the PC, he throws a party: confetti raining down the whole screen,
   balloons floating up and a "Happy birthday!" banner (you can click straight through it).
   "When's my birthday?" gives the countdown.
+- **Throw him:** drag him and let go while you're still moving, and he flies: gravity, bouncing
+  off the sides and top of the screen and along the floor, tilting with his speed. Throw him
+  hard and he lands dizzy (and grumbles). Grab him mid-air to catch him.
 
 ### Living on your desktop
 
