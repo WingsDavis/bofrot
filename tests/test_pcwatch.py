@@ -69,8 +69,22 @@ class Usb(unittest.TestCase):
         self.assertIsInstance(W.removable_drives(), dict)
 
 
+class Volume(unittest.TestCase):
+    def test_loud_needs_volume_and_sound(self):
+        t = [0.0]
+        w = W.VolumeWatch(clock=lambda: t[0], gap=100)
+        self.assertIsNone(w.update((1.0, 0.0)))             # turned up, but silent
+        self.assertIsNone(w.update((0.3, 0.9)))             # loud song, low volume
+        self.assertIsNone(w.update((0.9, 0.6)))
+        self.assertEqual(w.update((0.9, 0.6)), "loud")
+        self.assertIsNone(w.update((0.9, 0.6)))             # not again so soon
+        t[0] += 200
+        self.assertEqual(w.update((0.9, 0.6)), "loud")
+        self.assertIsNone(w.update(None))
+
+
 class Lines(unittest.TestCase):
-    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low", "usb_in"]
+    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low", "usb_in", "too_loud"]
 
     def test_lines(self):
         from brain.lines import pick

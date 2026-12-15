@@ -626,6 +626,30 @@ class Confetti(Effect):
             p.restore()
 
 
+class Noise(Effect):
+    """Jagged sound waves hammering at both sides of his head (v2: the volume is too loud)."""
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        from character import rig as R
+        pen = QPen(C.ORANGE_DARK, 3.2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for side in (-1, 1):
+            for k in range(3):
+                u = (t * 2.2 + k / 3) % 1.0                    # each wave travels in towards him
+                x0 = R.FACE_X + side * (150 - 55 * u)
+                p.setOpacity(max(0.0, min(1.0, 1.6 * (1 - u))) * min(1.0, u * 4))
+                path = QPainterPath()
+                for j in range(5):
+                    pt = at.head(x0 + side * (6 if j % 2 else -6), -182 + j * 14)
+                    path.lineTo(pt) if j else path.moveTo(pt)
+                p.setPen(pen)
+                p.drawPath(path)
+        p.setOpacity(1.0)
+        p.setPen(Qt.PenStyle.NoPen)
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -652,6 +676,7 @@ class EffectLayer:
             "notes": Notes,
             "crumbs": Crumbs,
             "confetti": Confetti,
+            "noise": Noise,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

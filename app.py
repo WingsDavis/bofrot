@@ -163,6 +163,7 @@ class BofrotApp:
         self.net_watch = pcwatch.NetWatch()               # v2: Wi-Fi drops
         self.disk_watch = pcwatch.DiskWatch()             # v2: low disk space
         self.usb_watch = pcwatch.UsbWatch()               # v2: a USB drive goes in
+        self.volume_watch = pcwatch.VolumeWatch()         # v2: the volume is very loud
         self._disk_checked = time.monotonic() - 270       # first look about 30 s after starting
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
         self._hot_said_at = -1e9
@@ -570,6 +571,14 @@ class BofrotApp:
                     and not self.features.pomodoro.focusing and not self.life.busy()
                     and user_idle_seconds() < 60)
 
+    def _too_loud(self) -> None:
+        """Very loud sound: he flinches, eyes squeezed shut (v2)."""
+        if not self.pet.isVisible() or self.life.state != "awake" or self.life.busy():
+            return
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        self.animator.squash.kick(-2.0)
+        self.say(pick("too_loud", mode, name=name), "too_loud", hold=4.0, lead="too_loud", lead_ms=1500)
+
     def _usb_in(self, drive: str, label: str) -> None:
         """A USB stick went in: "Ooh, what's this?" (v2)."""
         if (not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.state == "sulking"
@@ -642,6 +651,8 @@ class BofrotApp:
         net = self.net_watch.update(pcwatch.online())
         if net:
             self._net_event(net)
+        if self.settings.get("pc_reactions") and self.volume_watch.update(pcwatch.loudness()) == "loud":
+            self._too_loud()
         usb = self.usb_watch.update(pcwatch.removable_drives())
         if usb:
             self._usb_in(*usb)

@@ -143,3 +143,105 @@ class UsbWatch:
             return None
         new = sorted(set(drives) - known)
         return (new[0], drives[new[0]]) if new else None
+
+
+# ----- loud volume -------------------------------------------------------------------------------
+
+LOUD_LEVEL = 0.8              # master volume at or above this...
+LOUD_PEAK = 0.3               # ...while this loud a sound is playing
+LOUD_GAP = 15 * 60.0          # s between two "too loud!" moments
+
+_audio = None                 # (IAudioEndpointVolume, IAudioMeterInformation), made once
+
+
+def _audio_interfaces():
+    global _audio
+    if _audio is not None:
+        return _audio
+    import ctypes
+    from ctypes import HRESULT, POINTER, c_float, c_uint, c_void_p
+    from ctypes.wintypes import BOOL, DWORD
+
+    import comtypes
+    from comtypes import COMMETHOD, GUID, IUnknown
+
+    class IAudioEndpointVolume(IUnknown):
+        _iid_ = GUID("{5CDF2C82-841E-4546-9722-0CF74078229A}")
+        _methods_ = [
+            COMMETHOD([], HRESULT, "RegisterControlChangeNotify", (["in"], c_void_p)),
+            COMMETHOD([], HRESULT, "UnregisterControlChangeNotify", (["in"], c_void_p)),
+            COMMETHOD([], HRESULT, "GetChannelCount", (["out"], POINTER(c_uint))),
+            COMMETHOD([], HRESULT, "SetMasterVolumeLevel", (["in"], c_float), (["in"], c_void_p)),
+            COMMETHOD([], HRESULT, "SetMasterVolumeLevelScalar", (["in"], c_float), (["in"], c_void_p)),
+            COMMETHOD([], HRESULT, "GetMasterVolumeLevel", (["out"], POINTER(c_float))),
+            COMMETHOD([], HRESULT, "GetMasterVolumeLevelScalar", (["out"], POINTER(c_float))),
+            COMMETHOD([], HRESULT, "SetChannelVolumeLevel", (["in"], c_uint), (["in"], c_float), (["in"], c_void_p)),
+            COMMETHOD([], HRESULT, "SetChannelVolumeLevelScalar", (["in"], c_uint), (["in"], c_float),
+                      (["in"], c_void_p)),
+            COMMETHOD([], HRESULT, "GetChannelVolumeLevel", (["in"], c_uint), (["out"], POINTER(c_float))),
+            COMMETHOD([], HRESULT, "GetChannelVolumeLevelScalar", (["in"], c_uint), (["out"], POINTER(c_float))),
+            COMMETHOD([], HRESULT, "SetMute", (["in"], BOOL), (["in"], c_void_p)),
+            COMMETHOD([], HRESULT, "GetMute", (["out"], POINTER(BOOL))),
+        ]
+
+    class IAudioMeterInformation(IUnknown):
+        _iid_ = GUID("{C02216F6-8C67-4B5B-9D00-D008E73E0064}")
+        _methods_ = [COMMETHOD([], HRESULT, "GetPeakValue", (["out"], POINTER(c_float)))]
+
+    class IMMDevice(IUnknown):
+        _iid_ = GUID("{D666063F-1587-4E43-81F1-B948E807363F}")
+        _methods_ = [COMMETHOD([], HRESULT, "Activate", (["in"], POINTER(GUID)), (["in"], DWORD),
+                               (["in"], c_void_p), (["out"], POINTER(POINTER(IUnknown))))]
+
+    class IMMDeviceEnumerator(IUnknown):
+        _iid_ = GUID("{A95664D2-9614-4F35-A746-DE8DB63617E6}")
+        _methods_ = [
+            COMMETHOD([], HRESULT, "EnumAudioEndpoints", (["in"], c_uint), (["in"], DWORD),
+                      (["out"], POINTER(c_void_p))),
+            COMMETHOD([], HRESULT, "GetDefaultAudioEndpoint", (["in"], c_uint), (["in"], c_uint),
+                      (["out"], POINTER(POINTER(IMMDevice)))),
+        ]
+
+    CLSCTX_ALL = 23
+    enum = comtypes.CoCreateInstance(GUID("{BCDE0395-E52F-467C-8E3D-C4579291692E}"), IMMDeviceEnumerator,
+                                     CLSCTX_ALL)
+    device = enum.GetDefaultAudioEndpoint(0, 1)          # eRender, eMultimedia
+    vol = device.Activate(ctypes.byref(IAudioEndpointVolume._iid_), CLSCTX_ALL, None)
+    meter = device.Activate(ctypes.byref(IAudioMeterInformation._iid_), CLSCTX_ALL, None)
+    _audio = (vol.QueryInterface(IAudioEndpointVolume), meter.QueryInterface(IAudioMeterInformation))
+    return _audio
+
+
+def loudness() -> tuple[float, float] | None:
+    """(master volume 0..1, current peak 0..1) of the speakers; volume 0 if muted. None if unknown."""
+    global _audio
+    try:
+        vol, meter = _audio_interfaces()
+        level = 0.0 if vol.GetMute() else float(vol.GetMasterVolumeLevelScalar())
+        return level, float(meter.GetPeakValue())
+    except Exception:
+        _audio = None                                   # the default device may have changed: retry later
+        return None
+
+
+class VolumeWatch:
+    """"loud" after two readings in a row of high volume with loud sound playing."""
+
+    def __init__(self, clock=time.monotonic, gap: float = LOUD_GAP) -> None:
+        self._clock = clock
+        self._gap = gap
+        self._count = 0
+        self._said_at: float | None = None
+
+    def update(self, reading: tuple[float, float] | None) -> str | None:
+        if reading is None:
+            return None
+        level, peak = reading
+        self._count = self._count + 1 if level >= LOUD_LEVEL and peak >= LOUD_PEAK else 0
+        if self._count < 2:
+            return None
+        now = self._clock()
+        if self._said_at is not None and now - self._said_at < self._gap:
+            return None
+        self._said_at = now
+        return "loud"

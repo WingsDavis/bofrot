@@ -353,6 +353,7 @@ He notices what your PC is doing:
 - **Wi-Fi drops:** his antenna droops and he looks around for a signal, then cheers when it's back.
 - **Low disk space:** when your system drive is nearly full he puffs up, stuffed, and tells you how much is left (at most every few hours).
 - **USB drive in:** "Ooh, what's this?" and the drive's name.
+- **Very loud volume:** if the volume is turned way up while something loud plays, he squeezes his eyes shut and flinches.
 - **Charger plugged in:** a sigh of relief while a battery fills up on his visor.
 
 Switch these off in **Settings > General > My PC**.
