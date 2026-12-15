@@ -88,6 +88,11 @@ class Life(QObject):
             return
         if self.state == "sulking" or focusing:
             return
+        if self.app._snack is not None and self.app._snack.on_floor:
+            self.app._go_for_snack()                      # a bofrot on the floor? Mine.
+            return
+        if idle < ACTIVE_WITHIN and self.app.check_hunger():
+            return
         if idle < ACTIVE_WITHIN and self.mood.should_sulk():
             self.sulk()
             return

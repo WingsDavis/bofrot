@@ -31,6 +31,7 @@ EVENTS = {                   # mood change for each kind of event
     "task": 8.0, "all_tasks": 14.0, "pomodoro": 10.0, "pomodoro_cycle": 18.0,
     "reminder": 2.0, "annoyed": -3.0, "angry": -8.0, "dizzy": -4.0,
     "unsulk": 12.0, "woken": -2.0,
+    "fed": 10.0, "fed_starving": 16.0, "hungry": -5.0,           # v2: feed him a bofrot
 }
 
 

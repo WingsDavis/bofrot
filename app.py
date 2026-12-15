@@ -7,7 +7,7 @@ import webbrowser
 from datetime import datetime
 from typing import Callable
 
-from PySide6.QtCore import QPoint, QTimer
+from PySide6.QtCore import QPoint, QRect, QTimer
 from PySide6.QtWidgets import QApplication
 
 from brain.ai import AIBrain
@@ -22,6 +22,7 @@ from data.settings import Settings
 from features import pomodoro as P
 from features import sound
 from features.daytime import DayTime
+from features.hunger import Hunger
 from features.idle import user_idle_seconds
 from character.life import Life
 from character.chaos import Chaos
@@ -120,6 +121,11 @@ class BofrotApp:
         self._nudge_timer.timeout.connect(self._check_nudges)
         self._nudge_timer.start(NUDGE_CHECK_MS)
         self.daytime = DayTime(self.settings.get("daytime"), lambda st: self.settings.set("daytime", st))
+        self.hunger = Hunger(self.settings.get("hunger"), lambda st: self.settings.set("hunger", st))
+        self.commands.hunger_level = lambda: (self.hunger.level, self.hunger.percent)
+        if not self.settings.get("hunger"):
+            self.hunger._store()                         # start the clock on his tummy
+        self._snack = None                               # v2: the bofrot you're feeding him
 
         self.hotkeys = Hotkeys()
         self.hotkeys.register(CHAT_HOTKEY, self.toggle_chat)
@@ -386,6 +392,10 @@ class BofrotApp:
                 return
         if reply.action and reply.action.startswith("mode:"):
             self.set_mode(reply.action.split(":", 1)[1])
+        if reply.action == "feed:give":
+            self.voice.end_conversation()
+            self.say(reply.text, reply.expression, hold=1.2, then=lambda: self.feed(drop_on_him=True), then_ms=300)
+            return
         if reply.action and reply.action.startswith("chaos:"):
             what = reply.action.split(":", 1)[1]
             if what in ("on", "off"):
@@ -570,6 +580,88 @@ class BofrotApp:
             self.act(self.commands._reply(f"nudge_{kind}", "happy"))
             self.animator.hop(30)
 
+    # ----- feeding (v2) --------------------------------------------------------
+    def _over_him(self, rect) -> bool:
+        a, s = self.pet.anchor(), self.pet.scale * self.animator.pose.grow
+        body = QRect(round(a.x() - 72 * s), round(a.y() - R.CHAR_HEIGHT * s), round(144 * s), round(R.CHAR_HEIGHT * s))
+        return self.pet.isVisible() and body.intersects(rect)
+
+    def feed(self, drop_on_him: bool = False) -> None:
+        """Make a bofrot: by the mouse pointer to drag onto him (menu), or dropped
+        straight into his hands (when you ask him in words)."""
+        from PySide6.QtGui import QCursor
+        from ui.snack import Snack
+        if not self.pet.isVisible():
+            self.toggle_visible()
+        if self._snack is not None:
+            self._snack.close()
+        size = max(28, round(self.settings.size_px * 0.32))
+        snack = Snack(size, self._over_him, lambda: self.pet.anchor().y())
+        snack.eaten.connect(self._eat)
+        snack.landed.connect(self._snack_landed)
+        snack.gone.connect(lambda: setattr(self, "_snack", None))
+        self._snack = snack
+        if drop_on_him:
+            a, s = self.pet.anchor(), self.pet.scale
+            snack.move(a.x() + round(R.FACE_X * s) - size // 2, a.y() - round((R.CHAR_HEIGHT + 120) * s))
+            snack.show()
+            snack.drop()
+        else:
+            c = QCursor.pos()
+            snack.move(c.x() - size // 2, c.y() - size // 2)
+            snack.show()
+
+    def _snack_landed(self, x: int) -> None:
+        """It fell on the floor: he walks over and eats it."""
+        self._go_for_snack()
+
+    def _go_for_snack(self) -> None:
+        snack = self._snack
+        if snack is None or not snack.on_floor or self.life.state == "sulking":
+            return
+        if self.life.state == "asleep":
+            self.life.wake(startled=False)
+        a, s = self.pet.anchor(), self.pet.scale
+        x = snack.centre().x()
+        side = -1 if x > a.x() else 1                  # stand just beside it
+        self.bubble.hide_now()
+        self.walker.go_to(x + side * 60 * s, then=self._eat_if_close)
+
+    def _eat_if_close(self) -> None:
+        if self._snack is not None and self._over_him(self._snack.frameGeometry()):
+            self._eat()
+
+    def _eat(self) -> None:
+        snack, self._snack = self._snack, None
+        if snack is None:
+            return
+        snack.wobble()
+        QTimer.singleShot(250, snack.close)
+        self.walker.stop(face_front=False)
+        if self.life.state == "asleep":
+            self.life.wake(startled=False)
+        if self.life.state == "sulking":
+            self.life.unsulk(speak=False)
+        self.bubble.hide_now()
+        self.animator.express("eating", hold=1.7)
+        self.animator.squish(0.6)
+        result = self.hunger.feed()
+        self.life.mood_event("fed_starving" if result == "starving" else "fed")
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        QTimer.singleShot(1800, lambda: self.say(pick(f"fed_{result}", mode, name=name), "love", hold=3.0))
+
+    def check_hunger(self) -> bool:
+        """From his life tick when he's free: a hint if he's peckish or hungry. True if he said one."""
+        if not self.settings.get("hunger_on") or not self.hunger.hint_due():
+            return False
+        level = self.hunger.level
+        self.hunger.hinted()
+        if level == "hungry":
+            self.life.mood_event("hungry")
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        self.say(pick(f"hunger_{level}", mode, name=name), "glum" if level == "hungry" else "thinking", hold=3.5)
+        return True
+
     # ----- time of day (v2) ---------------------------------------------------
     def _check_daytime(self) -> None:
         """Morning hello, lunch reminder, late-night nagging. Only when you're at the
@@ -687,7 +779,9 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
-        self.chaos.cancel()                    # back from hiding before saving where he is
+        self.chaos.cancel()
+        if self._snack is not None:
+            self._snack.close()                    # back from hiding before saving where he is
         # Qt has already closed the windows by now, but pos() is still valid.
         a = self.pet.anchor()
         self.settings.set("position", [a.x(), a.y()], save=False)

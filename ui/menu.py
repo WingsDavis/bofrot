@@ -26,6 +26,7 @@ class BofrotMenu(QMenu):
         chat.setShortcut("Ctrl+Shift+B")             # shown as a hint; the real hotkey is global
         chat.setShortcutVisibleInContextMenu(True)
         self.addAction("Hop!", app.hop)
+        self.feed_action = self.addAction("Feed him a bofrot", app.feed)
         expr_menu = self.addMenu("Try an expression")
         for name in NAMES:
             expr_menu.addAction(name.capitalize(), lambda n=name: app.try_expression(n))
@@ -103,6 +104,7 @@ class BofrotMenu(QMenu):
 
     def refresh(self) -> None:
         self.show_action.setText("Hide Bofrot" if self._app.pet.isVisible() else "Show Bofrot")
+        self.feed_action.setText(f"Feed him a bofrot (hunger {self._app.hunger.percent}%)")
         mode = self._app.settings.get("mode")
         if mode in self.mode_actions:
             self.mode_actions[mode].setChecked(True)

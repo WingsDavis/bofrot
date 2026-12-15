@@ -565,6 +565,44 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Ahh, power! Thank you, that feels much better.", "Plugged in. Phew, thank you!"],
         "sass": ["Sweet, sweet electricity. You saved us.", "Charger found. Crisis averted, no thanks to the battery."],
     },
+    # ----- feeding (v2) ---------------------------------------------------------------
+    "feed_ask": {
+        "chill": ["A bofrot? For me? Yes please!", "Ooh, snack time!"],
+        "sass": ["Finally, someone who understands me.", "Hand it over. Slowly."],
+    },
+    "fed_starving": {
+        "chill": ["Oh, thank you! I was SO hungry. That was amazing.", "Mmm! I needed that so much. Thank you!"],
+        "sass": ["Finally! I was wasting away over here.", "About time. I nearly ate the taskbar."],
+    },
+    "fed_yum": {
+        "chill": ["Mmm, yummy! Thank you!", "That was delicious. You're the best!", "Nom nom. So good!"],
+        "sass": ["Acceptable. Very acceptable.", "Not bad. You may feed me again.", "Mmm. Fine, you're forgiven."],
+    },
+    "fed_stuffed": {
+        "chill": ["Oof, I'm so full. But thank you!", "Mmm... I couldn't eat another bite. Well, maybe one."],
+        "sass": ["Are you trying to make me round? Rounder?", "Stuffed. Don't even look at me."],
+    },
+    "hunger_peckish": {
+        "chill": ["I could really go for a bofrot right now...", "My tummy is rumbling a little. Snack, maybe?"],
+        "sass": ["Hey. Bofrot. Me. Now? Just a thought.", "Some of us haven't eaten in hours, just saying."],
+    },
+    "hunger_hungry": {
+        "chill": ["I'm really hungry, {name}. Could I have a bofrot, please?", "So hungry... right-click me and feed me?"],
+        "sass": ["I'm STARVING. Right-click. Feed. Me.", "Neglect. That's what this is. Feed me a bofrot."],
+    },
+    "hunger_ask_full": {
+        "chill": ["Nope, I'm full! Hunger {percent}%.", "I'm good, thanks! Only {percent}% hungry."],
+        "sass": ["I'm fine. {percent}%. Stop fussing.", "Full. {percent}%. Ask me later."],
+    },
+    "hunger_ask_peckish": {
+        "chill": ["A little peckish. {percent}% hungry. A bofrot would be nice!",
+                  "Kind of! {percent}%. Say \"feed you\" if you like."],
+        "sass": ["{percent}% hungry. Getting there. Hint, hint.", "Peckish. {percent}%. You know what to do."],
+    },
+    "hunger_ask_hungry": {
+        "chill": ["Yes! {percent}% hungry. Please feed me a bofrot!", "Very hungry! {percent}%. Bofrot, please?"],
+        "sass": ["{percent}% hungry. I'm basically a ghost. FEED ME.", "Starving. {percent}%. This is neglect."],
+    },
     # ----- chaos mode (v2) ----------------------------------------------------------
     "chaos_on": {
         "chill": ["Chaos mode on! Things might get a little silly.", "Ooh, chaos mode! This'll be fun."],

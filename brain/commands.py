@@ -84,6 +84,7 @@ class CommandHandler:
         self.system: Callable[[], object] = lambda: None             # set by the app: latest Snapshot
         self.voice_names: Callable[[], list[str]] = lambda: []      # set by the app
         self.ai_ready: Callable[[], bool] = lambda: False             # set by the app: key present
+        self.hunger_level: Callable[[], tuple[str, int]] = lambda: ("full", 0)   # set by the app (v2)
         self._unknowns = 0
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
             *self.voice.commands(),

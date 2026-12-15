@@ -114,6 +114,11 @@ class SettingsWindow(QDialog):
         chaos.toggled.connect(lambda on: s.set("chaos_mode", on))
         form.addRow("Chaos:", chaos)
 
+        hungry = QCheckBox("Gets hungry and asks for a bofrot (right-click > Feed him a bofrot)")
+        hungry.setChecked(bool(s.get("hunger_on")))
+        hungry.toggled.connect(lambda on: s.set("hunger_on", on))
+        form.addRow("Hunger:", hungry)
+
         start = QCheckBox("Start Bofrot when I sign in to Windows")
         start.setChecked(startup.enabled())
         self._start_note = _note("")

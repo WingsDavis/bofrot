@@ -577,6 +577,26 @@ class Notes(Effect):
         p.setOpacity(base_alpha)
 
 
+class Crumbs(Effect):
+    """Little golden crumbs tumbling from his mouth (v2: eating a bofrot)."""
+    loop = False
+    lifetime = 1.8
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        from character import rig as R
+        p.setPen(Qt.PenStyle.NoPen)
+        for i in range(9):
+            born = (i % 5) * 0.28
+            u = t - born
+            if u < 0 or u > 0.9:
+                continue
+            side = (-1 if i % 2 else 1) * (6 + (i * 7) % 15)
+            pt = at.head(R.FACE_X + side * u * 2.2, R.MOUTH_Y + 6 + 220 * u * u)
+            p.setBrush((C.YELLOW_DARK, C.ORANGE_DARK, C.YELLOW)[i % 3])
+            r = 3.2 - 1.5 * u
+            p.drawEllipse(pt, r, r)
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -601,6 +621,7 @@ class EffectLayer:
             "tap": Tap,
             "fan": Fan,
             "notes": Notes,
+            "crumbs": Crumbs,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

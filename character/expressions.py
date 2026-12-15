@@ -45,6 +45,7 @@ _LIST = [
     Expression("celebrating", sprite="celebrating", body={"squash": 0.04}, effects=("stars",)),
     # The puppet, with code-drawn faces.
     Expression("talking", mouth="talk", talk=True),
+    Expression("eating", face="happy", mouth="talk", talk=True, effects=("crumbs",)),   # v2: munching a bofrot
     Expression("listening", face="wide",
                body={"head_dy": 4, "squash": -0.03, "head_tilt": -6},
                effects=("soundwave",), glow=True),

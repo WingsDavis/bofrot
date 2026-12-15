@@ -139,6 +139,23 @@ class Walker(QObject):
         self._next_step()
         return routine
 
+    def go_to(self, x: float, then=None) -> None:
+        """Walk to `x` on his floor (whether or not wandering is on), then call `then`."""
+        if self.walking:
+            self.stop(face_front=False)
+        lo, hi = self._limits()
+        self._chatty = False
+        self.routine = "go_to"
+        self.steps = [("walk", min(hi, max(lo, x)), 1.25, False), ("face", 1)]
+        if then is not None:
+            self.steps.append(("call", then))
+        self.current = None
+        self._x = float(self.app.pet.anchor().x())
+        self._last = time.monotonic()
+        self.a.interrupt()
+        self._timer.start(TICK_MS)
+        self._next_step()
+
     def stop(self, face_front: bool = True) -> None:
         """Stop where he is (something needs him)."""
         if not self.walking:
@@ -165,7 +182,7 @@ class Walker(QObject):
 
     # ----- plans (lists of steps) -------------------------------------------------------------
     # ("walk", target_x, speed, backwards) ("hop", target_x) ("pause", s) ("face", dir)
-    # ("express", name, hold) ("antic", name) ("trip",)
+    # ("express", name, hold) ("antic", name) ("trip",) ("call", fn)
     def _spot(self, near: float | None = None, min_d: float = 0.0) -> float:
         lo, hi = self._limits()
         x = self._x if near is None else near
@@ -267,6 +284,10 @@ class Walker(QObject):
             self.current = ("pause", 1.9)
         elif kind == "pause":
             self.a.end_walk()
+        elif kind == "call":
+            self.a.end_walk()
+            self.current = ("pause", 0.0)
+            QTimer.singleShot(0, step[1])
 
     def _tick(self) -> None:
         now = time.monotonic()

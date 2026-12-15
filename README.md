@@ -333,6 +333,18 @@ and every few minutes he does something silly:
 You can ask for some of it any time, even with chaos mode off: "dance", "let's play hide
 and seek", "surprise me".
 
+### Feed him a bofrot
+
+He gets hungry over time (peckish after about 3 hours, hungry after about 6, even while
+he's closed). Right-click him and choose **Feed him a bofrot**: a little golden bofrot
+appears by your pointer. Drag it onto him and he munches it (crumbs and all), or drop it
+anywhere and it falls to the floor and he walks over to eat it. Or just say "here's a
+bofrot" and it drops into his hands.
+
+When he's peckish he drops hints; when he's hungry he asks for food and his mood slowly
+sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
+item. Switch it off in **Settings > General > Hunger**.
+
 ### Personality modes
 
 - **Chill:** calm, warm and encouraging.

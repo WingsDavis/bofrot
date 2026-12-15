@@ -6,6 +6,7 @@ action, because the voices live on the speech thread:
   voice:use:<name>, voice:list, wake:on, wake:off, robot:on, robot:off,
   walk:go, walk:stay, walk:free (stage 13: walking about)
   chaos:on, chaos:off, chaos:go, chaos:hide, chaos:dance (v2: chaos mode)
+  feed:give (v2: feed him a bofrot); "are you hungry" is answered here
 """
 from __future__ import annotations
 
@@ -59,6 +60,11 @@ _HIDE = re.compile(r"^(?:(?:let'?s |wanna |want to |do you want to )?play hide a
                    r"|go hide|hide from me)(?: please)?[?!.]*$")
 _DANCE = re.compile(r"^(?:dance|do a (?:little )?dance|dance for me|show me your moves|bust a move|can you dance)"
                     r"(?: please)?[?!.]*$")
+_FEED = re.compile(r"^(?:feed (?:you|bofrot|him)|(?:here'?s|have|want) (?:a |some )?(?:bofrot|snack|treat|food)"
+                   r"|eat (?:a |some |this )?(?:bofrot|snack|something)?|(?:let me |can i )?feed you|snack time"
+                   r"|have a snack|dinner time|food time)(?: please)?[?!.]*$")
+_HUNGRY_ASK = re.compile(r"^(?:are you hungry|how hungry are you|you hungry|hunger|are you full|did you eat"
+                         r"|have you eaten|hungry\??)[?!.]*$")
 _CONVO_ON = re.compile(r"^(?:(?:turn |switch )?on conversation mode|conversation mode on|keep listening"
                        r"|(?:enable|start) conversation mode)$")
 _CONVO_OFF = re.compile(r"^(?:(?:turn |switch )?off conversation mode|conversation mode off"
@@ -92,6 +98,8 @@ class VoiceCommands:
             (lambda t: _CHAOS_GO.match(t) is not None, lambda t, raw: self._walk("chaos_go", "chaos:go", "smug")),
             (lambda t: _HIDE.match(t) is not None, lambda t, raw: self._walk("chaos_hide_ask", "chaos:hide", "excited")),
             (lambda t: _DANCE.match(t) is not None, lambda t, raw: self._walk("chaos_dance_ask", "chaos:dance", "excited")),
+            (lambda t: _FEED.match(t) is not None, lambda t, raw: self._walk("feed_ask", "feed:give", "excited")),
+            (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
             (lambda t: _CONVO_ON.match(t) is not None, lambda t, raw: self._act("convo_on", "convo:on", "happy")),
             (lambda t: _CONVO_OFF.match(t) is not None, lambda t, raw: self._act("convo_off", "convo:off")),
             (self._is_voice_name, self._use),
@@ -100,6 +108,10 @@ class VoiceCommands:
     def _act(self, key: str, action: str, expression: str | None = None) -> Reply:
         # No text yet: the app does the action, then picks the line (it knows the voice's name).
         return Reply("", expression, action, line=key)
+
+    def _hunger(self, t: str, raw: str) -> Reply:
+        level, pct = self.h.hunger_level()
+        return self.h._reply(f"hunger_ask_{level}", "glum" if level == "hungry" else "content", percent=str(pct))
 
     def _walk(self, key: str, action: str, expression: str) -> Reply:
         reply = self.h._reply(key, expression)
