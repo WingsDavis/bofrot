@@ -317,6 +317,22 @@ on battery: fewer frames per second, no wandering off on walks, and fewer idle a
 Plug it back in and he's relieved and back to normal. Switch it off in **Settings >
 General > Unplugged**. (The low and critical battery warnings work as before.)
 
+### Chaos mode
+
+Off by default. Switch it on in **Settings > General > Chaos** or say "chaos mode on",
+and every few minutes he does something silly:
+
+- **Dances** to music only he can hear.
+- **Falls asleep mid-sentence**, then wakes up confused.
+- Pops up a **fake "Bofrot.exe has stopped working" box**... then "Just kidding!" (It's his
+  own little window; it closes by itself and doesn't touch anything else.)
+- **Sneezes** and shakes it off.
+- **Hide and seek:** he shrinks, hides somewhere on the screen, and you click him to find
+  him. He gives up and comes back after a while.
+
+You can ask for some of it any time, even with chaos mode off: "dance", "let's play hide
+and seek", "surprise me".
+
 ### Personality modes
 
 - **Chill:** calm, warm and encouraging.

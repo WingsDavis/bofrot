@@ -565,6 +565,53 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Ahh, power! Thank you, that feels much better.", "Plugged in. Phew, thank you!"],
         "sass": ["Sweet, sweet electricity. You saved us.", "Charger found. Crisis averted, no thanks to the battery."],
     },
+    # ----- chaos mode (v2) ----------------------------------------------------------
+    "chaos_on": {
+        "chill": ["Chaos mode on! Things might get a little silly.", "Ooh, chaos mode! This'll be fun."],
+        "sass": ["Chaos mode on. You asked for this.", "Chaos mode. Brace yourself."],
+    },
+    "chaos_off": {
+        "chill": ["Okay, no more chaos. I'll behave.", "Chaos mode off. Back to being sensible!"],
+        "sass": ["Fine. Boring mode on.", "Chaos off. I was just getting started."],
+    },
+    "chaos_go": {
+        "chill": ["Ooh, okay. Watch this!", "Something random? Coming right up!"],
+        "sass": ["You want chaos? Fine.", "Hold my antenna."],
+    },
+    "chaos_hide_ask": {
+        "chill": ["Hide and seek? Yes!", "Ooh, I love hide and seek!"],
+        "sass": ["Hide and seek? You'll never find me.", "Fine. Good luck, seeker."],
+    },
+    "chaos_dance_ask": {
+        "chill": ["Dance? Don't mind if I do!", "Music in my head, let's go!"],
+        "sass": ["Watch and learn.", "Prepare to be amazed."],
+    },
+    "chaos_doze_start": {
+        "chill": ["So, I was thinking about something really important, and...",
+                  "You know what I just realised? It's that..."],
+        "sass": ["Okay, listen, this is very important. The thing is...",
+                 "I have a brilliant idea, and it goes like..."],
+    },
+    "chaos_doze_wake": {
+        "chill": ["Huh?! Oh, sorry. I dozed off. What was I saying?", "Whoa! Did I fall asleep? Oops."],
+        "sass": ["I wasn't asleep. I was resting my visor.", "Huh? Nobody saw that. Nobody."],
+    },
+    "chaos_just_kidding": {
+        "chill": ["Just kidding! I'm totally fine.", "Haha, just kidding! Got you!"],
+        "sass": ["Just kidding. Your face, though.", "Gotcha. I don't crash. I'm perfect."],
+    },
+    "chaos_hide_start": {
+        "chill": ["Let's play hide and seek! Close your eyes...", "Hide and seek time! Ready or not..."],
+        "sass": ["Hide and seek. Try to keep up.", "Count to three. I'm already gone."],
+    },
+    "chaos_found": {
+        "chill": ["You found me! You're good at this.", "Aww, you found me! Again later?"],
+        "sass": ["Okay, you found me. Lucky guess.", "Fine, you win. This time."],
+    },
+    "chaos_hide_give_up": {
+        "chill": ["You didn't find me? I was right here the whole time!", "I win! I was hiding right here."],
+        "sass": ["Wow. I was right there. Embarrassing.", "I win. You didn't even look, did you?"],
+    },
     "unplugged": {
         "chill": ["Power's out! Switching to power saving.", "Whoa, power's out! I'll take it easy to save battery.",
                   "Power's out! Going into battery-saver mode."],

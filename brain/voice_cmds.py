@@ -5,6 +5,7 @@ action, because the voices live on the speech thread:
   voice:on, voice:off, voice:stop, voice:faster, voice:slower, voice:next,
   voice:use:<name>, voice:list, wake:on, wake:off, robot:on, robot:off,
   walk:go, walk:stay, walk:free (stage 13: walking about)
+  chaos:on, chaos:off, chaos:go, chaos:hide, chaos:dance (v2: chaos mode)
 """
 from __future__ import annotations
 
@@ -48,6 +49,16 @@ _WALK_STAY = re.compile(r"^(?:stay|stay put|stay there|stay here|sit still|stand
                         r"|stop wandering|stop walking around|no walking|stop moving around|quit walking)(?: please)?$")
 _WALK_FREE = re.compile(r"^(?:you can (?:walk|move|wander) (?:around|about)(?: again)?|(?:walk|wander) (?:around|about) "
                         r"(?:whenever you (?:want|like)|freely)|turn on walking|walking on|free roam)$")
+_CHAOS_ON = re.compile(r"^(?:(?:turn |switch )?on chaos(?: mode)?|chaos(?: mode)? on|enable chaos(?: mode)?"
+                       r"|be chaotic|go chaos mode|chaos mode)$")
+_CHAOS_OFF = re.compile(r"^(?:(?:turn |switch )?off chaos(?: mode)?|chaos(?: mode)? off|disable chaos(?: mode)?"
+                        r"|no more chaos|stop the chaos|calm the chaos)$")
+_CHAOS_GO = re.compile(r"^(?:do something (?:chaotic|silly|random|funny)|surprise me|cause (?:some )?chaos"
+                       r"|be silly|do something weird)(?: please)?$")
+_HIDE = re.compile(r"^(?:(?:let'?s |wanna |want to |do you want to )?play hide and (?:go )?seek|hide and (?:go )?seek"
+                   r"|go hide|hide from me)(?: please)?[?!.]*$")
+_DANCE = re.compile(r"^(?:dance|do a (?:little )?dance|dance for me|show me your moves|bust a move|can you dance)"
+                    r"(?: please)?[?!.]*$")
 _CONVO_ON = re.compile(r"^(?:(?:turn |switch )?on conversation mode|conversation mode on|keep listening"
                        r"|(?:enable|start) conversation mode)$")
 _CONVO_OFF = re.compile(r"^(?:(?:turn |switch )?off conversation mode|conversation mode off"
@@ -76,6 +87,11 @@ class VoiceCommands:
             (lambda t: _WALK_GO.match(t) is not None, lambda t, raw: self._walk("walk_go", "walk:go", "excited")),
             (lambda t: _WALK_STAY.match(t) is not None, lambda t, raw: self._walk("walk_stay", "walk:stay", "content")),
             (lambda t: _WALK_FREE.match(t) is not None, lambda t, raw: self._walk("walk_free", "walk:free", "happy")),
+            (lambda t: _CHAOS_ON.match(t) is not None, lambda t, raw: self._walk("chaos_on", "chaos:on", "smug")),
+            (lambda t: _CHAOS_OFF.match(t) is not None, lambda t, raw: self._walk("chaos_off", "chaos:off", "content")),
+            (lambda t: _CHAOS_GO.match(t) is not None, lambda t, raw: self._walk("chaos_go", "chaos:go", "smug")),
+            (lambda t: _HIDE.match(t) is not None, lambda t, raw: self._walk("chaos_hide_ask", "chaos:hide", "excited")),
+            (lambda t: _DANCE.match(t) is not None, lambda t, raw: self._walk("chaos_dance_ask", "chaos:dance", "excited")),
             (lambda t: _CONVO_ON.match(t) is not None, lambda t, raw: self._act("convo_on", "convo:on", "happy")),
             (lambda t: _CONVO_OFF.match(t) is not None, lambda t, raw: self._act("convo_off", "convo:off")),
             (self._is_voice_name, self._use),

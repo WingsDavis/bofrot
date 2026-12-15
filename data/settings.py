@@ -21,6 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "voice_id": None,         # a SAPI voice id; None = Windows' default voice
     "walk_around": True,      # stage 13: wanders and plays along the floor
     "time_of_day": True,      # v2: morning hello, lunch reminder, late-night nagging
+    "chaos_mode": False,      # v2: random silliness (dancing, fake errors, hide and seek)
     "unplugged_mode": True,   # v2: shouts when the charger is pulled, then saves power on battery
     "daytime": {},            # v2: which time-of-day lines have fired (so restarts don't repeat)
     "robot_voice": True,      # robot filter over the Windows voice

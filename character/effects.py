@@ -550,6 +550,33 @@ class Fan(Effect):
 
 # ----- layer -----------------------------------------------------------------
 
+class Notes(Effect):
+    """Music notes bobbing up around him (v2 chaos: dancing to nothing)."""
+    SPOTS = ((-95, -150, 0.0, 1), (100, -175, 0.33, -1), (-60, -235, 0.66, 1))
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        base_alpha = p.opacity()
+        for i, (x, y, offset, lean) in enumerate(self.SPOTS):
+            u = (t / 1.6 + offset) % 1.0
+            pt = at.body(x + 10 * math.sin(u * 5 + i), y - 45 * u)
+            p.setOpacity(base_alpha * math.sin(math.pi * u))
+            p.save()
+            p.translate(pt)
+            p.rotate(12 * lean * math.sin(t * 4 + i))
+            color = (C.ORANGE, C.YELLOW_DARK, C.HEART)[i % 3]
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(color)
+            p.save()
+            p.rotate(-20)
+            p.drawEllipse(QPointF(0, 0), 8, 6)                 # note head
+            p.restore()
+            p.setPen(_pen(color, 3.2))
+            p.drawLine(QPointF(6.5, -2), QPointF(6.5, -30))   # stem
+            p.drawLine(QPointF(6.5, -30), QPointF(17, -21))   # flag
+            p.restore()
+        p.setOpacity(base_alpha)
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -573,6 +600,7 @@ class EffectLayer:
             "fly": Fly,
             "tap": Tap,
             "fan": Fan,
+            "notes": Notes,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

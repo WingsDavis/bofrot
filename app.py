@@ -24,6 +24,7 @@ from features import sound
 from features.daytime import DayTime
 from features.idle import user_idle_seconds
 from character.life import Life
+from character.chaos import Chaos
 from character.walker import Walker
 from features.stats import BatteryWatch, CpuWatch, PlugWatch, Sampler
 from features.stores import Features
@@ -140,6 +141,7 @@ class BofrotApp:
         self.life = Life(self)
         self.pet.hovered.connect(self.life.hovered)
         self.walker = Walker(self)                       # stage 13: walks and plays along the floor
+        self.chaos = Chaos(self)                         # v2: chaos mode and hide and seek
 
         self.menu = BofrotMenu(self)
         self.tray = Tray(icon, self.menu, self.toggle_visible)
@@ -176,6 +178,7 @@ class BofrotApp:
     # ----- actions (menu, tray, and later commands) ------------------------
     def toggle_visible(self) -> None:
         if self.pet.isVisible():
+            self.chaos.cancel()
             self._end_alert()
             self.bubble.hide_now()
             self.card.hide()
@@ -383,6 +386,15 @@ class BofrotApp:
                 return
         if reply.action and reply.action.startswith("mode:"):
             self.set_mode(reply.action.split(":", 1)[1])
+        if reply.action and reply.action.startswith("chaos:"):
+            what = reply.action.split(":", 1)[1]
+            if what in ("on", "off"):
+                self.settings.set("chaos_mode", what == "on")
+            else:
+                self.voice.end_conversation()
+                self.say(reply.text, reply.expression, hold=1.5,
+                         then=lambda: self.chaos.start(None if what == "go" else what), then_ms=700)
+                return
         if reply.action and reply.action.startswith("walk:"):
             what = reply.action.split(":", 1)[1]
             self.settings.set("walk_around", what != "stay")
@@ -633,6 +645,9 @@ class BofrotApp:
         QTimer.singleShot(300, self._follow)
 
     def _clicked(self) -> None:
+        if self.chaos.hiding:
+            self.chaos.found()                           # hide and seek: you found him!
+            return
         self.walker.stop()
         self.voice.end_conversation()
         if self.life.clicked():
@@ -672,6 +687,7 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.chaos.cancel()                    # back from hiding before saving where he is
         # Qt has already closed the windows by now, but pos() is still valid.
         a = self.pet.anchor()
         self.settings.set("position", [a.x(), a.y()], save=False)

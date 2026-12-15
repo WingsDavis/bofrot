@@ -109,6 +109,11 @@ class SettingsWindow(QDialog):
         unplug.toggled.connect(toggle_unplug)
         form.addRow("Unplugged:", unplug)
 
+        chaos = QCheckBox("Chaos mode: random silliness (dancing, fake errors, hide and seek)")
+        chaos.setChecked(bool(s.get("chaos_mode")))
+        chaos.toggled.connect(lambda on: s.set("chaos_mode", on))
+        form.addRow("Chaos:", chaos)
+
         start = QCheckBox("Start Bofrot when I sign in to Windows")
         start.setChecked(startup.enabled())
         self._start_note = _note("")
