@@ -85,6 +85,16 @@ class SettingsWindow(QDialog):
         sounds.toggled.connect(lambda on: s.set("sounds", on))
         form.addRow("Sounds:", sounds)
 
+        walk = QCheckBox("Walk around and play along the bottom of the screen")
+        walk.setChecked(bool(s.get("walk_around")))
+
+        def toggle_walk(on: bool) -> None:
+            s.set("walk_around", on)
+            if not on:
+                self.app.walker.stop()
+        walk.toggled.connect(toggle_walk)
+        form.addRow("Walking:", walk)
+
         start = QCheckBox("Start Bofrot when I sign in to Windows")
         start.setChecked(startup.enabled())
         self._start_note = _note("")

@@ -148,6 +148,11 @@ class Animator(QObject):
         self._idle_t = 0.0
         self._clip_start = -1.0
 
+        # Stage 13: walking. The walker sets a walk frame, a bounce and a lean.
+        self.walk_sprite = ""
+        self._walk_bob = 0.0
+        self._walk_lean = 0.0
+
     # ----- control --------------------------------------------------------
     def now(self) -> float:
         return self._clock.elapsed() / 1000.0
@@ -245,6 +250,20 @@ class Animator(QObject):
         tl.at(land, lambda: self.squish(1.3))
         self.play(tl)
 
+    def walk(self, sprite: str, bob: float, lean: float) -> None:
+        """One frame of walking: the sheet's walk pose, bouncing a little, leaning in."""
+        self.walk_sprite = sprite
+        self._walk_bob = bob
+        self._walk_lean = lean
+        self._wake()
+
+    def end_walk(self) -> None:
+        if self.walk_sprite:
+            self.walk_sprite = ""
+            self.pose.sprite = self._sprite_of(self.expression)
+            self.squash.kick(-0.8)                     # settles onto his feet
+        self._walk_bob = self._walk_lean = 0.0
+
     def set_grow(self, size: float) -> None:
         """Ease to `size` times his normal size, with a springy overshoot."""
         self.grow.x += self._grow_target - size
@@ -304,6 +323,8 @@ class Animator(QObject):
             else:
                 self.pose.sprite = S.clip_frame(e.clip, t)
         self.pose.frame = S.clip_frame("idle", self._idle_t) if "idle" in S.CLIPS else ""
+        if self.walk_sprite:
+            self.pose.sprite = self.walk_sprite
 
         self._level = self._activity()
         if self._level == "active":
@@ -337,9 +358,9 @@ class Animator(QObject):
         breath_amt = BREATH_SQUASH * (0.35 if p_frame_mode(self.pose) else 1.0)
         p.squash = _clamp(1 + breath_amt * breathe + self.squash.x + ch.get("squash", 0.0)
                           + ex["squash"], 0.6, 1.4)
-        p.lift = lift
+        p.lift = lift + self._walk_bob
         p.grow = max(0.3, self._grow_target + self.grow.x)
-        p.lean = self._drag_lean + ch.get("lean", 0.0) + ex["lean"] + wob_lean
+        p.lean = self._drag_lean + ch.get("lean", 0.0) + ex["lean"] + wob_lean + self._walk_lean
         p.turn = _clamp(ex["turn"], 0.0, 1.0)
         p.head_tilt = ch.get("head_tilt", 0.0) + ex["head_tilt"] + wob_tilt
         p.head_dy = 1.1 * math.sin(phase - 0.7) + self.head.x + ch.get("head_dy", 0.0) + ex["head_dy"]
@@ -473,7 +494,8 @@ class Animator(QObject):
         return 0.0
 
     def _activity(self) -> str:
-        if self.player.busy or self._dragging or self._swap_start >= 0 or self.expression.wobble:
+        if (self.player.busy or self._dragging or self._swap_start >= 0 or self.expression.wobble
+                or self.walk_sprite):
             return "active"
         if not (self.squash.settled() and self.head.settled(0.05) and self.antenna.settled(0.2)
                 and self.grow.settled(0.002)):

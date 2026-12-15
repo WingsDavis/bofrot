@@ -91,7 +91,10 @@ class Life(QObject):
         if idle < ACTIVE_WITHIN and self.mood.should_sulk():
             self.sulk()
             return
-        if now >= self._next_antic:
+        walker = self.app.walker
+        if walker.enabled and now >= walker.next_at:
+            walker.start()
+        elif now >= self._next_antic:
             self.do_antic()
         elif idle < ACTIVE_WITHIN and now >= self._next_line:
             self._next_line = now + self.rng.uniform(*LINE_GAP)
@@ -103,7 +106,7 @@ class Life(QObject):
         app, a = self.app, self.a
         return (app.bubble.isVisible() or app.chat.isVisible() or app.card.isVisible()
                 or app.ai_pending or app._alerting or app.voice.in_conversation
-                or app.voice.listener.busy or a.player.busy or a._dragging
+                or app.voice.busy or a.player.busy or a._dragging or app.walker.walking
                 or a.expression.name != a.base_expression)
 
     # ----- mood ------------------------------------------------------------------------
@@ -253,7 +256,13 @@ class Life(QObject):
         QTimer.singleShot(2500, lambda: self.app.say(
             pick("dizzy", mode, name=self.app.memory.name or "friend"), hold=2.0))
 
+    def walked(self) -> None:
+        """Back from a walk: no antic straight away."""
+        self._next_antic = max(self._next_antic, time.monotonic() + 15)
+
     def hovered(self, inside: bool) -> None:
+        if inside and self.app.walker.walking:
+            self.app.walker.stop()                         # stops to look at you
         if inside:
             self._hover.start(HOVER_WAVE_MS)
         else:

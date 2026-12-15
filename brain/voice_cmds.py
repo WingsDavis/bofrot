@@ -3,7 +3,8 @@
 These only decide what was asked; the app carries it out through the reply's
 action, because the voices live on the speech thread:
   voice:on, voice:off, voice:stop, voice:faster, voice:slower, voice:next,
-  voice:use:<name>, voice:list, wake:on, wake:off, robot:on, robot:off
+  voice:use:<name>, voice:list, wake:on, wake:off, robot:on, robot:off,
+  walk:go, walk:stay, walk:free (stage 13: walking about)
 """
 from __future__ import annotations
 
@@ -40,6 +41,13 @@ _ROBOT_ON = re.compile(r"^(?:(?:turn |switch )?on (?:the |your )?robot (?:voice|
 _ROBOT_OFF = re.compile(r"^(?:(?:turn |switch )?off (?:the |your )?robot (?:voice|effect)|robot (?:voice|effect) off"
                         r"|(?:use|go back to|switch to|talk (?:in|with)) (?:a |the |your )?(?:normal|plain|human|regular) voice"
                         r"|(?:stop|don'?t) (?:sounding|talking) like a robot|no robot (?:voice|effect))$")
+_WALK_GO = re.compile(r"^(?:(?:go |let'?s go )?(?:for a |take a |on a )?walk(?: around| about)?|go (?:and )?play"
+                      r"|play around|go explore|explore|stretch your legs|go for a stroll|zoomies|do (?:the )?zoomies"
+                      r"|go (?:on|have) an adventure|walk around a bit)(?: please)?$")
+_WALK_STAY = re.compile(r"^(?:stay|stay put|stay there|stay here|sit still|stand still|don'?t move|stop walking"
+                        r"|stop wandering|stop walking around|no walking|stop moving around|quit walking)(?: please)?$")
+_WALK_FREE = re.compile(r"^(?:you can (?:walk|move|wander) (?:around|about)(?: again)?|(?:walk|wander) (?:around|about) "
+                        r"(?:whenever you (?:want|like)|freely)|turn on walking|walking on|free roam)$")
 _CONVO_ON = re.compile(r"^(?:(?:turn |switch )?on conversation mode|conversation mode on|keep listening"
                        r"|(?:enable|start) conversation mode)$")
 _CONVO_OFF = re.compile(r"^(?:(?:turn |switch )?off conversation mode|conversation mode off"
@@ -65,6 +73,9 @@ class VoiceCommands:
             (lambda t: _WAKE_OFF.match(t) is not None, lambda t, raw: self._act("wake_off", "wake:off")),
             (lambda t: _ROBOT_ON.match(t) is not None, lambda t, raw: self._act("robot_on", "robot:on", "happy")),
             (lambda t: _ROBOT_OFF.match(t) is not None, lambda t, raw: self._act("robot_off", "robot:off")),
+            (lambda t: _WALK_GO.match(t) is not None, lambda t, raw: self._walk("walk_go", "walk:go", "excited")),
+            (lambda t: _WALK_STAY.match(t) is not None, lambda t, raw: self._walk("walk_stay", "walk:stay", "content")),
+            (lambda t: _WALK_FREE.match(t) is not None, lambda t, raw: self._walk("walk_free", "walk:free", "happy")),
             (lambda t: _CONVO_ON.match(t) is not None, lambda t, raw: self._act("convo_on", "convo:on", "happy")),
             (lambda t: _CONVO_OFF.match(t) is not None, lambda t, raw: self._act("convo_off", "convo:off")),
             (self._is_voice_name, self._use),
@@ -73,6 +84,11 @@ class VoiceCommands:
     def _act(self, key: str, action: str, expression: str | None = None) -> Reply:
         # No text yet: the app does the action, then picks the line (it knows the voice's name).
         return Reply("", expression, action, line=key)
+
+    def _walk(self, key: str, action: str, expression: str) -> Reply:
+        reply = self.h._reply(key, expression)
+        reply.action = action
+        return reply
 
     def _is_voice_name(self, t: str) -> bool:
         m = _USE.match(t)

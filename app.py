@@ -23,6 +23,7 @@ from features import pomodoro as P
 from features import sound
 from features.idle import user_idle_seconds
 from character.life import Life
+from character.walker import Walker
 from features.stats import BatteryWatch, CpuWatch, Sampler
 from features.stores import Features
 from ui.bubble import SpeechBubble
@@ -135,6 +136,7 @@ class BofrotApp:
         # Mood, idle antics, sleeping, sulking, dizzy.
         self.life = Life(self)
         self.pet.hovered.connect(self.life.hovered)
+        self.walker = Walker(self)                       # stage 13: walks and plays along the floor
 
         self.menu = BofrotMenu(self)
         self.tray = Tray(icon, self.menu, self.toggle_visible)
@@ -156,6 +158,7 @@ class BofrotApp:
         return self.pet.default_anchor()
 
     def _drag_started(self) -> None:
+        self.walker.stop(face_front=False)
         self.animator.set_dragging(True)
         self.life.drag_started()
 
@@ -369,13 +372,23 @@ class BofrotApp:
 
     def act(self, reply: Reply) -> None:
         """Carry out a reply: say it, and do whatever it asks."""
-        if reply.action and reply.action.startswith(("voice:", "wake:")):
+        if reply.action and reply.action.startswith(("voice:", "wake:", "convo:", "robot:")):
             self.voice.do(reply)
             if reply.action in ("voice:off", "voice:stop"):
                 self.say(reply.text, reply.expression, speak=False)
                 return
         if reply.action and reply.action.startswith("mode:"):
             self.set_mode(reply.action.split(":", 1)[1])
+        if reply.action and reply.action.startswith("walk:"):
+            what = reply.action.split(":", 1)[1]
+            self.settings.set("walk_around", what != "stay")
+            if what == "stay":
+                self.walker.stop()
+            elif what == "go":
+                self.voice.end_conversation()            # off he goes; no follow-up listening
+                self.say(reply.text, reply.expression, hold=2.5)
+                self.walker.start(chatty=True)
+                return
         if reply.hop:
             self.animator.hop(30)
         if reply.reminders_changed:
@@ -562,6 +575,7 @@ class BofrotApp:
         QTimer.singleShot(300, self._follow)
 
     def _clicked(self) -> None:
+        self.walker.stop()
         self.voice.end_conversation()
         if self.life.clicked():
             return                                        # woke him, unsulked him, or annoyed him

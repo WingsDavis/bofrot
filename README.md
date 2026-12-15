@@ -7,11 +7,12 @@ A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 Free and open source under the [MIT licence](LICENSE). It's a work in progress; see the
 status below.
 
-**Status:** stage 12 of 14. Bofrot is built from the reference artwork. Standing still he
+**Status:** stage 13 of 14. Bofrot is built from the reference artwork. Standing still he
 plays an AI-animated idle clip (breathing, antenna sway) with his eyes and mouth drawn in
 code on the moving visor, and he waves with a second clip. He sits on top of your windows
 in a transparent frameless window and is alive: he blinks, follows your cursor with his
-eyes, squashes, stretches and hops. Everything is adjustable in a Settings window.
+eyes, squashes, stretches and hops, and he walks and plays along the bottom of the screen.
+Everything is adjustable in a Settings window.
 He has 17 expressions. Nine are poses straight from the sticker sheet (waving, excited,
 smug, sitting, sleeping, angry, surprised, confused, celebrating); the rest use the puppet
 with code-drawn faces. Effects: Zzz, stars, "!", "?", hearts, anger mark, steam, sound
@@ -272,6 +273,32 @@ after you drop him.
 
 **Hover:** leave the mouse over him for a second and he waves.
 
+### Walking and playing
+
+Every so often he gets up and plays along the floor (the bottom of the screen, above the
+taskbar, or wherever you've put him). The happier he is, the more often and the more
+playful:
+
+- **Stroll** somewhere, then turn back to face you.
+- **Explore** the edge of the screen: he walks over, peeks around, and comes back.
+- **Hop** along in a few bounces.
+- **Trip** over nothing, see stars for a second, shake it off and carry on.
+- **Say hi:** walks over to under your mouse pointer and waves.
+- **Zoomies** (very happy only): runs to one side and back, then celebrates.
+- **Moonwalk:** glides backwards, looking very pleased with himself.
+
+He stops the moment he's needed: a click, a drag, hovering over him, talking or typing to
+him, a reminder, or a focus session. He never walks while you're focusing or while he's
+asleep or sulking.
+
+| Try | He... |
+|---|---|
+| `go for a walk`, `play around`, `zoomies` | goes off to play right now |
+| `stay`, `stay put`, `stop walking` | stays where he is (turns walking off) |
+| `you can walk around again` | turns walking back on |
+
+Or untick **Settings > General > Walking**.
+
 ### Personality modes
 
 - **Chill:** calm, warm and encouraging.
@@ -344,7 +371,7 @@ app.py             wires window, tray, menu and settings together
 character/         sprites (artwork + measurements), rig (pose values), renderer,
                    animator (frame loop), tween (timelines), physics (springs),
                    faces (eyes + mouths), expressions, effects, palette, antics (idle
-                   moves), life (mood, sleep, sulking, dizzy, hover)
+                   moves), life (mood, sleep, sulking, dizzy, hover), walker (walking and play)
 ui/                pet window, speech bubble, list card, timer badge, chat box, hotkeys,
                    tray, menu, settings window, AI key dialog
 brain/             commands (text -> reply), productivity, focus, stats and voice commands, lines,

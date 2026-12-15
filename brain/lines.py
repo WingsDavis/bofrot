@@ -700,6 +700,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Okay! After I answer, I'll keep listening for a few seconds so you can just reply."],
         "sass": ["Fine, I'll keep listening after I answer. Don't make me wait."],
     },
+    "walk_go": {
+        "chill": ["Ooh, a walk! Let's go!", "Stretching my little legs!", "Adventure time!"],
+        "sass": ["Fine, I'll stretch my legs. Don't wait up.", "Watch and learn.", "Making an exit."],
+    },
+    "walk_stay": {
+        "chill": ["Okay, I'll stay right here.", "Staying put! I won't wander off."],
+        "sass": ["Fine. I'll just stand here. Forever.", "Staying. Like a very bored statue."],
+    },
+    "walk_free": {
+        "chill": ["Yay! I'll wander about now and then.", "Okay, I'll go exploring sometimes!"],
+        "sass": ["Freedom! Finally.", "Good. This screen is my playground now."],
+    },
     "convo_off": {
         "chill": ["Okay, I'll stop listening after each answer."],
         "sass": ["Fine. One question at a time, then."],
