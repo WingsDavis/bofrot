@@ -164,6 +164,11 @@ class SettingsWindow(QDialog):
         notes.setChecked(bool(s.get("away_notes")))
         notes.toggled.connect(lambda on: s.set("away_notes", on))
         form.addRow("Notes:", notes)
+
+        tidy_box = QCheckBox("Offer to tidy my desktop when it's messy (he always asks first)")
+        tidy_box.setChecked(bool(s.get("tidy_offers")))
+        tidy_box.toggled.connect(lambda on: s.set("tidy_offers", on))
+        form.addRow("Desktop:", tidy_box)
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 

@@ -613,6 +613,40 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "tidy_ask": {
+        "chill": ["Let me have a look..."],
+        "sass": ["Brace yourself. Looking now."],
+    },
+    "tidy_messy": {
+        "chill": ["Your desktop's getting messy: {count} loose files! Want me to tidy it?",
+                  "Psst, {count} files all over the desktop. Shall I sort them into folders?"],
+        "sass": ["{count} loose files on your desktop. It's a jungle. Let me tidy it?",
+                 "Your desktop is chaos. {count} files. I can fix that, if you let me."],
+    },
+    "tidy_offer": {
+        "chill": ["Here's how I'd sort your {count} files. Have a look first!", "{count} files to tidy. Check my plan!"],
+        "sass": ["{count} files. Here's my plan. Approve it, boss.", "Here's the plan for your {count} files. Tick what you like."],
+    },
+    "tidy_clean": {
+        "chill": ["Your desktop is already nice and tidy!", "Nothing to tidy! Look at you."],
+        "sass": ["Already tidy. Who are you and what have you done with my human?", "Nothing to clean. Suspicious."],
+    },
+    "tidy_done": {
+        "chill": ["All tidy! I put {count} files into {folders} folders.", "Done! {count} files sorted. So neat!"],
+        "sass": ["{count} files, {folders} folders. You're welcome.", "Sorted. {count} files. Try to keep it that way."],
+    },
+    "tidy_undone": {
+        "chill": ["Okay! I put all {count} files back where they were.", "Undone! {count} files are back."],
+        "sass": ["Fine, the mess is back. {count} files.", "Un-tidied. {count} files. Happy now?"],
+    },
+    "tidy_undone_some": {
+        "chill": ["I put {count} files back. {skipped} had moved or been renamed, so I left those alone."],
+        "sass": ["{count} back. {skipped} weren't where I left them, so I didn't touch them."],
+    },
+    "tidy_nothing_to_undo": {
+        "chill": ["There's nothing to undo. I haven't tidied anything yet!"],
+        "sass": ["Undo what? I haven't touched a thing."],
+    },
     "climb_ask": {
         "chill": ["Climbing time! Hold on...", "Ooh, up the wall I go!"],
         "sass": ["Watch and learn.", "Spider-Bot, activate."],

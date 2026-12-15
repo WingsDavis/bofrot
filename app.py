@@ -1,6 +1,7 @@
 """BofrotApp wires the window, tray, menu and settings together."""
 from __future__ import annotations
 
+import os
 import threading
 import time
 import webbrowser
@@ -24,6 +25,7 @@ from features import sound
 from features.daytime import DayTime
 from features.hunger import Hunger
 from features.diary import Diary
+from features import tidy
 from features.streaks import TRICK_NAMES, Streaks
 from features import windows as winwatch
 from features.idle import user_idle_seconds
@@ -170,6 +172,8 @@ class BofrotApp:
         self.away_watch = pcwatch.AwayWatch()             # v2: a sticky note when you come back
         self.recycle_watch = pcwatch.RecycleWatch()       # v2: waves goodbye to emptied files
         self._note = None
+        self.tidy_folder = tidy.desktop_folder()          # v2: the desktop cleaner works here
+        self._tidy_dialog = None
         self._downloads_dir = pcwatch.downloads_folder()
         self._disk_checked = time.monotonic() - 270       # first look about 30 s after starting
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
@@ -454,6 +458,13 @@ class BofrotApp:
         if reply.action == "diary:show":
             self.voice.end_conversation()
             self.show_diary(reply.text)
+            return
+        if reply.action in ("tidy:offer", "tidy:undo"):
+            self.voice.end_conversation()
+            if reply.action == "tidy:undo":
+                self.undo_tidy()
+            else:
+                self.offer_tidy(asked=True)
             return
         if reply.action in ("climb:go", "climb:top"):
             self.voice.end_conversation()
@@ -794,6 +805,7 @@ class BofrotApp:
     def _check_nudges(self) -> None:
         self._check_daytime()
         self._check_diary()
+        self._check_tidy()
         nudges, now = self.features.nudges, datetime.now()
         kind = nudges.due(now)
         if not kind:
@@ -913,6 +925,64 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- the desktop cleaner (v2) -----------------------------------------------
+    def _check_tidy(self) -> None:
+        """At most once a week, if the desktop is messy and you're around: offer to tidy it."""
+        if not self.settings.get("tidy_offers") or self.tidy_folder is None:
+            return
+        last = self.settings.get("tidy_offered_at") or 0
+        if time.time() - last < 7 * 24 * 3600:
+            return
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy()
+                or self.features.pomodoro.focusing or user_idle_seconds() > 60):
+            return
+        self.settings.set("tidy_offered_at", time.time())
+        if len(tidy.loose_files(self.tidy_folder)) >= tidy.MESSY:
+            self.offer_tidy(asked=False)
+
+    def offer_tidy(self, asked: bool = True) -> None:
+        """Show the plan. Nothing moves unless you click "Tidy up"."""
+        from ui.tidy_dialog import TidyDialog
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        groups = tidy.plan(self.tidy_folder) if self.tidy_folder else {}
+        count = sum(len(v) for v in groups.values())
+        if count == 0:
+            self.say(pick("tidy_clean", mode, name=name), "happy", hold=3.0)
+            return
+        self.say(pick("tidy_offer" if asked else "tidy_messy", mode, name=name, count=str(count)), "thinking",
+                 hold=4.0)
+        if self._tidy_dialog is not None:
+            self._tidy_dialog.close()
+        dlg = TidyDialog(groups, self._do_tidy)
+        self._tidy_dialog = dlg
+        QTimer.singleShot(1200, lambda: (dlg.show(), dlg.raise_(), dlg.activateWindow()))
+
+    def _do_tidy(self, groups: dict) -> None:
+        from data.storage import load_json, save_json
+        moves = tidy.apply(self.tidy_folder, groups)
+        if moves:
+            log = load_json("tidy_log.json", [])
+            log = (log if isinstance(log, list) else []) + [tidy.log_entry(moves)]
+            save_json("tidy_log.json", log[-20:])
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        folders = len({os.path.dirname(m["to"]) for m in moves})
+        self.say(pick("tidy_done", mode, name=name, count=str(len(moves)), folders=str(folders)), "celebrating",
+                 hold=4.0)
+        self.animator.hop(30)
+
+    def undo_tidy(self) -> None:
+        from data.storage import load_json, save_json
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        log = load_json("tidy_log.json", [])
+        if not isinstance(log, list) or not log:
+            self.say(pick("tidy_nothing_to_undo", mode, name=name), "confused", hold=3.0)
+            return
+        entry = log.pop()
+        back, skipped = tidy.undo(entry.get("moves", []))
+        save_json("tidy_log.json", log)
+        key = "tidy_undone" if not skipped else "tidy_undone_some"
+        self.say(pick(key, mode, name=name, count=str(back), skipped=str(skipped)), "happy", hold=4.0)
+
     def _off_wall(self) -> None:
         """Back on the floor at once (hiding, quitting, stepping aside)."""
         if self.climber.off_floor:

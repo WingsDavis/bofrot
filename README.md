@@ -351,6 +351,12 @@ item. Switch it off in **Settings > General > Hunger**.
   he's left you a sticky note ("You left me for 3 hours. I missed you!"). Click it to peel
   it off. Switch off in **Settings > General > Notes**.
 - **Recycle Bin:** empty it and he waves your files goodbye.
+- **Desktop cleaner:** when your desktop has 12+ loose files (checked at most once a week), or
+  when you say "tidy my desktop" or pick **Tidy my desktop…** from his menu, he shows a plan:
+  which files would go into which folder (Images, Documents, PDFs, ...). **Nothing moves until
+  you click Tidy up**, and only the folders you leave ticked. Shortcuts and folders stay put,
+  nothing is ever deleted, and "undo tidy" puts everything back. Switch the offers off in
+  **Settings > General > Desktop**.
 - **Peekaboo:** every so often he hides behind the left or right edge of the window you're
   using and peeks out a few times. Click him while he's peeking to catch him. Say "peekaboo"
   to start it, or switch it off in **Settings > General > Peekaboo**.

@@ -73,6 +73,10 @@ _PERCH = re.compile(r"^(?:perch|(?:go |get |climb |jump |hop )?(?:up )?(?:on|ont
 _PERCH_DOWN = re.compile(r"^(?:get down|come down|hop down|jump down|get off (?:the |my )?window)(?: please)?[?!.]*$")
 _DIARY = re.compile(r"^(?:(?:can i |let me |could i )?(?:read|see|show(?: me)?|open) (?:your |the |my |his )?diary"
                     r"|diary|what did you write(?: in your diary)?|dear diary)(?: please)?[?!.]*$")
+_TIDY = re.compile(r"^(?:(?:tidy|clean|sort|organi[sz]e)(?: up)? (?:my |the )?desktop(?: up)?|desktop clean(?:er|up))"
+                   r"(?: please)?[?!.]*$")
+_TIDY_UNDO = re.compile(r"^(?:undo (?:the )?(?:tidy|tidying|clean ?up|desktop)|put (?:my |the )?(?:files|desktop) back)"
+                        r"(?: please)?[?!.]*$")
 _CLIMB = re.compile(r"^(?:climb|climb (?:the |a )?(?:wall|walls|screen|edge)|go climbing|(?:go )?climb up the (?:wall|side))"
                     r"(?: please)?[?!.]*$")
 _HANG = re.compile(r"^(?:hang (?:from|off|on) (?:the )?(?:top|ceiling|screen)|go hang(?:ing)?|hang)(?: please)?[?!.]*$")
@@ -118,6 +122,8 @@ class VoiceCommands:
             (lambda t: _DANCE.match(t) is not None, lambda t, raw: self._walk("chaos_dance_ask", "chaos:dance", "excited")),
             (lambda t: _FEED.match(t) is not None, lambda t, raw: self._walk("feed_ask", "feed:give", "excited")),
             (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
+            (lambda t: _TIDY.match(t) is not None, lambda t, raw: self._walk("tidy_ask", "tidy:offer", "thinking")),
+            (lambda t: _TIDY_UNDO.match(t) is not None, lambda t, raw: self._walk("tidy_ask", "tidy:undo", "thinking")),
             (lambda t: _CLIMB.match(t) is not None, lambda t, raw: self._walk("climb_ask", "climb:go", "excited")),
             (lambda t: _HANG.match(t) is not None, lambda t, raw: self._walk("climb_ask", "climb:top", "excited")),
             (lambda t: _PEEK.match(t) is not None, lambda t, raw: self._walk("peek_ask", "peek:go", "smug")),
