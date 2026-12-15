@@ -29,6 +29,10 @@ _GREETING = re.compile(
     r"|greetings)\b[\s,!.]*(?:there|bofrot|buddy|friend)?[\s,!.]*",
     re.I)
 _NAME_SET = re.compile(r"^(?:my name is|my name'?s|call me|name'?s)\s+(.+)$", re.I)
+_BDAY_SET = re.compile(r"^(?:my (?:birthday|bday|b-day)(?: is|'s)?(?: on)?|i was born on|i was born)\s+(.+)$", re.I)
+_BDAY_TODAY = re.compile(r"^(?:it'?s|today is|today'?s) my (?:birthday|bday|b-day)\b", re.I)
+_BDAY_ASK = re.compile(r"\b(?:when(?:'?s| is) my (?:birthday|bday)|do you know my (?:birthday|bday)"
+                       r"|how (?:long|many days) (?:until|till|to) my (?:birthday|bday))\b", re.I)
 _NAME_ASK = re.compile(r"\b(?:what'?s|what is|do you know|say|tell me) my name\b|^who am i\b", re.I)
 _DICE = re.compile(r"\b(\d{1,2})?\s*d(\d{1,3})\b", re.I)
 # "I'm (so) tired", "feeling a bit down", ...
@@ -87,6 +91,9 @@ class CommandHandler:
         self.hunger_level: Callable[[], tuple[str, int]] = lambda: ("full", 0)   # set by the app (v2)
         self._unknowns = 0
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
+            (lambda t: bool(_BDAY_TODAY.match(t)), self._bday_today),
+            (lambda t: bool(_BDAY_SET.match(t)), self._bday_set),
+            (lambda t: bool(_BDAY_ASK.search(t)), self._bday_ask),
             *self.voice.commands(),
             *self.focus.commands(),
             *self.stats.commands(),
@@ -246,6 +253,45 @@ class CommandHandler:
             return self._reply("unknown", "confused")
         self.memory.set("name", name)
         return self._reply("name_set", "love", name=name)
+
+    # ----- your birthday (v2) ------------------------------------------------------
+    def _bday_set(self, t: str, raw: str) -> Reply:
+        from features import birthday as B
+        m = _BDAY_SET.match(t)
+        md = B.parse(m.group(1)) if m else None
+        if md is None:
+            return self._reply("bday_confused", "confused")
+        value = B.store(*md)
+        self.memory.set("birthday", value)
+        from datetime import date
+        if B.is_today(value, date.today()):
+            return Reply(pick("bday_today_set", self.mode, self.rng, name=self._name()), "celebrating",
+                         "party:now")
+        if t.startswith("my "):
+            try:
+                self.productivity.countdown_statement(t, raw)   # keeps the birthday countdown too
+            except Exception:
+                pass
+        return self._reply("bday_set", "love", date=B.pretty(value),
+                           days=str(B.days_until(value, date.today())))
+
+    def _bday_today(self, t: str, raw: str) -> Reply:
+        from datetime import date
+        from features import birthday as B
+        today = date.today()
+        self.memory.set("birthday", B.store(today.month, today.day))
+        return Reply(pick("bday_today_set", self.mode, self.rng, name=self._name()), "celebrating", "party:now")
+
+    def _bday_ask(self, t: str, raw: str) -> Reply:
+        from datetime import date
+        from features import birthday as B
+        value = self.memory.get("birthday")
+        if not B.load(value):
+            return self._reply("bday_unknown", "confused")
+        days = B.days_until(value, date.today())
+        if days == 0:
+            return self._reply("bday_is_today", "celebrating")
+        return self._reply("bday_known", "happy", date=B.pretty(value), days=str(days))
 
     def _name_ask(self, t: str, raw: str) -> Reply:
         if self.memory.name:

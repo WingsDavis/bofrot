@@ -613,6 +613,36 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "bday_set": {
+        "chill": ["Got it! Your birthday is {date}. Only {days} days to go! I'll remember.",
+                  "{date}! Noted. I'm already planning the party."],
+        "sass": ["{date}. Noted. Expect a party. A big one.", "Your birthday's {date}. {days} days. I'm counting."],
+    },
+    "bday_today_set": {
+        "chill": ["It's your birthday?! HAPPY BIRTHDAY, {name}! Party time!"],
+        "sass": ["Your birthday? Today? And you're only telling me NOW? PARTY!"],
+    },
+    "bday_confused": {
+        "chill": ["Ooh, when is it? Try \"my birthday is 3 March\"."],
+        "sass": ["Use a real date. Like \"my birthday is 3 March\"."],
+    },
+    "bday_unknown": {
+        "chill": ["I don't know yet! Tell me: \"my birthday is 3 March\"."],
+        "sass": ["You never told me. Rude. Say \"my birthday is ...\"."],
+    },
+    "bday_known": {
+        "chill": ["Your birthday is {date}! {days} days to go!", "{date}! Just {days} days until the party!"],
+        "sass": ["{date}. {days} days. Of course I remember.", "{days} days until {date}. Start being nice to me."],
+    },
+    "bday_is_today": {
+        "chill": ["It's TODAY! Happy birthday!"],
+        "sass": ["It's today, silly! Happy birthday!"],
+    },
+    "bday_party": {
+        "chill": ["HAPPY BIRTHDAY, {name}! I threw you a party!", "Happy birthday, {name}! Confetti for you!"],
+        "sass": ["Happy birthday, {name}. Yes, I made all this. You're welcome.",
+                 "It's your birthday! I spent my whole battery on balloons."],
+    },
     "dream_none": {
         "chill": ["I haven't dreamt yet today. Let me nap and I'll tell you!"],
         "sass": ["No dreams. You keep waking me up."],

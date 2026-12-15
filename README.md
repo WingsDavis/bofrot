@@ -349,6 +349,10 @@ item. Switch it off in **Settings > General > Hunger**.
 
 - **Dreams:** while he sleeps, a thought cloud floats up beside him showing what he's dreaming
   about (a giant bofrot, stars, music, counting sheep...). Ask "what were you dreaming about?"
+- **Birthday:** tell him "my birthday is 3 March" (or "it's my birthday!"). On the day, the
+  first time you're at the PC, he throws a party: confetti raining down the whole screen,
+  balloons floating up and a "Happy birthday!" banner (you can click straight through it).
+  "When's my birthday?" gives the countdown.
 
 ### Living on your desktop
 

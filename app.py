@@ -459,6 +459,10 @@ class BofrotApp:
             self.voice.end_conversation()
             self.show_diary(reply.text)
             return
+        if reply.action == "party:now":
+            self.voice.end_conversation()
+            self.say(reply.text, reply.expression, hold=3.0, then=self.birthday_party, then_ms=200)
+            return
         if reply.action in ("tidy:offer", "tidy:undo"):
             self.voice.end_conversation()
             if reply.action == "tidy:undo":
@@ -803,6 +807,7 @@ class BofrotApp:
 
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:
+        self._check_birthday()
         self._check_daytime()
         self._check_diary()
         self._check_tidy()
@@ -925,6 +930,43 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- birthday (v2) ---------------------------------------------------------
+    def _check_birthday(self) -> None:
+        """On your birthday, the first time you're around: a party (once a year)."""
+        from features import birthday as B
+        today = datetime.now().date()
+        if not B.is_today(self.memory.get("birthday"), today):
+            return
+        if self.settings.get("birthday_partied") == today.year:
+            return
+        if (not self.pet.isVisible() or self.life.busy() or self.features.pomodoro.focusing
+                or user_idle_seconds() > 60):
+            return
+        if self.life.state == "asleep":
+            self.life.wake(startled=False)
+        self.birthday_party()
+
+    def birthday_party(self) -> None:
+        from ui.party import Party, DURATION
+        self.settings.set("birthday_partied", datetime.now().year)
+        if not self.pet.isVisible():
+            self.toggle_visible()
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        screen = self.pet.screen().geometry()
+        banner = f"Happy birthday, {self.memory.name}!" if self.memory.name else "Happy birthday!"
+        if getattr(self, "_party", None) is not None:
+            self._party.close()
+        self._party = Party(screen, banner)
+        self._party.show()
+        self.party()                                        # his own confetti and hops
+        for i in range(1, 5):
+            QTimer.singleShot(i * 2400, lambda: (self.animator.effects.add("confetti", self.animator.now()),
+                                                 self.animator.hop(30)))
+        self.say(pick("bday_party", mode, name=name), "celebrating", hold=6.0)
+        if self.settings.get("sounds"):
+            sound.ding()
+        QTimer.singleShot(int(DURATION * 1000) + 500, lambda: setattr(self, "_party", None))
+
     # ----- the desktop cleaner (v2) -----------------------------------------------
     def _check_tidy(self) -> None:
         """At most once a week, if the desktop is messy and you're around: offer to tidy it."""
