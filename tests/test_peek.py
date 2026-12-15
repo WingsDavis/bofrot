@@ -1,0 +1,25 @@
+"""v2: peekaboo behind window edges."""
+from __future__ import annotations
+
+import random
+import unittest
+
+
+class Commands(unittest.TestCase):
+    def test_peek_commands(self):
+        from brain.commands import CommandHandler
+        from data.memory import Memory
+        h = CommandHandler(Memory(autosave=False), lambda: "chill", random.Random(1))
+        h.ai_ready = lambda: True
+        for said in ("peekaboo", "play peekaboo", "hide behind my window", "peek"):
+            self.assertEqual(h.handle(said).action, "peek:go", said)
+
+    def test_lines(self):
+        from brain.lines import pick
+        for key in ("peek_ask", "peek_boo", "peek_spotted", "peek_done", "peek_no_room"):
+            for mode in ("chill", "sass"):
+                self.assertTrue(pick(key, mode, name="Sam"), key)
+
+
+if __name__ == "__main__":
+    unittest.main()

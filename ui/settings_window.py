@@ -136,6 +136,10 @@ class SettingsWindow(QDialog):
                 self.app.percher.hop_down()
         perch.toggled.connect(toggle_perch)
         form.addRow("Perching:", perch)
+        peek = QCheckBox("Hide behind my window now and then and peek out")
+        peek.setChecked(bool(s.get("peek")))
+        peek.toggled.connect(lambda on: s.set("peek", on))
+        form.addRow("Peekaboo:", peek)
 
         diary = QCheckBox("Write a diary entry about the day each evening")
         diary.setChecked(bool(s.get("diary")))

@@ -30,6 +30,7 @@ from features.idle import user_idle_seconds
 from character.life import Life
 from character.chaos import Chaos
 from character.perch import Percher
+from character.peek import Peeker
 from character.walker import Walker
 from features.stats import BatteryWatch, CpuWatch, PlugWatch, Sampler
 from features import pcwatch
@@ -184,6 +185,7 @@ class BofrotApp:
         self.walker = Walker(self)                       # stage 13: walks and plays along the floor
         self.chaos = Chaos(self)                         # v2: chaos mode and hide and seek
         self.percher = Percher(self)                     # v2: sits on the title bar of your window
+        self.peeker = Peeker(self)                       # v2: hides behind a window and peeks out
 
         self.menu = BofrotMenu(self)
         self.tray = Tray(icon, self.menu, self.toggle_visible)
@@ -207,6 +209,7 @@ class BofrotApp:
     def _drag_started(self) -> None:
         self.walker.stop(face_front=False)
         self.percher.cancel()                            # picked up off his perch
+        self.peeker.cancel()
         self.animator.set_dragging(True)
         self.life.drag_started()
 
@@ -223,6 +226,7 @@ class BofrotApp:
         self._stepped_aside = False
         if self.pet.isVisible():
             self.chaos.cancel()
+            self.peeker.cancel()
             self._off_perch()
             self._end_alert()
             self.bubble.hide_now()
@@ -446,6 +450,13 @@ class BofrotApp:
         if reply.action == "diary:show":
             self.voice.end_conversation()
             self.show_diary(reply.text)
+            return
+        if reply.action == "peek:go":
+            self.voice.end_conversation()
+            if self.peeker.active or self.percher.active or self.peeker.spot() is None:
+                self.say(self.commands._reply("peek_no_room", "confused").text, "confused", hold=3.0)
+                return
+            self.say(reply.text, reply.expression, hold=1.2, then=self._peek_now, then_ms=400)
             return
         if reply.action in ("perch:go", "perch:down"):
             self.voice.end_conversation()
@@ -890,6 +901,11 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    def _peek_now(self) -> None:
+        self.bubble.hide_now()
+        if not self.peeker.start():
+            self.say(self.commands._reply("peek_no_room", "confused").text, "confused", hold=3.0)
+
     def _perch_now(self) -> None:
         self.bubble.hide_now()
         if not self.percher.start():
@@ -1017,6 +1033,7 @@ class BofrotApp:
         if full and self.settings.get("hide_fullscreen") and not self._snack:
             if self.pet.isVisible() and not self.chaos.hiding:
                 self._off_perch()
+                self.peeker.cancel()
                 self._stepped_aside = True
                 self.walker.stop(face_front=False)
                 self.bubble.hide_now()
@@ -1127,6 +1144,9 @@ class BofrotApp:
         if self.chaos.hiding:
             self.chaos.found()                           # hide and seek: you found him!
             return
+        if self.peeker.active:
+            self.peeker.spotted()                        # peekaboo: you spotted him
+            return
         self.walker.stop()
         self.voice.end_conversation()
         if self.life.clicked():
@@ -1166,6 +1186,7 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.peeker.cancel()
         if self._note is not None:
             self._note.close()
         self.diary.flush()

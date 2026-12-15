@@ -613,6 +613,26 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "peek_ask": {
+        "chill": ["Peekaboo time! Don't look...", "Okay! Can you spot me?"],
+        "sass": ["Fine. You'll never find me.", "Watch me vanish."],
+    },
+    "peek_boo": {
+        "chill": ["Boo!", "Peekaboo!", "Hehe!"],
+        "sass": ["Boo.", "Still here.", "Psst."],
+    },
+    "peek_spotted": {
+        "chill": ["You spotted me! Hehe!", "Aww, you found me!"],
+        "sass": ["Okay, okay, you saw me. Lucky.", "Fine. You have good eyes."],
+    },
+    "peek_done": {
+        "chill": ["Hehe, that was fun!", "Peekaboo over! Did you see me?"],
+        "sass": ["You didn't even notice. Rude.", "I was RIGHT there the whole time."],
+    },
+    "peek_no_room": {
+        "chill": ["Hmm, there's nowhere to hide behind that window.", "I can't hide behind that one. Too big, or no room!"],
+        "sass": ["Nowhere to hide. Un-maximise something.", "That window's no good for hiding. Try another."],
+    },
     "chaos_cursor_caught": {
         "chill": ["Okay, okay, it's yours!", "Hehe, you caught me!"],
         "sass": ["Fine. Take your precious pointer.", "Spoilsport."],

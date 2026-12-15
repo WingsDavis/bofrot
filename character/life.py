@@ -96,9 +96,12 @@ class Life(QObject):
         if idle < ACTIVE_WITHIN and self.mood.should_sulk():
             self.sulk()
             return
-        walker, chaos, percher = self.app.walker, self.app.chaos, self.app.percher
+        walker, chaos, percher, peeker = self.app.walker, self.app.chaos, self.app.percher, self.app.peeker
         if chaos.enabled and now >= chaos.next_at and not self.app.power_saving and not percher.active:
             chaos.start()
+        elif (peeker.enabled and now >= peeker.next_at and not percher.active and not self.app.power_saving
+              and peeker.start()):
+            pass                                              # peekaboo behind a window
         elif (percher.enabled and not percher.active and now >= percher.next_at and not self.app.power_saving
               and percher.start()):
             pass                                              # up he goes
@@ -117,7 +120,7 @@ class Life(QObject):
         return (app.bubble.isVisible() or app.chat.isVisible() or app.card.isVisible()
                 or app.ai_pending or app._alerting or app.voice.in_conversation
                 or app.voice.busy or a.player.busy or a._dragging or app.walker.walking
-                or app.chaos.active or app.percher.moving
+                or app.chaos.active or app.percher.moving or app.peeker.active
                 or a.expression.name != a.base_expression)
 
     # ----- mood ------------------------------------------------------------------------
