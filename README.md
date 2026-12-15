@@ -220,6 +220,11 @@ Every hour he reminds you to drink water, and every hour (half an hour later) to
 Nudges wait while you're away from the PC (no mouse or keyboard for 5 minutes), while he's
 talking, and during focus sessions. The intervals are saved in `settings.json`.
 
+**Commit your work** (v2): if you've been changing files in a git repo in the last half hour
+but haven't committed for 2 hours, he nudges you. He finds repos in the usual places (Desktop,
+Documents, `source\repos`, `projects`...) and only reads them (`git status` and `git log`,
+every 10 minutes, in the background). Toggle "Git nag" in Settings.
+
 Lists like tasks, notes, reminders and countdowns appear on a small card beside him. It
 hides itself after a few seconds; click it to close it sooner.
 
