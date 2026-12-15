@@ -484,6 +484,11 @@ class BofrotApp:
             self.voice.end_conversation()
             self.say(reply.text, reply.expression, hold=3.0, then=self.birthday_party, then_ms=200)
             return
+        if reply.action and reply.action.startswith("game:"):
+            self.voice.end_conversation()
+            self.say(reply.text, reply.expression, hold=1.8)
+            QTimer.singleShot(600, lambda g=reply.action[5:]: self.start_game(g))
+            return
         if reply.action in ("tidy:offer", "tidy:undo"):
             self.voice.end_conversation()
             if reply.action == "tidy:undo":
@@ -952,6 +957,71 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- mini games (v2) ---------------------------------------------------------
+    @property
+    def playing(self) -> bool:
+        return getattr(self, "_game", None) is not None and self._game.isVisible()
+
+    def start_game(self, name: str) -> None:
+        if self.playing:
+            self._game.raise_()
+            self._game.activateWindow()
+            return
+        self.walker.stop()
+        if self.life.state != "awake":
+            self.life.wake(startled=False)
+        if name == "rps":
+            from features.games.rps import Rps
+            from ui.rps_dialog import RpsDialog
+            self._rps = Rps()
+            self._game = RpsDialog(self._rps_move)
+        else:
+            return
+        self._game.finished.connect(self._game_closed)
+        pet = self.pet.frameGeometry()
+        self._game.adjustSize()
+        x = pet.left() - self._game.width() - 10
+        if x < self.pet.screen().availableGeometry().left():
+            x = pet.right() + 10
+        self._game.move(x, max(self.pet.screen().availableGeometry().top(), pet.bottom() - self._game.height()))
+        self._game.show()
+
+    def _game_closed(self, *_):
+        self._game = None
+        if getattr(self, "_rps", None) and (self._rps.you or self._rps.him):
+            mode, name = self.settings.get("mode"), self.memory.name or "friend"
+            r = self._rps
+            key = "rps_bye_won" if r.you > r.him else "rps_bye_lost" if r.him > r.you else "rps_bye_tie"
+            self.say(pick(key, mode, name=name, score=f"{r.you} to {r.him}"), None, hold=3.0)
+            self.diary.note("games")
+        self._rps = None
+
+    def _rps_move(self, move: str) -> None:
+        self.bubble.hide_now()
+        a = self.animator
+        a.express("smug", hold=1.6)
+        for i in range(3):                                  # rock... paper... scissors...
+            QTimer.singleShot(i * 380, lambda: a.hop(16))
+        QTimer.singleShot(1250, lambda: self._rps_reveal(move))
+
+    def _rps_reveal(self, move: str) -> None:
+        if not self.playing or getattr(self, "_rps", None) is None:
+            return
+        him, res = self._rps.play(move)
+        a = self.animator
+        a.effects.add(f"rps_{him}", a.now())
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        face = {"win": "grumpy", "lose": "celebrating", "draw": "surprised"}[res]
+        a.express(face, hold=2.2)
+        if res == "lose":
+            a.hop(30)
+        caught = len(self._rps.history) >= 3 and len(set(self._rps.history[-3:])) == 1 and res == "lose"
+        key = "rps_caught" if caught else f"rps_{res}"
+        line = pick(key, mode, name=name, you=move, him=him)
+        self.say(line, face, hold=2.4, speak=False)
+        verdict = {"win": "You win!", "lose": "He wins!", "draw": "A draw!"}[res]
+        self._game.show_result(f"You: {move}. Bofrot: {him}. {verdict}", self._rps.score)
+
     # ----- weather mood (v2) -------------------------------------------------------
     def _locate_city(self, city: str) -> None:
         self._pending_city = city

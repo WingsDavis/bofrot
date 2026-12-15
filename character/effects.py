@@ -923,6 +923,80 @@ class Frost(Effect):
         p.setPen(Qt.PenStyle.NoPen)
 
 
+def paint_hand(p: QPainter, sign: str) -> None:
+    """A little cartoon hand making `sign` (rock, paper or scissors), about 60 units tall,
+    centred on the origin."""
+    p.setPen(QPen(C.OUTLINE, 2.6))
+    p.setBrush(C.BODY)
+    if sign == "rock":
+        p.drawRoundedRect(QRectF(-22, -14, 44, 36), 14, 14)             # the fist
+        for x in (-11, 0, 11):
+            p.drawRoundedRect(QRectF(x - 5.5, -22, 11, 18), 5.5, 5.5)    # knuckles
+        p.drawRoundedRect(QRectF(-28, -2, 16, 12), 6, 6)                 # thumb tucked in
+    elif sign == "paper":
+        p.drawRoundedRect(QRectF(-20, -6, 40, 32), 12, 12)               # the palm
+        for x, h in ((-15, 30), (-5, 36), (5, 34), (15, 28)):
+            p.drawRoundedRect(QRectF(x - 5, -6 - h, 10, h + 8), 5, 5)    # fingers up
+        p.save()
+        p.translate(-22, 8)
+        p.rotate(-40)
+        p.drawRoundedRect(QRectF(-6, -20, 11, 24), 5.5, 5.5)             # thumb out
+        p.restore()
+    else:                                                                # scissors
+        for ang in (-16, 16):
+            p.save()
+            p.translate(0, -4)
+            p.rotate(ang)
+            p.drawRoundedRect(QRectF(-5.5, -40, 11, 42), 5.5, 5.5)       # the V
+            p.restore()
+        p.drawRoundedRect(QRectF(-20, -6, 40, 30), 13, 13)
+        for x in (-8, 4):
+            p.drawRoundedRect(QRectF(x - 6, -10, 12, 12), 6, 6)           # curled fingers
+    p.setPen(Qt.PenStyle.NoPen)
+
+
+class RpsSign(Effect):
+    """His rock / paper / scissors, popping up in a speech bubble above his head (v2)."""
+    SIGN = "rock"
+    loop = False
+    lifetime = 2.6
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        pop = ease_out_back(min(1.0, t / 0.22))
+        fade = 1.0 if t < self.lifetime - 0.35 else max(0.0, (self.lifetime - t) / 0.35)
+        base = p.opacity()
+        p.setOpacity(base * fade)
+        p.save()
+        p.translate(at.head(-106, -150))                  # beside his head (his window has no room above)
+        p.scale(pop * 0.7, pop * 0.7)
+        bubble = QPainterPath()
+        bubble.addRoundedRect(QRectF(-48, -44, 96, 88), 26, 26)
+        tail = QPainterPath()
+        tail.moveTo(40, -4)
+        tail.lineTo(64, 10)
+        tail.lineTo(40, 18)
+        tail.closeSubpath()
+        p.setPen(QPen(C.OUTLINE, 3))
+        p.setBrush(QColor(255, 255, 255, 245))
+        p.drawPath(bubble.united(tail))
+        p.translate(0, 8)
+        paint_hand(p, self.SIGN)
+        p.restore()
+        p.setOpacity(base)
+
+
+class RpsRock(RpsSign):
+    SIGN = "rock"
+
+
+class RpsPaper(RpsSign):
+    SIGN = "paper"
+
+
+class RpsScissors(RpsSign):
+    SIGN = "scissors"
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -955,6 +1029,9 @@ class EffectLayer:
             "climb_arms": ClimbArms,
             "dream": Dream,
             "crack": Crack,
+            "rps_rock": RpsRock,
+            "rps_paper": RpsPaper,
+            "rps_scissors": RpsScissors,
             "frost": Frost,
             "salute": Salute,
         }

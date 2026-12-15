@@ -133,7 +133,7 @@ class Life(QObject):
                 or app.ai_pending or app._alerting or app.voice.in_conversation
                 or app.voice.busy or a.player.busy or a._dragging or app.walker.walking
                 or app.chaos.active or app.percher.moving or app.peeker.active or app.climber.active
-                or app.thrower.active
+                or app.thrower.active or app.playing
                 or a.expression.name != a.base_expression)
 
     # ----- mood ------------------------------------------------------------------------

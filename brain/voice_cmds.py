@@ -75,6 +75,8 @@ _DIARY = re.compile(r"^(?:(?:can i |let me |could i )?(?:read|see|show(?: me)?|o
                     r"|diary|what did you write(?: in your diary)?|dear diary)(?: please)?[?!.]*$")
 _DREAM = re.compile(r"^(?:what (?:were|are|did) you dream(?:ing)?(?: about| of)?|what did you dream(?: about)?"
                     r"|any (?:good )?dreams|did you (?:have a |have any )?dream(?:s)?|sweet dreams\?)[?!.]*$")
+_RPS = re.compile(r"^(?:(?:let'?s |can we |wanna |want to |do you want to )?play )?(?:a game of )?"
+                  r"rock,? paper,? scissors?(?: with me)?[?!.]*$|^(?:let'?s )?play rps[?!.]*$", re.I)
 _TIDY = re.compile(r"^(?:(?:tidy|clean|sort|organi[sz]e)(?: up)? (?:my |the )?desktop(?: up)?|desktop clean(?:er|up))"
                    r"(?: please)?[?!.]*$")
 _TIDY_UNDO = re.compile(r"^(?:undo (?:the )?(?:tidy|tidying|clean ?up|desktop)|put (?:my |the )?(?:files|desktop) back)"
@@ -125,6 +127,7 @@ class VoiceCommands:
             (lambda t: _FEED.match(t) is not None, lambda t, raw: self._walk("feed_ask", "feed:give", "excited")),
             (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
             (lambda t: _DREAM.match(t) is not None, self._dream),
+            (lambda t: _RPS.match(t) is not None, lambda t, raw: self._walk("rps_start", "game:rps", "happy")),
             (lambda t: _TIDY.match(t) is not None, lambda t, raw: self._walk("tidy_ask", "tidy:offer", "thinking")),
             (lambda t: _TIDY_UNDO.match(t) is not None, lambda t, raw: self._walk("tidy_ask", "tidy:undo", "thinking")),
             (lambda t: _CLIMB.match(t) is not None, lambda t, raw: self._walk("climb_ask", "climb:go", "excited")),

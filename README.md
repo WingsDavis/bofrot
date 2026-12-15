@@ -365,6 +365,10 @@ item. Switch it off in **Settings > General > Hunger**.
   when it turns hot or cold, and "what's the weather?" gets the current reading. Uses
   Open-Meteo (free, no key): nothing is sent until you set a city, then only its rounded
   coordinates, every 30 minutes. Toggle in Settings.
+- **Mini games** (right-click → Play a game, or just ask):
+  - *Rock, paper, scissors* ("let's play rock paper scissors"): pick a hand, he hops
+    "rock... paper... scissors!" and shows his in a bubble. He keeps score, and if you keep
+    throwing the same thing he notices.
 
 ### Living on your desktop
 

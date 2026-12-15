@@ -613,6 +613,38 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "rps_start": {
+        "chill": ["Ooh yes! Rock, paper, scissors!", "Game on!"],
+        "sass": ["You're going down.", "Prepare to lose. Gracefully, please."],
+    },
+    "rps_win": {
+        "chill": ["Aww, {you} beats {him}. Nice one!", "You got me!"],
+        "sass": ["Lucky. Pure luck.", "{you} beats {him}. Whatever. Again."],
+    },
+    "rps_lose": {
+        "chill": ["{him} beats {you}! I win!", "Yay! Got you!"],
+        "sass": ["{him} beats {you}. Obviously.", "Too easy."],
+    },
+    "rps_draw": {
+        "chill": ["We both picked {you}! Great minds!", "A draw! Again!"],
+        "sass": ["Stop copying me.", "{you} and {him}. Jinx."],
+    },
+    "rps_caught": {
+        "chill": ["Hehe, you keep picking {you}! I noticed!", "Three {you}s in a row? I saw that coming!"],
+        "sass": ["{you} AGAIN? I'm a robot, I can count.", "Predictable. So predictable."],
+    },
+    "rps_bye_won": {
+        "chill": ["Good game! You won {score}. Rematch soon?"],
+        "sass": ["{score}. I let you win. Obviously."],
+    },
+    "rps_bye_lost": {
+        "chill": ["Good game! I won {score}! Hehe."],
+        "sass": ["{score} to me. Bow before the champion."],
+    },
+    "rps_bye_tie": {
+        "chill": ["{score}! A tie. We're equally good!"],
+        "sass": ["{score}. A tie. This isn't over."],
+    },
     "weather_looking": {
         "chill": ["Ooh, {city}! Let me look it up...", "Finding {city} on my map..."],
         "sass": ["{city}? Hold on, consulting my satellites.", "Looking up {city}. One moment."],
