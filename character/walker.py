@@ -37,7 +37,7 @@ TICK_MS = 33
 SPEED = 125.0                       # design units per second (just over half his height)
 STEP_TIME = 0.15                    # s per walk frame
 CYCLE = ("walk1", "walk2", "walk1", "walk3")   # contact, step, contact, other step
-ART_FACES = 1                       # the walk art looks to the left: facing 1 = moving left
+ART_FACES = 1                       # the walk art faces left: unflipped (facing 1) = moving left
 BOB = 2.6                           # design units of bounce per step
 HOP_TIME = 0.62                     # one hop (Animator.hop) from crouch to landing
 
@@ -295,7 +295,7 @@ class Walker(QObject):
             n = int(self._walk_t / STEP_TIME)
             phase = (self._walk_t % STEP_TIME) / STEP_TIME
             self.a.walk(CYCLE[n % len(CYCLE)], BOB * abs(math.sin(math.pi * (n + phase) / 2)),
-                        -math.copysign(3.0, d) * min(1.5, speed))
+                        math.copysign(3.0, d) * min(1.5, speed))       # leans into the step
         elif kind == "hop":
             u = min(1.0, elapsed / HOP_TIME)
             if u > 0.2:                                        # crouch first, then fly
