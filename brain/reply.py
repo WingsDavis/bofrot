@@ -25,3 +25,4 @@ class Reply:
     line: str | None = None           # the app picks this line once it has done `action`
     ai_query: str | None = None       # ask the AI brain this, and say its answer
     mood: str | None = None           # a mood event this causes ("compliment", "task", ...)
+    fallback: "Reply | None" = None   # with ai_query: said instead if the AI can't answer

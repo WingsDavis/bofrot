@@ -136,6 +136,12 @@ His built-in commands answer instantly and work offline. Anything they don't cov
 an AI model, if you've given him a key. So does anything starting with "ask", e.g. "ask what
 the tallest mountain is".
 
+With a key, chit-chat goes to the AI too, so you get a real answer instead of a canned
+line: jokes and facts ("tell me something deep"), "how are you", how you're feeling,
+pep talks, roasts, and compliments or insults (which still move his mood). If the AI
+can't be reached, he answers with his own line instead. Quick reactions like "thanks",
+"lol" and "ok", and all the real commands (reminders, timers, maths...), stay built in.
+
 **Setup:** right-click him and choose **AI brain…**. Pick the provider (Groq for now), click
 **Get a free key...** to create one at console.groq.com, paste it, and click **Test and
 save**. He checks the key with Groq before saving it.

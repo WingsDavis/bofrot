@@ -61,6 +61,7 @@ class BofrotApp:
         self.ai.failed.connect(self._ai_failed)
         self.commands.ai_ready = lambda: self.ai.ready
         self._ai_rid: int | None = None
+        self._ai_fallback = None           # chit-chat: his own line if the AI fails
         self._ai_question = ""
         self._ai_dialog = None
         self._settings_win = None
@@ -278,6 +279,7 @@ class BofrotApp:
         if reply.mood:
             self.life.mood_event(reply.mood)
         if reply.ai_query:
+            self._ai_fallback = reply.fallback
             self._ask_ai(reply.ai_query, text)
             return
         if self._ai_rid is not None:          # a command came in while he was thinking
@@ -319,6 +321,13 @@ class BofrotApp:
         if rid != self._ai_rid:
             return
         self._ai_rid = None
+        fallback, self._ai_fallback = self._ai_fallback, None
+        if fallback is not None and kind in ("offline", "rate", "server"):
+            self.act(fallback)                              # his own line will do
+            if fallback.text:
+                self.ai.brain.remember(self._ai_question, fallback.text)
+            self.voice.ai_answered(self._say_id)
+            return
         key = {"offline": "ai_offline", "auth": "ai_auth", "rate": "ai_rate", "no_key": "ai_no_key"}.get(
             kind, "ai_server")
         print(f"Bofrot: AI request failed ({kind})")          # never the key or the question

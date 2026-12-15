@@ -129,6 +129,26 @@ class Routing(unittest.TestCase):
                          "what's the tallest mountain")
         self.assertEqual(self.make(True).handle("ask me a riddle").ai_query, "ask me a riddle")
 
+    def test_chit_chat_goes_to_ai_with_a_key(self):
+        h = self.make(True)
+        for said in ("tell me something deep", "tell me a joke", "how are you", "I'm feeling sad",
+                     "you're so cute", "motivate me", "are you a robot"):
+            r = h.handle(said)
+            self.assertIsNotNone(r.ai_query, said)
+            self.assertIsNotNone(r.fallback, said)              # his own line, if the AI fails
+            self.assertTrue(r.fallback.text, said)
+        self.assertEqual(h.handle("you're so cute").mood, "compliment")   # mood still moves
+
+    def test_chit_chat_is_canned_without_a_key(self):
+        r = self.make(False).handle("tell me something deep")
+        self.assertIsNone(r.ai_query)
+        self.assertTrue(r.text)
+
+    def test_quick_reactions_stay_built_in(self):
+        h = self.make(True)
+        for said in ("thanks", "lol", "ok", "sorry"):
+            self.assertIsNone(h.handle(said).ai_query, said)
+
     def test_no_key_fallback(self):
         h = self.make(False)
         self.assertIsNone(h.handle("why is the sky blue").ai_query)

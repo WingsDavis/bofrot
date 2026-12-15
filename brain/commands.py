@@ -59,6 +59,15 @@ MOOD_EVENTS = {"compliment": "compliment", "love": "compliment", "thanks": "than
                "insult": "insult", "todo_done": "task", "todo_all_done": "all_tasks"}
 
 
+def _chat(handler):
+    """Mark a chit-chat rule: with an AI key, the AI answers it instead (the
+    built-in line is kept as a backup for when the AI can't be reached)."""
+    def run(t: str, raw: str):
+        return handler(t, raw)
+    run.chatty = True
+    return run
+
+
 class CommandHandler:
     def __init__(self, memory: Memory, mode: Callable[[], str],
                  rng: random.Random | None = None, clock: Callable[[], datetime] = datetime.now,
@@ -105,47 +114,47 @@ class CommandHandler:
              lambda t, raw: self._reply("day", None, day=self._now().strftime("%A"))),
             (lambda t: re.search(r"\bdate\b|\bwhat'?s today\b|\bwhat is today\b", t) is not None,
              lambda t, raw: self._reply("date", None, date=self._date_text())),
-            (lambda t: re.search(r"\bjoke\b|make me laugh|something funny", t) is not None, self._joke),
-            (lambda t: re.search(r"\bfacts?\b|tell me something", t) is not None, self._fact),
+            (lambda t: re.search(r"\bjoke\b|make me laugh|something funny", t) is not None, _chat(self._joke)),
+            (lambda t: re.search(r"\bfacts?\b|tell me something", t) is not None, _chat(self._fact)),
             (lambda t: re.search(r"\bcoin\b|heads or tails", t) is not None, self._coin),
             (lambda t: re.search(r"\broll\b|\bdice\b|\bdie\b", t) is not None, self._dice),
             (lambda t: re.search(r"how are you|how'?s it going|how do you do|you good|how have you been", t)
-             is not None, lambda t, raw: self._reply("how_are_you", "happy")),
+             is not None, _chat(lambda t, raw: self._reply("how_are_you", "happy"))),
             (lambda t: re.search(r"who are you|what are you|what'?s your name|what is your name", t) is not None,
-             lambda t, raw: self._reply("who_are_you", "happy")),
+             _chat(lambda t, raw: self._reply("who_are_you", "happy"))),
             (lambda t: re.search(r"who (?:made|created|built|programmed) you|who'?s your (?:creator|maker)", t)
              is not None, lambda t, raw: self._reply("who_made_you", "happy")),
             (lambda t: re.search(r"\bare you (?:an? )?(?:ai|robot|real|alive|human|bot|person)\b", t) is not None,
-             lambda t, raw: self._reply("are_you_ai", "thinking")),
+             _chat(lambda t, raw: self._reply("are_you_ai", "thinking"))),
             # Mood and feelings (sad/stressed before happy: "not good" is not good).
             (lambda t: re.search(_FEEL + r"(?:sad|down|lonely|upset|depressed|unhappy|not (?:ok|okay|good|great|well)"
                                  r"|bad|awful|terrible|miserable)\b", t) is not None,
-             lambda t, raw: self._reply("user_sad", "love")),
+             _chat(lambda t, raw: self._reply("user_sad", "love"))),
             (lambda t: re.search(_FEEL + r"(?:stressed|anxious|overwhelmed|nervous|worried|panicking|freaking out)"
                                  r"|\bstressed out\b|\btoo much work\b", t) is not None,
-             lambda t, raw: self._reply("user_stressed", "chill")),
+             _chat(lambda t, raw: self._reply("user_stressed", "chill"))),
             (lambda t: re.search(_FEEL + r"(?:tired|sleepy|exhausted|drained|worn out|knackered)\b", t) is not None,
-             lambda t, raw: self._reply("user_tired", "tired")),
+             _chat(lambda t, raw: self._reply("user_tired", "tired"))),
             (lambda t: re.search(_FEEL + r"bored\b|^bored$|\bso bored\b|\bboring day\b", t) is not None,
-             lambda t, raw: self._reply("user_bored", "thinking")),
+             _chat(lambda t, raw: self._reply("user_bored", "thinking"))),
             (lambda t: re.search(_FEEL + r"(?:happy|great|good|awesome|amazing|excited|well|fantastic|wonderful)\b", t)
-             is not None, self._user_happy),
+             is not None, _chat(self._user_happy)),
             (lambda t: re.search(r"\b(?:thanks|thank you|thank u|thx|ty|cheers)\b", t) is not None,
              lambda t, raw: self._reply("thanks", "love")),
             (lambda t: re.search(r"\bmotivat|\bencourage me\b|\bpep talk\b|\bcheer me up\b"
-                                 r"|\bi can'?t do (?:this|it)\b|\bi give up\b", t) is not None, self._motivate),
+                                 r"|\bi can'?t do (?:this|it)\b|\bi give up\b", t) is not None, _chat(self._motivate)),
             (lambda t: re.search(r"\broast\b", t) is not None,
-             lambda t, raw: self._reply("roast", "smug" if self.mode == "sass" else "happy")),
+             _chat(lambda t, raw: self._reply("roast", "smug" if self.mode == "sass" else "happy"))),
             # What you think of him.
             (lambda t: re.search(r"\b(?:i )?love (?:you|u)\b|\bilu\b", t) is not None,
-             lambda t, raw: self._reply("love", "love")),
+             _chat(lambda t, raw: self._reply("love", "love"))),
             (lambda t: re.search(_YOU_ARE + r"(?:dumb|stupid|useless|annoying|ugly|bad|boring|trash|lame|weird|idiot)\b"
                                  r"|\bshut up\b|\bi hate (?:you|u)\b|\bgo away\b", t) is not None,
-             lambda t, raw: self._reply("insult", "smug" if self.mode == "sass" else "sad")),
+             _chat(lambda t, raw: self._reply("insult", "smug" if self.mode == "sass" else "sad"))),
             (lambda t: re.search(_YOU_ARE + r"(?:cute|adorable|awesome|great|amazing|best|smart|clever|cool|funny|"
                                  r"nice|sweet|good|helpful|lovely|brilliant)\b"
                                  r"|\bgood (?:job|bot|boy|robot|work)\b|\bwell done\b|\bi like (?:you|u)\b", t)
-             is not None, lambda t, raw: self._reply("compliment", "love")),
+             is not None, _chat(lambda t, raw: self._reply("compliment", "love"))),
             # Little reactions.
             (lambda t: re.fullmatch(r"(?:lol|lmao|rofl|haha\w*|hehe\w*|xd|:d|that'?s funny)", t) is not None,
              lambda t, raw: self._reply("laugh", "happy")),
@@ -176,6 +185,10 @@ class CommandHandler:
         for test, run in self._commands:
             if test(t):
                 reply = run(t, raw)
+                if reply is not None and getattr(run, "chatty", False) and self.ai_ready():
+                    # Chit-chat: a real answer beats a canned line. Keep the mood
+                    # effect, and the canned line in case the AI is unreachable.
+                    return Reply("", "thinking", ai_query=raw, mood=reply.mood, fallback=reply)
                 if reply is not None:
                     return reply
         reply = self.productivity.calculator(t, raw)
