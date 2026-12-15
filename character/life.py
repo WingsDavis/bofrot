@@ -111,7 +111,13 @@ class Life(QObject):
         elif walker.enabled and now >= walker.next_at:
             walker.start()
         elif now >= self._next_antic:
-            self.do_antic()
+            feel = self.app.weather.state if self.app.settings.get("weather_mood") else "nice"
+            if feel in ("hot", "cold") and self.rng.random() < 0.35:
+                self.a.express(feel, hold=4.0)                # v2: sweating or shivering
+                lo, hi = self.mood.antic_gap
+                self._next_antic = now + 4.0 + self.rng.uniform(lo, hi)
+            else:
+                self.do_antic()
         elif idle < ACTIVE_WITHIN and now >= self._next_line:
             self._next_line = now + self.rng.uniform(*LINE_GAP)
             level = self.mood.level

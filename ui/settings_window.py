@@ -169,6 +169,16 @@ class SettingsWindow(QDialog):
         tidy_box.setChecked(bool(s.get("tidy_offers")))
         tidy_box.toggled.connect(lambda on: s.set("tidy_offers", on))
         form.addRow("Desktop:", tidy_box)
+
+        wx = QCheckBox("Weather mood: sweat when it's hot, shiver when it's cold")
+        wx.setChecked(bool(s.get("weather_mood")))
+        wx.toggled.connect(lambda on: s.set("weather_mood", on))
+        form.addRow("Weather:", wx)
+        place = s.get("weather_place")
+        form.addRow("", _note(f"City: {place['name']}. Say \"my city is ...\" to change it."
+                              if isinstance(place, dict) else
+                              "Tell him \"my city is ...\" first. Only the city (then its rounded coordinates) "
+                              "is sent, to Open-Meteo."))
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 

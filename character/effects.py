@@ -886,6 +886,43 @@ class Salute(Effect):
         _arm(p, [at.body(64, -50), at.body(110, -95 - 40 * up), at.body(84 - 8 * up, hand_y)])
 
 
+class Frost(Effect):
+    """Shivering in the cold: icy snowflakes drifting down around him and little puffs of
+    breath (v2: weather mood)."""
+    fps = 30
+    FLAKES = ((-110, 0.0), (-60, 0.35), (95, 0.15), (125, 0.6), (-125, 0.8), (60, 0.5))
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        base = p.opacity()
+        ice = QColor("#7EC8F2")
+        pen = QPen(ice, 2.2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        for x, off in self.FLAKES:
+            u = (t / 3.2 + off) % 1.0
+            pt = at.body(x + 10 * math.sin(u * 7 + off * 9), -260 + 240 * u)
+            p.setOpacity(base * math.sin(math.pi * u))
+            p.save()
+            p.translate(pt)
+            p.rotate(t * 40 + off * 90)
+            p.setPen(pen)
+            for k in range(3):
+                p.drawLine(QPointF(-6, 0), QPointF(6, 0))
+                p.rotate(60)
+            p.restore()
+        # Puffs of breath from his mouth, every 1.6 s.
+        u = (t % 1.6) / 1.6
+        if u < 0.7:
+            from character import rig as R
+            pt = at.head(R.FACE_X - 50 - 40 * u, R.MOUTH_Y + 4 - 10 * u)
+            p.setOpacity(base * 0.8 * (1 - u / 0.7))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 255, 255, 230))
+            r = 6 + 12 * u
+            p.drawEllipse(pt, r, r * 0.8)
+        p.setOpacity(base)
+        p.setPen(Qt.PenStyle.NoPen)
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -918,6 +955,7 @@ class EffectLayer:
             "climb_arms": ClimbArms,
             "dream": Dream,
             "crack": Crack,
+            "frost": Frost,
             "salute": Salute,
         }
 

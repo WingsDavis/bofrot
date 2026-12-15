@@ -33,6 +33,11 @@ _BDAY_SET = re.compile(r"^(?:my (?:birthday|bday|b-day)(?: is|'s)?(?: on)?|i was
 _BDAY_TODAY = re.compile(r"^(?:it'?s|today is|today'?s) my (?:birthday|bday|b-day)\b", re.I)
 _BDAY_ASK = re.compile(r"\b(?:when(?:'?s| is) my (?:birthday|bday)|do you know my (?:birthday|bday)"
                        r"|how (?:long|many days) (?:until|till|to) my (?:birthday|bday))\b", re.I)
+_CITY_SET = re.compile(r"^(?:my city is|i live in|i'?m in|i am in|set (?:my )?(?:weather )?city to|"
+                       r"my location is|weather city is)\s+(.+?)[.!]*$", re.I)
+_WEATHER_ASK = re.compile(r"^(?:what(?:'s| is) the weather(?: like)?(?: today| now| outside)?|how(?:'s| is) the weather"
+                          r"(?: today| outside)?|weather|is it (?:hot|cold) (?:outside|today)|what(?:'s| is) the "
+                          r"temperature(?: outside)?)[?!.]*$", re.I)
 _AGE_ASK = re.compile(r"^(?:how old are you|what(?:'s| is) your age|when were you born|how long have we been "
                       r"(?:together|friends)|how many days (?:old )?are you|your age)[?!.]*$", re.I)
 _NAME_ASK = re.compile(r"\b(?:what'?s|what is|do you know|say|tell me) my name\b|^who am i\b", re.I)
@@ -92,6 +97,8 @@ class CommandHandler:
         self.ai_ready: Callable[[], bool] = lambda: False             # set by the app: key present
         self.hunger_level: Callable[[], tuple[str, int]] = lambda: ("full", 0)   # set by the app (v2)
         self.age_days: Callable[[], int] = lambda: 0                         # set by the app (v2)
+        self.locate_city: Callable[[str], None] = lambda city: None          # set by the app (v2)
+        self.weather_now: Callable[[], dict | None] = lambda: None           # set by the app (v2)
         self._unknowns = 0
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
             (lambda t: bool(_BDAY_TODAY.match(t)), self._bday_today),
@@ -102,6 +109,8 @@ class CommandHandler:
             *self.stats.commands(),
             *self.productivity.commands(),
             (lambda t: bool(_AGE_ASK.match(t)), self._age_ask),
+            (lambda t: bool(_CITY_SET.match(t)), self._city_set),
+            (lambda t: bool(_WEATHER_ASK.match(t)), self._weather_ask),
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),
             (lambda t: bool(_NAME_ASK.search(t)), self._name_ask),
             (lambda t: re.fullmatch(r"(?:switch to |go |turn on |enable |use )?(?:sass|sassy)(?: mode)?"
@@ -296,6 +305,25 @@ class CommandHandler:
         if days == 0:
             return self._reply("bday_is_today", "celebrating")
         return self._reply("bday_known", "happy", date=B.pretty(value), days=str(days))
+
+    def _city_set(self, t: str, raw: str) -> Reply:
+        m = _CITY_SET.match(raw.strip()) or _CITY_SET.match(t)
+        city = m.group(1).strip().strip("\"'") if m else ""
+        if not city or len(city) > 60:
+            return self._reply("unknown", "confused")
+        self.locate_city(city)
+        return self._reply("weather_looking", "thinking", city=city)
+
+    def _weather_ask(self, t: str, raw: str) -> Reply:
+        from features.weather import describe
+        now = self.weather_now()
+        if now is None:
+            return self._reply("weather_need_city", "thinking")
+        if now.get("temp") is None:
+            return self._reply("weather_unknown", "thinking", city=now["place"])
+        sky = describe(now.get("code"))
+        return self._reply(f"weather_now_{now['feel']}", {"hot": "hot", "cold": "cold"}.get(now["feel"], "happy"),
+                           city=now["place"], temp=f"{round(now['temp'])}°C", sky=sky or "out there")
 
     def _age_ask(self, t: str, raw: str) -> Reply:
         from features.age import VETERAN_DAYS, describe

@@ -360,6 +360,11 @@ item. Switch it off in **Settings > General > Hunger**.
   1 week, 30 days, 100 days, a year and so on each get a little party. After 30 days he's a
   veteran and picks up old-timer habits: a creaky back stretch (*crack!*), a proper salute and
   stories from the old days.
+- **Weather mood:** tell him "my city is ..." and he feels the weather with you: sweating when
+  it's 30°C or more, shivering with snowflakes and frosty breath at 12°C or less. He says so
+  when it turns hot or cold, and "what's the weather?" gets the current reading. Uses
+  Open-Meteo (free, no key): nothing is sent until you set a city, then only its rounded
+  coordinates, every 30 minutes. Toggle in Settings.
 
 ### Living on your desktop
 

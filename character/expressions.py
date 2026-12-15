@@ -79,6 +79,9 @@ _LIST = [
     # v2: the volume is far too loud: eyes squeezed shut, ducking, noise battering him.
     Expression("too_loud", face="squint", mouth="frown", body={"squash": -0.06, "head_dy": 6, "head_tilt": -4},
                effects=("noise",), wobble=True),
+    # v2: weather mood: cold out: hunched up, shivering, breath puffs and snowflakes.
+    Expression("cold", face="squint", mouth="frown", body={"squash": -0.05, "head_dy": 5},
+               effects=("frost",), wobble=True, breath=0.5),
     Expression("tired", face="tired",
                body={"head_dy": 5, "squash": -0.05, "head_tilt": 6},
                effects=("sweat",), breath=1.5),

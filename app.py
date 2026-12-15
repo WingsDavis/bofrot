@@ -25,6 +25,7 @@ from features import sound
 from features.daytime import DayTime
 from features.hunger import Hunger
 from features.diary import Diary
+from features import weather
 from features.age import Age, describe as describe_age
 from features import tidy
 from features.streaks import TRICK_NAMES, Streaks
@@ -140,6 +141,18 @@ class BofrotApp:
         # v2: he gets older (dated from his first day; older installs from their data folder)
         self.age = Age(self._born_on(), self.settings.get("age_celebrated"))
         self.commands.age_days = lambda: self.age.days(datetime.now().date())
+        # v2: weather mood (only once you've told him your city)
+        self.weather = weather.WeatherMood()
+        self._weather_worker = weather.WeatherWorker()
+        self._weather_worker.located.connect(self._city_found)
+        self._weather_worker.updated.connect(self._weather_update)
+        self._pending_city = ""
+        self.commands.locate_city = self._locate_city
+        self.commands.weather_now = self._weather_now
+        self._weather_timer = QTimer(self.pet)
+        self._weather_timer.timeout.connect(self._fetch_weather)
+        self._weather_timer.start(30 * 60 * 1000)
+        QTimer.singleShot(20_000, self._fetch_weather)
         # v2: streaks and levels
         self.streaks = Streaks(self.settings.get("streaks"), lambda st: self.settings.set("streaks", st))
         # v2: the nightly diary (counts kept locally; program names only, never titles).
@@ -939,6 +952,44 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- weather mood (v2) -------------------------------------------------------
+    def _locate_city(self, city: str) -> None:
+        self._pending_city = city
+        self._weather_worker.locate(city)
+
+    def _city_found(self, place) -> None:
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        if not place:
+            self.say(pick("weather_no_city", mode, name=name, city=self._pending_city), "confused", hold=3.5)
+            return
+        where = f"{place['name']}, {place['country']}" if place.get("country") else place["name"]
+        self.settings.set("weather_place", {"name": where, "lat": place["lat"], "lon": place["lon"]})
+        self.say(pick("weather_city_set", mode, name=name, city=where), "happy", hold=3.5)
+        self.weather.state = "nice"                           # react to the first reading for the new place
+        self._fetch_weather()
+
+    def _fetch_weather(self) -> None:
+        place = self.settings.get("weather_place")
+        if isinstance(place, dict) and "lat" in place and self.settings.get("weather_mood"):
+            self._weather_worker.fetch(place["lat"], place["lon"])
+
+    def _weather_update(self, reading) -> None:
+        turned = self.weather.update(reading)
+        if not turned or not self.pet.isVisible() or self.life.state != "awake" or self.life.busy():
+            return
+        if self.features.pomodoro.focusing or user_idle_seconds() > 60:
+            return
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        temp = f"{round(self.weather.temp)}°C"
+        self.say(pick(f"weather_{turned}", mode, name=name, temp=temp), turned, hold=4.5)
+
+    def _weather_now(self) -> dict | None:
+        place = self.settings.get("weather_place")
+        if not isinstance(place, dict):
+            return None
+        return {"place": place.get("name", ""), "temp": self.weather.temp, "code": self.weather.code,
+                "feel": self.weather.state}
+
     # ----- getting older (v2) -----------------------------------------------------
     def _born_on(self):
         from datetime import date

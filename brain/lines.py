@@ -613,6 +613,46 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "weather_looking": {
+        "chill": ["Ooh, {city}! Let me look it up...", "Finding {city} on my map..."],
+        "sass": ["{city}? Hold on, consulting my satellites.", "Looking up {city}. One moment."],
+    },
+    "weather_city_set": {
+        "chill": ["Found it: {city}! Now I'll feel the weather with you.", "{city}! Got it. I'll keep an eye on the sky."],
+        "sass": ["{city}. Noted. I'll judge your weather from here.", "{city}. Fine choice. Probably."],
+    },
+    "weather_no_city": {
+        "chill": ["Hmm, I couldn't find {city}. Maybe check the spelling, or I'm offline?"],
+        "sass": ["{city}? Never heard of it. Spell it properly, or check the Wi-Fi."],
+    },
+    "weather_need_city": {
+        "chill": ["Tell me your city first! Say \"my city is ...\"."],
+        "sass": ["Where even ARE you? Say \"my city is ...\"."],
+    },
+    "weather_unknown": {
+        "chill": ["I haven't checked {city} yet. Give me a minute!"],
+        "sass": ["Still waiting on the weather for {city}. Patience."],
+    },
+    "weather_now_hot": {
+        "chill": ["It's {temp} and {sky} in {city}. So hot! I'm melting.", "{temp} in {city}! Drink some water!"],
+        "sass": ["{temp} in {city}. I'm literally overheating.", "{temp}. {sky}. I'm a toaster now."],
+    },
+    "weather_now_cold": {
+        "chill": ["Brrr! It's {temp} and {sky} in {city}. Wrap up warm!", "{temp} in {city}... my circuits are chilly!"],
+        "sass": ["{temp}. In {city}. Why do you live there?", "Brrr. {temp}. Someone turn up the sun."],
+    },
+    "weather_now_nice": {
+        "chill": ["It's {temp} and {sky} in {city}. Lovely!", "{temp} in {city}, {sky}. Nice!"],
+        "sass": ["{temp}, {sky} in {city}. Acceptable.", "{temp} in {city}. I've seen worse."],
+    },
+    "weather_hot": {
+        "chill": ["Phew, it's {temp} out there! I'm sweating!", "{temp}?! So hot. Stay cool and drink water!"],
+        "sass": ["{temp}. I'm melting. Fan me. Now.", "It's {temp}. I did not sign up for this."],
+    },
+    "weather_cold": {
+        "chill": ["Brrr! It's only {temp}. Wrap up warm!", "{temp}... *shiver* Got a blanket?"],
+        "sass": ["{temp}. My bolts are freezing.", "Brrr. {temp}. Who ordered winter?"],
+    },
     "age_ask": {
         "chill": ["I'm {age}! In {left} more days I'll be a proper veteran.", "{age}! Still a baby bot, really."],
         "sass": ["{age}. Young, fresh, fabulous.", "{age}. Don't ask a robot his age."],
