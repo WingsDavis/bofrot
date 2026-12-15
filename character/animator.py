@@ -57,6 +57,7 @@ EXPR_CHANNELS = {
     "lean": (150, 15, 0.05), "head_tilt": (160, 14, 0.05),
     "head_dy": (180, 16, 0.05), "squash": (200, 16, 0.001),
     "turn": (90, 13, 0.003),
+    "antenna": (60, 9, 0.1),           # v2: a drooping antenna (no Wi-Fi)
 }
 INTERRUPTS = {"talking", "listening", "thinking", "dizzy", "sleeping", "sulk", "angry", "grumpy"}
 SLEEP_MS = 100          # asleep: at most 10 fps (spec: lower the frame rate)
@@ -325,6 +326,8 @@ class Animator(QObject):
             else:
                 self.pose.sprite = S.clip_frame(e.clip, t)
         self.pose.frame = S.clip_frame("idle", self._idle_t) if "idle" in S.CLIPS else ""
+        if e.body.get("antenna"):
+            self.pose.frame = ""                         # the jointed puppet, so the antenna can droop
         if self.walk_sprite:
             self.pose.sprite = self.walk_sprite
 
@@ -369,7 +372,7 @@ class Animator(QObject):
         sway = 3.0 * math.sin(phase - 1.2)
         p.arm_l = sway + self._drag_arms + ch.get("arm_l", 0.0) + ex["arm_l"]
         p.arm_r = sway + self._drag_arms + ch.get("arm_r", 0.0) + ex["arm_r"]
-        p.antenna = self.antenna.x + 1.5 * math.sin(phase - 1.6) + ch.get("antenna", 0.0)
+        p.antenna = self.antenna.x + 1.5 * math.sin(phase - 1.6) + ch.get("antenna", 0.0) + ex["antenna"]
         p.look_x, p.look_y = self._look
         p.blink = blink
         p.face_squash = swap

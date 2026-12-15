@@ -613,6 +613,14 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "wifi_lost": {
+        "chill": ["Uh oh... the Wi-Fi's gone. Searching for signal...", "Hello? Internet? Where did you go?"],
+        "sass": ["No Wi-Fi. We're living in the stone age now.", "The internet left. I'm not taking it personally."],
+    },
+    "wifi_back": {
+        "chill": ["Signal found! We're back online!", "Yay, the Wi-Fi's back!"],
+        "sass": ["Internet's back. Civilisation restored.", "Back online. Crisis over."],
+    },
     "woke_morning": {
         "chill": ["Good morning! *big stretch* I had the best nap.", "Mmm, morning already? Let's go!"],
         "sass": ["Ugh. Morning. Five more minutes next time.", "You woke me up. This had better be worth it."],

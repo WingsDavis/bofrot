@@ -160,6 +160,7 @@ class BofrotApp:
         self.battery_watch = BatteryWatch()
         self.plug_watch = PlugWatch()                     # v2: unplugged mode
         self.sleep_watch = pcwatch.SleepWatch()           # v2: the laptop woke from sleep
+        self.net_watch = pcwatch.NetWatch()               # v2: Wi-Fi drops
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
         self._hot_said_at = -1e9
         self.commands.system = lambda: self.sampler.latest
@@ -560,6 +561,18 @@ class BofrotApp:
         if self.power_saving and self.walker.walking:
             self.walker.stop()
 
+    def _net_event(self, event: str) -> None:
+        """Wi-Fi dropped: his antenna droops and he hunts for a signal. Back: relief (v2)."""
+        if (not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.state != "awake"
+                or self.features.pomodoro.focusing or self.life.busy()):
+            return
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        if event == "lost":
+            self.say(pick("wifi_lost", mode, name=name), "no_signal", hold=6.0)
+        else:
+            self.say(pick("wifi_back", mode, name=name), "excited", hold=3.0)
+            self.animator.hop(28)
+
     def _woke_up(self) -> None:
         """The laptop woke up: a good-morning stretch (v2)."""
         if not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.busy():
@@ -598,6 +611,9 @@ class BofrotApp:
     def _check_stats(self) -> None:
         if self.sleep_watch.update() == "woke":
             QTimer.singleShot(2500, self._woke_up)        # give Windows a moment to settle
+        net = self.net_watch.update(pcwatch.online())
+        if net:
+            self._net_event(net)
         s = self.sampler.sample()
         before = self.power_state()
         battery = self.battery_watch.update(s.battery)

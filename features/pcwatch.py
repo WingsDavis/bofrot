@@ -25,3 +25,41 @@ class SleepWatch:
         if last is not None and now - last > WOKE_GAP:
             return "woke"
         return None
+
+
+# ----- Wi-Fi / internet ------------------------------------------------------------------------
+
+def online() -> bool | None:
+    """Does Windows think there's a network connection? None if it can't say."""
+    import ctypes
+    from ctypes import wintypes
+    try:
+        flags = wintypes.DWORD()
+        return bool(ctypes.windll.wininet.InternetGetConnectedState(ctypes.byref(flags), 0))
+    except (AttributeError, OSError):
+        return None
+
+
+class NetWatch:
+    """"lost" after two offline readings in a row (a blip isn't worth panicking over),
+    "back" when it returns. The first reading is quiet."""
+
+    def __init__(self) -> None:
+        self.state: str | None = None          # "up" / "down"
+        self._offline_count = 0
+
+    def update(self, is_online: bool | None) -> str | None:
+        if is_online is None:
+            return None
+        if is_online:
+            self._offline_count = 0
+            was, self.state = self.state, "up"
+            return "back" if was == "down" else None
+        self._offline_count += 1
+        if self.state is None:
+            self.state = "down" if self._offline_count >= 2 else None
+            return None
+        if self.state == "up" and self._offline_count >= 2:
+            self.state = "down"
+            return "lost"
+        return None

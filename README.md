@@ -350,6 +350,7 @@ item. Switch it off in **Settings > General > Hunger**.
 He notices what your PC is doing:
 
 - **Waking from sleep:** open the lid and he does a big good-morning stretch.
+- **Wi-Fi drops:** his antenna droops and he looks around for a signal, then cheers when it's back.
 - **Charger plugged in:** a sigh of relief while a battery fills up on his visor.
 
 Switch these off in **Settings > General > My PC**.

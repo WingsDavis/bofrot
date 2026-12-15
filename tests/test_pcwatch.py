@@ -19,8 +19,27 @@ class Sleep(unittest.TestCase):
         self.assertIsNone(w.update())
 
 
+class Net(unittest.TestCase):
+    def test_drop_and_return(self):
+        w = W.NetWatch()
+        self.assertIsNone(w.update(True))                  # first reading: quiet
+        self.assertIsNone(w.update(False))                 # one blip
+        self.assertIsNone(w.update(True))
+        self.assertIsNone(w.update(False))
+        self.assertEqual(w.update(False), "lost")
+        self.assertIsNone(w.update(False))
+        self.assertEqual(w.update(True), "back")
+        self.assertIsNone(w.update(None))
+
+    def test_starting_offline_is_quiet(self):
+        w = W.NetWatch()
+        self.assertIsNone(w.update(False))
+        self.assertIsNone(w.update(False))
+        self.assertEqual(w.update(True), "back")
+
+
 class Lines(unittest.TestCase):
-    KEYS = ["woke_morning", "woke_up"]
+    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back"]
 
     def test_lines(self):
         from brain.lines import pick
