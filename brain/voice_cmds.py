@@ -7,6 +7,7 @@ action, because the voices live on the speech thread:
   walk:go, walk:stay, walk:free (stage 13: walking about)
   chaos:on, chaos:off, chaos:go, chaos:hide, chaos:dance (v2: chaos mode)
   feed:give (v2: feed him a bofrot); "are you hungry" is answered here
+  perch:go, perch:down (v2: perching on windows)
 """
 from __future__ import annotations
 
@@ -65,6 +66,9 @@ _FEED = re.compile(r"^(?:feed (?:you|bofrot|him)|(?:here'?s|have|want) (?:a |som
                    r"|have a snack|dinner time|food time)(?: please)?[?!.]*$")
 _HUNGRY_ASK = re.compile(r"^(?:are you hungry|how hungry are you|you hungry|hunger|are you full|did you eat"
                          r"|have you eaten|hungry\??)[?!.]*$")
+_PERCH = re.compile(r"^(?:perch|(?:go |get |climb |jump |hop )?(?:up )?(?:on|onto) (?:the |my |this )?window"
+                    r"|sit on (?:the |my |this )?window|climb up|go sit up there)(?: please)?[?!.]*$")
+_PERCH_DOWN = re.compile(r"^(?:get down|come down|hop down|jump down|get off (?:the |my )?window)(?: please)?[?!.]*$")
 _CONVO_ON = re.compile(r"^(?:(?:turn |switch )?on conversation mode|conversation mode on|keep listening"
                        r"|(?:enable|start) conversation mode)$")
 _CONVO_OFF = re.compile(r"^(?:(?:turn |switch )?off conversation mode|conversation mode off"
@@ -100,6 +104,8 @@ class VoiceCommands:
             (lambda t: _DANCE.match(t) is not None, lambda t, raw: self._walk("chaos_dance_ask", "chaos:dance", "excited")),
             (lambda t: _FEED.match(t) is not None, lambda t, raw: self._walk("feed_ask", "feed:give", "excited")),
             (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
+            (lambda t: _PERCH.match(t) is not None, lambda t, raw: self._walk("perch_go_ask", "perch:go", "excited")),
+            (lambda t: _PERCH_DOWN.match(t) is not None, lambda t, raw: self._walk("perch_down", "perch:down", "content")),
             (lambda t: _CONVO_ON.match(t) is not None, lambda t, raw: self._act("convo_on", "convo:on", "happy")),
             (lambda t: _CONVO_OFF.match(t) is not None, lambda t, raw: self._act("convo_off", "convo:off")),
             (self._is_voice_name, self._use),

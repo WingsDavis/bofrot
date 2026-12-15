@@ -612,6 +612,31 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Game time! Good luck, have fun!", "Ooh, gaming! I'll cheer you on."],
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
+    # ----- perching (v2) -------------------------------------------------------------
+    "perch_go_ask": {
+        "chill": ["Up I go!", "Ooh, a view from the top!"],
+        "sass": ["Fine. I'll take the high ground.", "Watch this."],
+    },
+    "perch_up": {
+        "chill": ["Nice view from up here!", "Comfy! I'll just sit here a while.", "Hi from up here!"],
+        "sass": ["Look at me. Up here. Superior.", "Best seat in the house.", "Don't move this window. I mean it."],
+    },
+    "perch_down": {
+        "chill": ["Okay, coming down!", "Hop! Back on the floor."],
+        "sass": ["Fine, I'll come down. Spoilsport.", "Leaving my throne. Happy?"],
+    },
+    "perch_no_room": {
+        "chill": ["Hmm, there's no room to sit on that window.", "I can't fit up there. Try a smaller window?"],
+        "sass": ["No room up there. Un-maximise it first.", "Where exactly am I meant to sit? Make some space."],
+    },
+    "perch_fall_moved": {
+        "chill": ["Whoa! You moved the window! I fell off!", "Ow! Warn me before you move it next time!"],
+        "sass": ["Hey! I was sitting there!", "Rude. Very rude. I was ON that."],
+    },
+    "perch_fall_gone": {
+        "chill": ["Hey, where did my window go?!", "Whoops! My seat disappeared!"],
+        "sass": ["You closed my seat. With me on it.", "Excuse me, I was using that window."],
+    },
     # ----- feeding (v2) ---------------------------------------------------------------
     "feed_ask": {
         "chill": ["A bofrot? For me? Yes please!", "Ooh, snack time!"],

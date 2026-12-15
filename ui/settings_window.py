@@ -127,6 +127,15 @@ class SettingsWindow(QDialog):
         full.setChecked(bool(s.get("hide_fullscreen")))
         full.toggled.connect(lambda on: s.set("hide_fullscreen", on))
         form.addRow("", full)
+        perch = QCheckBox("Sit on top of the window I'm using now and then")
+        perch.setChecked(bool(s.get("perch")))
+
+        def toggle_perch(on: bool) -> None:
+            s.set("perch", on)
+            if not on:
+                self.app.percher.hop_down()
+        perch.toggled.connect(toggle_perch)
+        form.addRow("Perching:", perch)
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 

@@ -345,6 +345,16 @@ When he's peckish he drops hints; when he's hungry he asks for food and his mood
 sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
 item. Switch it off in **Settings > General > Hunger**.
 
+### Perching on windows
+
+Every few minutes, if there's room, he jumps up onto the title bar of the window you're
+using and sits there for a minute or two, then hops back down. Move the window, minimise
+it or close it while he's up there and he falls off, lands dizzy and tells you off. He
+won't perch on a maximised window (there's no room above it).
+
+Say "sit on my window" or "get down" to send him up or bring him down, or switch it off
+in **Settings > General > Perching**.
+
 ### Window awareness
 
 He notices which app you're in and, once you've stayed there a few seconds, reacts:

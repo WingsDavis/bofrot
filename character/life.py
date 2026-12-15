@@ -96,9 +96,12 @@ class Life(QObject):
         if idle < ACTIVE_WITHIN and self.mood.should_sulk():
             self.sulk()
             return
-        walker, chaos = self.app.walker, self.app.chaos
-        if chaos.enabled and now >= chaos.next_at and not self.app.power_saving:
+        walker, chaos, percher = self.app.walker, self.app.chaos, self.app.percher
+        if chaos.enabled and now >= chaos.next_at and not self.app.power_saving and not percher.active:
             chaos.start()
+        elif (percher.enabled and not percher.active and now >= percher.next_at and not self.app.power_saving
+              and percher.start()):
+            pass                                              # up he goes
         elif walker.enabled and now >= walker.next_at:
             walker.start()
         elif now >= self._next_antic:
@@ -114,7 +117,7 @@ class Life(QObject):
         return (app.bubble.isVisible() or app.chat.isVisible() or app.card.isVisible()
                 or app.ai_pending or app._alerting or app.voice.in_conversation
                 or app.voice.busy or a.player.busy or a._dragging or app.walker.walking
-                or app.chaos.active
+                or app.chaos.active or app.percher.moving
                 or a.expression.name != a.base_expression)
 
     # ----- mood ------------------------------------------------------------------------
@@ -136,6 +139,9 @@ class Life(QObject):
             return "hot"                                     # fanning himself, sweating
         if self.app.features.pomodoro.focusing:
             return "chill"                                   # sits quietly while you focus
+        percher = getattr(self.app, "percher", None)        # made after Life
+        if percher is not None and percher.perched:
+            return "chill"                                   # sitting on your window's title bar
         return RESTING_FACE[self.mood.level]
 
     def refresh_base(self) -> None:

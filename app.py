@@ -27,6 +27,7 @@ from features import windows as winwatch
 from features.idle import user_idle_seconds
 from character.life import Life
 from character.chaos import Chaos
+from character.perch import Percher
 from character.walker import Walker
 from features.stats import BatteryWatch, CpuWatch, PlugWatch, Sampler
 from features.stores import Features
@@ -155,6 +156,7 @@ class BofrotApp:
         self.pet.hovered.connect(self.life.hovered)
         self.walker = Walker(self)                       # stage 13: walks and plays along the floor
         self.chaos = Chaos(self)                         # v2: chaos mode and hide and seek
+        self.percher = Percher(self)                     # v2: sits on the title bar of your window
 
         self.menu = BofrotMenu(self)
         self.tray = Tray(icon, self.menu, self.toggle_visible)
@@ -177,6 +179,7 @@ class BofrotApp:
 
     def _drag_started(self) -> None:
         self.walker.stop(face_front=False)
+        self.percher.cancel()                            # picked up off his perch
         self.animator.set_dragging(True)
         self.life.drag_started()
 
@@ -193,6 +196,7 @@ class BofrotApp:
         self._stepped_aside = False
         if self.pet.isVisible():
             self.chaos.cancel()
+            self._off_perch()
             self._end_alert()
             self.bubble.hide_now()
             self.card.hide()
@@ -404,6 +408,17 @@ class BofrotApp:
             self.voice.end_conversation()
             self.say(reply.text, reply.expression, hold=1.2, then=lambda: self.feed(drop_on_him=True), then_ms=300)
             return
+        if reply.action in ("perch:go", "perch:down"):
+            self.voice.end_conversation()
+            if reply.action == "perch:down":
+                self.say(reply.text, reply.expression, hold=1.5)
+                self.percher.hop_down()
+                return
+            if self.percher.active or self.percher.spot() is None:
+                self.say(self.commands._reply("perch_no_room", "confused").text, "confused", hold=3.0)
+                return
+            self.say(reply.text, reply.expression, hold=1.2, then=self._perch_now, then_ms=400)
+            return
         if reply.action and reply.action.startswith("chaos:"):
             what = reply.action.split(":", 1)[1]
             if what in ("on", "off"):
@@ -588,6 +603,20 @@ class BofrotApp:
             self.act(self.commands._reply(f"nudge_{kind}", "happy"))
             self.animator.hop(30)
 
+    # ----- perching (v2) -------------------------------------------------------
+    def _perch_now(self) -> None:
+        self.bubble.hide_now()
+        if not self.percher.start():
+            self.say(self.commands._reply("perch_no_room", "confused").text, "confused", hold=3.0)
+
+    def _off_perch(self) -> None:
+        """Back to the floor at once (hiding, quitting, stepping aside)."""
+        if self.percher.active:
+            floor = self.percher.floor()
+            self.percher.cancel()
+            self.pet.move_anchor_to(floor)
+            self.settings.set("position", [floor.x(), floor.y()])
+
     # ----- feeding (v2) --------------------------------------------------------
     def _over_him(self, rect) -> bool:
         a, s = self.pet.anchor(), self.pet.scale * self.animator.pose.grow
@@ -626,6 +655,9 @@ class BofrotApp:
     def _go_for_snack(self) -> None:
         snack = self._snack
         if snack is None or not snack.on_floor or self.life.state == "sulking":
+            return
+        if self.percher.active:
+            self.percher.hop_down(then=self._go_for_snack)     # down from his perch first
             return
         if self.life.state == "asleep":
             self.life.wake(startled=False)
@@ -691,6 +723,7 @@ class BofrotApp:
         # Something fills the whole screen (a game, a fullscreen video): step aside.
         if full and self.settings.get("hide_fullscreen") and not self._snack:
             if self.pet.isVisible() and not self.chaos.hiding:
+                self._off_perch()
                 self._stepped_aside = True
                 self.walker.stop(face_front=False)
                 self.bubble.hide_now()
@@ -841,6 +874,7 @@ class BofrotApp:
 
     def _on_quit(self) -> None:
         self.chaos.cancel()
+        self._off_perch()
         if self._snack is not None:
             self._snack.close()                    # back from hiding before saving where he is
         # Qt has already closed the windows by now, but pos() is still valid.

@@ -157,3 +157,49 @@ def _fills_screen(hwnd) -> bool:
         return False
     # QUNS_BUSY (fullscreen app), QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
     return state.value in (2, 3, 4)
+
+
+# ----- perching (v2): the window he sits on ------------------------------------------------
+
+def front_window() -> int | None:
+    """Handle of the window you're in, unless it's Bofrot's own or the desktop."""
+    if sys.platform != "win32":
+        return None
+    user32 = ctypes.windll.user32
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if pid.value == os.getpid():
+        return None
+    cls = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, cls, 256)
+    if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+        return None
+    return hwnd
+
+
+def window_ok(hwnd: int) -> bool:
+    """Still there, visible and not minimised."""
+    user32 = ctypes.windll.user32
+    return bool(user32.IsWindow(hwnd) and user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd))
+
+
+def is_maximised(hwnd: int) -> bool:
+    return bool(ctypes.windll.user32.IsZoomed(hwnd))
+
+
+def window_box(hwnd: int) -> tuple[int, int, int, int] | None:
+    """(left, top, right, bottom) of what you actually see of the window, in physical
+    pixels (without the invisible resize borders Windows 10/11 add)."""
+    rect = wintypes.RECT()
+    DWMWA_EXTENDED_FRAME_BOUNDS = 9
+    try:
+        ok = ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(rect),
+                                                        ctypes.sizeof(rect)) == 0
+    except (AttributeError, OSError):
+        ok = False
+    if not ok and not ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return None
+    return rect.left, rect.top, rect.right, rect.bottom
