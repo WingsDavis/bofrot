@@ -38,7 +38,7 @@ _LIST = [
     Expression("excited", sprite="excited", body={"squash": 0.03}, effects=("sparks_loop",)),
     Expression("smug", sprite="smug", effects=("sparkle",)),
     Expression("chill", sprite="chill", breath=1.35),                    # sitting
-    Expression("sleeping", sprite="sleeping", effects=("zzz",), look=(0.0, 0.0), breath=1.8),
+    Expression("sleeping", sprite="sleeping", effects=("zzz", "dream"), look=(0.0, 0.0), breath=1.8),
     Expression("angry", sprite="angry", effects=("anger", "steam")),
     Expression("surprised", sprite="surprised", body={"squash": 0.04}, effects=("exclaim",)),
     Expression("confused", sprite="confused", effects=("question",)),

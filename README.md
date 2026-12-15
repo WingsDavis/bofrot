@@ -345,6 +345,11 @@ When he's peckish he drops hints; when he's hungry he asks for food and his mood
 sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
 item. Switch it off in **Settings > General > Hunger**.
 
+### Personality
+
+- **Dreams:** while he sleeps, a thought cloud floats up beside him showing what he's dreaming
+  about (a giant bofrot, stars, music, counting sheep...). Ask "what were you dreaming about?"
+
 ### Living on your desktop
 
 - **Sticky notes:** come back after 20 minutes or more away (idle, locked or asleep) and

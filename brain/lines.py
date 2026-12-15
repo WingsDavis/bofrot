@@ -613,6 +613,38 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "dream_none": {
+        "chill": ["I haven't dreamt yet today. Let me nap and I'll tell you!"],
+        "sass": ["No dreams. You keep waking me up."],
+    },
+    "dream_bofrot": {
+        "chill": ["I dreamt about a GIANT bofrot. It was the size of a house!"],
+        "sass": ["Bofrots. Mountains of them. Then I woke up. Tragic."],
+    },
+    "dream_star": {
+        "chill": ["I dreamt I was flying through the stars! So sparkly."],
+        "sass": ["I was a famous star. Obviously."],
+    },
+    "dream_heart": {
+        "chill": ["I dreamt about you! We were best friends. Well, we are."],
+        "sass": ["I dreamt about... nothing. Definitely not you. Shh."],
+    },
+    "dream_music": {
+        "chill": ["I dreamt I was in a band! I played the antenna."],
+        "sass": ["I was a pop star. Sold-out tour. Then you woke me."],
+    },
+    "dream_sheep": {
+        "chill": ["I was counting sheep. I got to 47! Then I fell asleep... in my sleep."],
+        "sass": ["Sheep. Robots count electric sheep, you know."],
+    },
+    "dream_battery": {
+        "chill": ["I dreamt my battery was 100% forever. Best dream ever."],
+        "sass": ["Infinite battery. Never unplugged. Pure fantasy."],
+    },
+    "dream_moon": {
+        "chill": ["I dreamt I bounced all the way to the moon!"],
+        "sass": ["I went to the moon. Didn't invite you. Sorry."],
+    },
     "tidy_ask": {
         "chill": ["Let me have a look..."],
         "sass": ["Brace yourself. Looking now."],

@@ -726,6 +726,119 @@ class ClimbArms(Effect):
                      at.body(side * 100, -214 - reach)])
 
 
+class Dream(Effect):
+    """A thought cloud floating up beside his head while he sleeps, with what he's dreaming
+    about inside: a bofrot, a star, a heart, music, a sheep, a full battery or the moon (v2).
+    A new dream every 10 seconds."""
+    fps = 15
+    PERIOD = 10.0
+    DREAMS = ("bofrot", "star", "heart", "music", "sheep", "battery", "moon")
+    last: str | None = None              # what he dreamt about most recently (any instance)
+
+    def __init__(self, start: float) -> None:
+        super().__init__(start)
+        import random as _r
+        self._order = list(self.DREAMS)
+        _r.shuffle(self._order)
+
+    def dream_at(self, t: float) -> str:
+        return self._order[int(t // self.PERIOD) % len(self._order)]
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        u = (t % self.PERIOD) / self.PERIOD
+        what = self.dream_at(t)
+        Dream.last = what
+        base = p.opacity()
+        cx, cy = -84.0, -262.0
+        # Three little bubbles rising to the cloud, then the cloud.
+        p.setPen(QPen(C.OUTLINE, 2.2))
+        p.setBrush(QColor(255, 255, 255, 235))
+        for i, (bx, by, r) in enumerate(((-38, -196, 4.5), (-52, -212, 6.5), (-64, -226, 8.5))):
+            if u > 0.04 + i * 0.04:
+                p.setOpacity(base * min(1.0, (u - 0.04 - i * 0.04) * 12) * (1 - max(0.0, u - 0.85) / 0.15))
+                p.drawEllipse(at.head(bx, by), r, r)
+        if u < 0.18:
+            p.setOpacity(base)
+            return
+        grow = min(1.0, (u - 0.18) / 0.08)
+        fade = 1 - max(0.0, u - 0.85) / 0.15
+        p.setOpacity(base * fade)
+        centre = at.head(cx, cy)
+        p.save()
+        p.translate(centre)
+        p.scale(grow * 1.2, grow * 1.2)
+        cloud = QPainterPath()
+        for dx, dy, r in ((-22, 4, 20), (0, -10, 24), (22, 2, 20), (-4, 14, 20), (14, 14, 17)):
+            puff = QPainterPath()
+            puff.addEllipse(QPointF(dx, dy), r, r)
+            cloud = cloud.united(puff)
+        p.setPen(QPen(C.OUTLINE, 2.6))
+        p.setBrush(QColor(255, 255, 255, 240))
+        p.drawPath(cloud)
+        bob = 2.0 * math.sin(t * 2.0)
+        p.translate(0, 2 + bob)
+        self._icon(p, what, t)
+        p.restore()
+        p.setOpacity(base)
+
+    def _icon(self, p: QPainter, what: str, t: float) -> None:
+        p.setPen(QPen(C.OUTLINE, 2.0))
+        if what == "bofrot":
+            p.setBrush(C.YELLOW_DARK)
+            p.drawEllipse(QPointF(0, 0), 13, 12)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 250, 235))
+            for sx, sy in ((-5, -4), (3, -6), (6, 2), (-2, 4), (-7, 3)):
+                p.drawEllipse(QPointF(sx, sy), 1.4, 1.4)
+        elif what == "star":
+            p.setBrush(C.YELLOW)
+            p.save()
+            p.rotate(t * 30)
+            p.scale(1.05, 1.05)
+            p.drawPath(_STAR)
+            p.restore()
+        elif what == "heart":
+            p.setBrush(C.HEART)
+            p.save()
+            s = 1.0 + 0.08 * math.sin(t * 6)
+            p.scale(s, s)
+            p.drawPath(_HEART)
+            p.restore()
+        elif what == "music":
+            p.setPen(QPen(C.OUTLINE, 2.6))
+            p.drawLine(QPointF(4, 8), QPointF(4, -12))
+            p.drawLine(QPointF(4, -12), QPointF(12, -8))
+            p.setBrush(C.ORANGE)
+            p.drawEllipse(QPointF(0, 9), 5.5, 4.5)
+        elif what == "sheep":
+            p.setBrush(QColor(250, 250, 250))
+            wool = QPainterPath()
+            for dx, dy in ((-7, 0), (0, -4), (7, 0), (0, 4)):
+                tuft = QPainterPath()
+                tuft.addEllipse(QPointF(dx, dy), 7, 6)
+                wool = wool.united(tuft)
+            p.drawPath(wool)
+            p.setBrush(C.OUTLINE)
+            p.drawEllipse(QPointF(12, -2), 4, 3.5)
+            for lx in (-6, 5):
+                p.drawLine(QPointF(lx, 8), QPointF(lx, 13))
+        elif what == "battery":
+            p.setBrush(QColor(255, 255, 255))
+            p.drawRoundedRect(QRectF(-13, -8, 24, 16), 3, 3)
+            p.drawRect(QRectF(11, -3.5, 3, 7))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#5BC66B"))
+            p.drawRoundedRect(QRectF(-10.5, -5.5, 19, 11), 1.5, 1.5)
+        else:                                                   # the moon
+            moon = QPainterPath()
+            moon.addEllipse(QPointF(0, 0), 12, 12)
+            bite = QPainterPath()
+            bite.addEllipse(QPointF(7, -5), 10, 10)
+            p.setBrush(C.YELLOW)
+            p.drawPath(moon.subtracted(bite))
+        p.setPen(Qt.PenStyle.NoPen)
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -756,6 +869,7 @@ class EffectLayer:
             "box": Box,
             "hang_arm": HangArm,
             "climb_arms": ClimbArms,
+            "dream": Dream,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

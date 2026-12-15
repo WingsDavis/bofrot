@@ -41,3 +41,26 @@ class Climbing(unittest.TestCase):
         for key in ("climb_ask", "climb_cling", "climb_hang", "climb_land"):
             for mode in ("chill", "sass"):
                 self.assertTrue(pick(key, mode, name="Sam"), key)
+
+
+class Dreams(unittest.TestCase):
+    def test_dream_answer(self):
+        from brain.commands import CommandHandler
+        from character.effects import Dream
+        from data.memory import Memory
+        h = CommandHandler(Memory(autosave=False), lambda: "chill", random.Random(1))
+        h.ai_ready = lambda: True
+        Dream.last = None
+        self.assertIn("haven't dreamt", h.handle("what were you dreaming about?").text)
+        for what in Dream.DREAMS:
+            Dream.last = what
+            r = h.handle("what did you dream about")
+            self.assertIsNone(r.ai_query)
+            self.assertTrue(r.text)
+        Dream.last = None
+
+    def test_cycle(self):
+        from character.effects import Dream
+        d = Dream(0.0)
+        seen = {d.dream_at(t * Dream.PERIOD) for t in range(len(Dream.DREAMS))}
+        self.assertEqual(seen, set(Dream.DREAMS))
