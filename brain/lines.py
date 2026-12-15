@@ -1325,6 +1325,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Opening {site}!", "Here's {site}."],
         "sass": ["Opening {site}. Don't get lost in there.", "{site}, coming up. Try to come back."],
     },
+    "launch_app": {
+        "chill": ["Opening {name}!", "{name}, coming right up!", "Launching {name}!"],
+        "sass": ["Fine. {name}. Opening.", "{name}. You're welcome."],
+    },
+    "launch_folder": {
+        "chill": ["Opening your {name} folder!", "Here's {name}!"],
+        "sass": ["{name}. Try not to get lost in there.", "Opening {name}. Brace yourself."],
+    },
+    "launch_failed": {
+        "chill": ["Hmm, that didn't open. Sorry!"],
+        "sass": ["Windows said no. Not my fault."],
+    },
     "open_unknown": {
         "chill": ["I don't know that site, so I'll search for it."],
         "sass": ["Never heard of it. Searching instead."],

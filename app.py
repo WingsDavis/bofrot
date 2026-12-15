@@ -576,6 +576,15 @@ class BofrotApp:
             self.card.show_card(reply.card)
         else:
             self.card.hide()
+        if reply.launch:
+            from features import launcher
+            target = reply.launch
+            def run() -> None:
+                try:
+                    launcher.launch(target)
+                except OSError:
+                    QTimer.singleShot(0, lambda: self.say(pick("launch_failed", self.settings.get("mode")), "confused"))
+            QTimer.singleShot(500, run)
         if reply.url:
             url = reply.url
             # Starting the browser can take a moment: keep it off the UI thread.

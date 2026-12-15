@@ -176,6 +176,9 @@ window.
 | `countdown to my exam on Jan 20`, `my birthday is on 20 March` | saves a countdown |
 | `how many days until my exam`, `how long until christmas`, `show countdowns`, `delete countdown exam` | counts down (Christmas, New Year, Valentine's and Halloween are built in) |
 | `search cute robots`, `google X`, `look up X`, `youtube lofi`, `play X on youtube` | searches in your browser |
+| `open vs code`, `open chrome`, `open word`, ... | opens an installed app (found from your Start menu) |
+| `open downloads / documents / desktop / pictures / recycle bin` | opens the folder |
+| `open calculator / notepad / task manager / settings / terminal` | opens the Windows tool |
 | `open youtube / github / gmail / maps / spotify / ...`, `open example.com` | opens the site |
 
 **When a reminder goes off** he gets bigger, dings (the Windows notification sound),

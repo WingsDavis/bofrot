@@ -377,6 +377,21 @@ class Productivity:
     def open_site(self, t: str, raw: str) -> Reply:
         name = re.sub(r"^(?:open|go to|launch|visit|take me to)\s+(?:the\s+)?", "", t).strip(" .!")
         name = re.sub(r"\s+(?:website|site|please|for me)$", "", name)
+        # v2 quick launcher: your folders and installed apps first ("open downloads", "open vs code")
+        from features import launcher
+        try:
+            apps = None
+            if name in SITES:        # a site name: only an app with exactly that name beats the website
+                apps = {n: p for n, p in launcher.shortcuts().items() if n == launcher.norm(name)
+                        and not launcher.is_web_app(p)}
+            hit = launcher.resolve(name, apps)
+        except Exception:
+            hit = None
+        if hit is not None:
+            kind, label, target = hit
+            reply = self._r("launch_folder" if kind == "folder" else "launch_app", "happy", name=label)
+            reply.launch = target
+            return reply
         if name in SITES:
             reply = self._r("open_site", "happy", site=_SITE_NAMES.get(name, name.title()))
             reply.url = SITES[name]

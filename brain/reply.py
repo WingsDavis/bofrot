@@ -19,6 +19,7 @@ class Reply:
     action: str | None = None         # "quit", "mode:sass", "mode:chill"
     hop: bool = False
     url: str | None = None            # open this in the browser
+    launch: str | None = None         # v2: start this folder / app shortcut / Windows tool
     card: Card | None = None          # show this list beside him
     reminders_changed: bool = False   # reschedule the reminder timer
     pomodoro_changed: bool = False    # refresh the timer badge and his focus pose
