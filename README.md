@@ -351,6 +351,9 @@ item. Switch it off in **Settings > General > Hunger**.
   he's left you a sticky note ("You left me for 3 hours. I missed you!"). Click it to peel
   it off. Switch off in **Settings > General > Notes**.
 - **Recycle Bin:** empty it and he waves your files goodbye.
+- **Grabbing your pointer** (a chaos mode event, so off unless chaos mode is on): when your
+  pointer is near him and you're not moving it, he grabs it, pulls it over, wiggles it about,
+  flings it and laughs. Move the mouse and he lets go at once. Say "grab my cursor" to ask.
 
 ### Reacting to your PC
 

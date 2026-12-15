@@ -21,15 +21,18 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.action("surprise me"), "chaos:go")
         self.assertEqual(self.action("let's play hide and seek"), "chaos:hide")
         self.assertEqual(self.action("Do a dance!"), "chaos:dance")
+        self.assertEqual(self.action("grab my cursor"), "chaos:grab_cursor")
+        self.assertEqual(self.action("steal the mouse"), "chaos:grab_cursor")
 
     def test_every_event_exists(self):
         for name in C.EVENTS:
-            self.assertTrue(hasattr(C.Chaos, f"_{name}"), name)
+            self.assertTrue(callable(getattr(C.Chaos, f"_{name}", None)), name)
 
     def test_lines(self):
         from brain.lines import pick
         for key in ("chaos_on", "chaos_off", "chaos_go", "chaos_hide_ask", "chaos_dance_ask", "chaos_doze_start",
-                    "chaos_doze_wake", "chaos_just_kidding", "chaos_hide_start", "chaos_found", "chaos_hide_give_up"):
+                    "chaos_doze_wake", "chaos_just_kidding", "chaos_hide_start", "chaos_found", "chaos_hide_give_up",
+                    "chaos_cursor_caught", "chaos_cursor_laugh", "chaos_grab_ask"):
             for mode in ("chill", "sass"):
                 self.assertTrue(pick(key, mode, name="Sam"), key)
 

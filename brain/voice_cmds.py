@@ -73,6 +73,7 @@ _PERCH = re.compile(r"^(?:perch|(?:go |get |climb |jump |hop )?(?:up )?(?:on|ont
 _PERCH_DOWN = re.compile(r"^(?:get down|come down|hop down|jump down|get off (?:the |my )?window)(?: please)?[?!.]*$")
 _DIARY = re.compile(r"^(?:(?:can i |let me |could i )?(?:read|see|show(?: me)?|open) (?:your |the |my |his )?diary"
                     r"|diary|what did you write(?: in your diary)?|dear diary)(?: please)?[?!.]*$")
+_GRAB = re.compile(r"^(?:grab|steal|take|catch) (?:my |the )?(?:cursor|pointer|mouse)(?: please)?[?!.]*$")
 _TRICK = re.compile(r"^(?:(?:can you |could you |will you )?(?:do|show me|perform) (?:a |another |some |your )?tricks?"
                     r"|tricks?|another (?:one|trick))(?: please)?[?!.]*$")
 _STREAK = re.compile(r"^(?:what(?:'s| is) (?:my|your) (?:streak|level|xp)|(?:my |your )?(?:streak|level|xp)"
@@ -112,6 +113,7 @@ class VoiceCommands:
             (lambda t: _DANCE.match(t) is not None, lambda t, raw: self._walk("chaos_dance_ask", "chaos:dance", "excited")),
             (lambda t: _FEED.match(t) is not None, lambda t, raw: self._walk("feed_ask", "feed:give", "excited")),
             (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
+            (lambda t: _GRAB.match(t) is not None, lambda t, raw: self._walk("chaos_grab_ask", "chaos:grab_cursor", "smug")),
             (lambda t: _TRICK.match(t) is not None, lambda t, raw: self._walk("trick_ask", "trick:any", "excited")),
             (lambda t: _STREAK.match(t) is not None, lambda t, raw: self._walk("streak_ask", "streak:show", "happy")),
             (lambda t: _DIARY.match(t) is not None, lambda t, raw: self._walk("diary_show", "diary:show", "content")),

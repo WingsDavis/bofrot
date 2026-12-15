@@ -613,6 +613,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "chaos_cursor_caught": {
+        "chill": ["Okay, okay, it's yours!", "Hehe, you caught me!"],
+        "sass": ["Fine. Take your precious pointer.", "Spoilsport."],
+    },
+    "chaos_cursor_laugh": {
+        "chill": ["Hehe! Sorry, I had to.", "Wheee! Okay, you can have it back."],
+        "sass": ["Hah! Your pointer is MINE. Was mine.", "Yoink! And... yeet."],
+    },
+    "chaos_grab_ask": {
+        "chill": ["Hehe, okay! Let go of the mouse...", "Ooh, can I? Hands off the mouse!"],
+        "sass": ["Let go of the mouse. Trust me.", "Hands off the mouse. This is my turn."],
+    },
     "bin_emptied": {
         "chill": ["Bye bye, {files}! *waves* You were good files.", "Goodbye, {files}! Have a nice trip."],
         "sass": ["Farewell, {files}. Gone, but not forgotten. Okay, forgotten.", "RIP {files}. Gone forever."],

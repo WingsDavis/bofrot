@@ -32,7 +32,8 @@ if TYPE_CHECKING:
     from app import BofrotApp
 
 GAP = (3 * 60, 7 * 60)            # s between chaos events
-EVENTS = {"dance": 3, "doze": 2, "fake_error": 2, "sneeze": 2, "hide": 2}
+EVENTS = {"dance": 3, "doze": 2, "fake_error": 2, "sneeze": 2, "hide": 2, "grab_cursor": 2}
+GRAB_REACH = 450                  # px: the pointer has to be this close for him to grab it
 HIDE_GROW = 0.55                  # how small he gets while hiding
 HIDE_GIVE_UP = 75.0               # s before he gives up and comes back
 ERROR_FOR_MS = 3200               # how long the fake error box stays up
@@ -103,6 +104,8 @@ class Chaos:
         self._hide_serial = 0
         self._error: FakeError | None = None
         self._last: str | None = None
+        self._grab: dict | None = None                    # grabbing your mouse pointer
+        self._grab_timer: QTimer | None = None
 
     @property
     def enabled(self) -> bool:
@@ -110,7 +113,8 @@ class Chaos:
 
     @property
     def active(self) -> bool:
-        return self.hiding or time.monotonic() < self.busy_until or self._error is not None
+        return (self.hiding or time.monotonic() < self.busy_until or self._error is not None
+                or self._grab is not None)
 
     def _mode(self) -> str:
         return self.app.settings.get("mode")
@@ -190,6 +194,81 @@ class Chaos:
         self.app.say(self._line("chaos_just_kidding"), "celebrating", hold=2.5, lead="smug")
         self.a.hop(30)
 
+    # ----- grabbing your mouse pointer ----------------------------------------------------
+    def _grab_cursor(self) -> None:
+        """He grabs your pointer, pulls it over, wiggles it about, lets go and laughs.
+        Move the mouse at any point and he lets go at once."""
+        from PySide6.QtGui import QCursor
+        from features.idle import user_idle_seconds
+        c = QCursor.pos()
+        a = self.app.pet.anchor()
+        if (user_idle_seconds() < 1.5 or self._grab is not None
+                or math.hypot(c.x() - a.x(), c.y() - a.y()) > GRAB_REACH):
+            self._dance()                                     # you're busy with it, or it's too far
+            return
+        s = self.app.pet.scale
+        side = 1 if c.x() >= a.x() else -1
+        self.a.set_facing(side)
+        hand = QPointF(a.x() + side * 62 * s, a.y() - 95 * s)
+        self._grab = {"t0": time.monotonic(), "from": QPointF(c), "hand": hand, "side": side, "last": QPoint(c)}
+        self._hold(6.0)
+        self.a.express("smug", hold=4.5)
+        self._grab_timer = QTimer()
+        self._grab_timer.timeout.connect(self._grab_step)
+        self._grab_timer.start(16)
+
+    def grab_when_still(self, tries: int = 0) -> None:
+        """You asked him to: wait (up to ~8 s) for your hands to leave the mouse."""
+        from features.idle import user_idle_seconds
+        if self._grab is not None:
+            return
+        if user_idle_seconds() >= 1.5:
+            self._last = "grab_cursor"
+            self._grab_cursor()
+        elif tries < 16:
+            QTimer.singleShot(500, lambda: self.grab_when_still(tries + 1))
+        else:
+            self.app.say(self._line("chaos_cursor_caught"), "confused", hold=2.0)
+
+    def _grab_step(self) -> None:
+        from PySide6.QtGui import QCursor
+        g = self._grab
+        if g is None:
+            return
+        now = QCursor.pos()
+        if abs(now.x() - g["last"].x()) > 3 or abs(now.y() - g["last"].y()) > 3:
+            self._grab_end(caught=True)                       # you took it back
+            return
+        t = time.monotonic() - g["t0"]
+        hand, start, side = g["hand"], g["from"], g["side"]
+        if t < 0.6:                                           # pull it over to his hand
+            u = ease_in_out_sine(t / 0.6)
+            pt = start + (hand - start) * u
+        elif t < 2.6:                                         # wiggle it about, giggling
+            w = t - 0.6
+            pt = hand + QPointF(side * 40 * math.sin(w * 7) + 18 * math.sin(w * 13), 26 * math.sin(w * 9))
+        elif t < 3.0:                                         # and fling it away
+            u = (t - 2.6) / 0.4
+            pt = hand + QPointF(side * 220 * u, -120 * u + 160 * u * u)
+        else:
+            self._grab_end(caught=False)
+            return
+        p = QPoint(round(pt.x()), round(pt.y()))
+        QCursor.setPos(p)
+        g["last"] = QCursor.pos()
+
+    def _grab_end(self, caught: bool) -> None:
+        if self._grab_timer is not None:
+            self._grab_timer.stop()
+            self._grab_timer = None
+        self._grab = None
+        self._hold(3.0)
+        if caught:
+            self.app.say(self._line("chaos_cursor_caught"), "surprised", hold=2.0)
+        else:
+            self.app.say(self._line("chaos_cursor_laugh"), "celebrating", hold=2.5)
+            self.a.hop(26)
+
     def _sneeze(self) -> None:
         a = self.a
         took = antics.sneeze(a)
@@ -267,6 +346,9 @@ class Chaos:
 
     def cancel(self) -> None:
         """Bofrot is being hidden or closed: put everything back."""
+        if self._grab is not None:
+            self._grab_timer.stop()
+            self._grab = self._grab_timer = None
         if self._error is not None:
             self._error.close()
             self._error = None

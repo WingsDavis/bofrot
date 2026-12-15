@@ -464,6 +464,9 @@ class BofrotApp:
                 self.settings.set("chaos_mode", what == "on")
             else:
                 self.voice.end_conversation()
+                if what == "grab_cursor":
+                    self.say(reply.text, reply.expression, hold=1.5, then=self.chaos.grab_when_still, then_ms=300)
+                    return
                 self.say(reply.text, reply.expression, hold=1.5,
                          then=lambda: self.chaos.start(None if what == "go" else what), then_ms=700)
                 return
