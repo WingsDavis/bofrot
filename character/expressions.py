@@ -73,6 +73,9 @@ _LIST = [
     # v2: Wi-Fi dropped: antenna droops, head sways about hunting for a signal.
     Expression("no_signal", face="sad", body={"antenna": 44, "head_dy": 3, "squash": -0.02},
                effects=("question",), wobble=True),
+    # v2: disk nearly full: puffed out wide and short, cheeks full, a bead of sweat.
+    Expression("stuffed", face="squint", mouth="o", body={"squash": -0.11, "head_dy": 5},
+               effects=("sweat",), breath=0.8),
     Expression("tired", face="tired",
                body={"head_dy": 5, "squash": -0.05, "head_tilt": 6},
                effects=("sweat",), breath=1.5),

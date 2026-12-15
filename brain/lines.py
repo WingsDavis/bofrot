@@ -613,6 +613,12 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "disk_low": {
+        "chill": ["Oof... your disk is so full. Only {free} left. I feel stuffed!",
+                  "Ugh, I'm stuffed! Your drive has just {free} free. Maybe clear some space?"],
+        "sass": ["Your disk is FULL. {free} left. I can't eat another byte.",
+                 "{free} free. Your drive is a hoarder's paradise. Clean up!"],
+    },
     "wifi_lost": {
         "chill": ["Uh oh... the Wi-Fi's gone. Searching for signal...", "Hello? Internet? Where did you go?"],
         "sass": ["No Wi-Fi. We're living in the stone age now.", "The internet left. I'm not taking it personally."],

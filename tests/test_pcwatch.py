@@ -38,14 +38,32 @@ class Net(unittest.TestCase):
         self.assertEqual(w.update(True), "back")
 
 
+class Disk(unittest.TestCase):
+    def test_low_once_in_a_while(self):
+        t = [0.0]
+        w = W.DiskWatch(clock=lambda: t[0], gap=100)
+        self.assertIsNone(w.update((50.0, 0.3)))
+        self.assertEqual(w.update((2.0, 0.01)), "low")
+        t[0] += 50
+        self.assertIsNone(w.update((2.0, 0.01)))
+        t[0] += 60
+        self.assertEqual(w.update((2.0, 0.01)), "low")
+        self.assertIsNone(w.update(None))
+
+    def test_reading(self):
+        free, frac = W.system_disk()
+        self.assertGreaterEqual(free, 0)
+        self.assertTrue(0 <= frac <= 1)
+
+
 class Lines(unittest.TestCase):
-    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back"]
+    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low"]
 
     def test_lines(self):
         from brain.lines import pick
         for key in self.KEYS:
             for mode in ("chill", "sass"):
-                self.assertTrue(pick(key, mode, name="Sam", drive="E:", label="USB", percent="80"), key)
+                self.assertTrue(pick(key, mode, name="Sam", drive="E:", label="USB", percent="80", free="2.5 GB"), key)
 
 
 if __name__ == "__main__":

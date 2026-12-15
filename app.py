@@ -161,6 +161,8 @@ class BofrotApp:
         self.plug_watch = PlugWatch()                     # v2: unplugged mode
         self.sleep_watch = pcwatch.SleepWatch()           # v2: the laptop woke from sleep
         self.net_watch = pcwatch.NetWatch()               # v2: Wi-Fi drops
+        self.disk_watch = pcwatch.DiskWatch()             # v2: low disk space
+        self._disk_checked = time.monotonic() - 270       # first look about 30 s after starting
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
         self._hot_said_at = -1e9
         self.commands.system = lambda: self.sampler.latest
@@ -561,6 +563,19 @@ class BofrotApp:
         if self.power_saving and self.walker.walking:
             self.walker.stop()
 
+    def _free_to_react(self) -> bool:
+        """For the PC reactions that can wait: on, visible, awake, not focusing, not busy."""
+        return bool(self.settings.get("pc_reactions") and self.pet.isVisible() and self.life.state == "awake"
+                    and not self.features.pomodoro.focusing and not self.life.busy()
+                    and user_idle_seconds() < 60)
+
+    def _stuffed(self, free_gb: float) -> None:
+        """The disk is nearly full: he looks stuffed (v2)."""
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        free = f"{free_gb:.1f} GB" if free_gb >= 1 else f"{round(free_gb * 1024)} MB"
+        self.animator.squash.kick(-2.5)
+        self.say(pick("disk_low", mode, name=name, free=free), "stuffed", hold=5.0, lead="stuffed", lead_ms=1400)
+
     def _net_event(self, event: str) -> None:
         """Wi-Fi dropped: his antenna droops and he hunts for a signal. Back: relief (v2)."""
         if (not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.state != "awake"
@@ -614,6 +629,11 @@ class BofrotApp:
         net = self.net_watch.update(pcwatch.online())
         if net:
             self._net_event(net)
+        if time.monotonic() - self._disk_checked > 300:   # disk space: every 5 minutes
+            self._disk_checked = time.monotonic()
+            reading = pcwatch.system_disk()
+            if self._free_to_react() and self.disk_watch.update(reading) == "low":
+                self._stuffed(reading[0])
         s = self.sampler.sample()
         before = self.power_state()
         battery = self.battery_watch.update(s.battery)
