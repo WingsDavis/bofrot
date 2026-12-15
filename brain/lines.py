@@ -613,6 +613,38 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "music_play": {
+        "chill": ["Music time!", "Pressing play!"],
+        "sass": ["Fine, music. Something good, I hope.", "Play. Done."],
+    },
+    "music_pause": {
+        "chill": ["Pausing the music.", "Shh, paused."],
+        "sass": ["Paused. Finally, some quiet.", "Music paused."],
+    },
+    "music_next": {
+        "chill": ["Next song!", "Skipping!"],
+        "sass": ["Yeah, that one was bad. Skipping.", "Next. Please be better."],
+    },
+    "music_prev": {
+        "chill": ["Going back one!", "The last one again!"],
+        "sass": ["Back we go.", "Rewinding. You liked that one, huh?"],
+    },
+    "music_what": {
+        "chill": ["Let me check...", "Ooh, let me see..."],
+        "sass": ["Hold on, reading the label.", "One sec."],
+    },
+    "music_is": {
+        "chill": ["This is {title} by {artist}!", "It's {title}, by {artist}. Good one!"],
+        "sass": ["{title} by {artist}. Not bad, actually.", "{title}. {artist}. You're welcome."],
+    },
+    "music_is_untitled": {
+        "chill": ["It's {title}, playing in {app}!"],
+        "sass": ["{title}. On {app}. That's all I've got."],
+    },
+    "music_nothing": {
+        "chill": ["Hmm, nothing's playing that I can control."],
+        "sass": ["Nothing's playing. Silence is also music, I suppose."],
+    },
     "friend_call": {
         "chill": ["My friend Pip! Hang on, I'll call them over!", "Pip! PIIIP! Come say hi!"],
         "sass": ["Fine, I'll call Pip. Be nice. Pip is sensitive.", "Summoning Pip. Act normal."],

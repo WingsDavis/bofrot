@@ -177,6 +177,8 @@ window.
 | `how many days until my exam`, `how long until christmas`, `show countdowns`, `delete countdown exam` | counts down (Christmas, New Year, Valentine's and Halloween are built in) |
 | `search cute robots`, `google X`, `look up X`, `youtube lofi`, `play X on youtube` | searches in your browser |
 | `open vs code`, `open chrome`, `open word`, ... | opens an installed app (found from your Start menu) |
+| `play some music`, `pause the music`, `next song`, `previous song` | controls whatever's playing (Spotify, a browser, any app in Windows' media controls) |
+| `what's this song?` | tells you the title and artist |
 | `open downloads / documents / desktop / pictures / recycle bin` | opens the folder |
 | `open calculator / notepad / task manager / settings / terminal` | opens the Windows tool |
 | `open youtube / github / gmail / maps / spotify / ...`, `open example.com` | opens the site |
@@ -381,6 +383,10 @@ item. Switch it off in **Settings > General > Hunger**.
 - **His friend Pip:** every few hours a teal Bofrot called Pip walks in from the edge of the
   screen, they have a little chat (with their own speech bubbles), wave goodbye and Pip walks
   off. "Call your friend" invites Pip over now. Click Pip to say hi. Toggle in Settings.
+- **Dancing to music:** when music has been playing for a few seconds he grooves along now
+  and then (head-bobbing, swaying or hopping, with notes floating up). Not during calls or
+  focus sessions. He only checks *whether* something is playing; the song's name is read only
+  when you ask. Toggle in Settings.
 
 ### Living on your desktop
 

@@ -84,6 +84,16 @@ _TYPING = re.compile(r"^(?:(?:let'?s |can we |wanna |want to )?(?:play |have |do
 _FRIEND = re.compile(r"^(?:(?:can you |please |go )?(?:call|invite|get|bring|text|summon) (?:your friend|pip)(?: over)?"
                      r"|where(?:'s| is) (?:your friend|pip)|(?:i want to )?(?:see|meet) (?:your friend|pip)"
                      r"|do you have (?:any )?friends)[?!.]*$", re.I)
+_SONG = r"(?:music|song|songs|track|tune|tunes|playlist|spotify)"
+_MUSIC = (
+    (re.compile(rf"^(?:play|resume|unpause|start|put on)(?: the| my| some)? {_SONG}(?: again| please)?$"), "play"),
+    (re.compile(rf"^(?:pause|stop)(?: the| my| this)? {_SONG}(?: please)?$"), "pause"),
+    (re.compile(rf"^(?:skip|next)(?: this| the)? (?:song|track|tune)$|^(?:play )?(?:the )?next (?:song|track|tune)$"
+                rf"|^skip (?:it|this)$|^change the song$"), "next"),
+    (re.compile(rf"^(?:play )?(?:the )?(?:previous|last) (?:song|track|tune)(?: again)?$|^go back a (?:song|track)$"), "prev"),
+    (re.compile(rf"^(?:what(?:'s| is) (?:this|the|that) (?:song|track|tune|music)(?: called)?|what(?:'s| is) playing"
+                rf"|what song is (?:this|playing)|who(?:'s| is) (?:this|singing|playing)|name (?:this|that) (?:song|tune))$"), "what"),
+)
 _TIDY = re.compile(r"^(?:(?:tidy|clean|sort|organi[sz]e)(?: up)? (?:my |the )?desktop(?: up)?|desktop clean(?:er|up))"
                    r"(?: please)?[?!.]*$")
 _TIDY_UNDO = re.compile(r"^(?:undo (?:the )?(?:tidy|tidying|clean ?up|desktop)|put (?:my |the )?(?:files|desktop) back)"
@@ -135,6 +145,9 @@ class VoiceCommands:
             (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
             (lambda t: _DREAM.match(t) is not None, self._dream),
             (lambda t: _CATCH.match(t) is not None, lambda t, raw: self._walk("rps_start", "game:catch", "smug")),
+            (lambda t: self._music_cmd(t) is not None,
+             lambda t, raw: self._walk(f"music_{self._music_cmd(t)}", f"music:{self._music_cmd(t)}",
+                                       "listening" if self._music_cmd(t) == "what" else "happy")),
             (lambda t: _FRIEND.match(t) is not None, lambda t, raw: self._walk("friend_call", "friend:call", "happy")),
             (lambda t: _TYPING.match(t) is not None, lambda t, raw: self._walk("typing_start", "game:typing", "smug")),
             (lambda t: _RPS.match(t) is not None, lambda t, raw: self._walk("rps_start", "game:rps", "happy")),
@@ -168,6 +181,14 @@ class VoiceCommands:
     def _hunger(self, t: str, raw: str) -> Reply:
         level, pct = self.h.hunger_level()
         return self.h._reply(f"hunger_ask_{level}", "glum" if level == "hungry" else "content", percent=str(pct))
+
+    @staticmethod
+    def _music_cmd(t: str) -> str | None:
+        t = t.strip(" ?!.").lower()
+        for rx, cmd in _MUSIC:
+            if rx.match(t):
+                return cmd
+        return None
 
     def _walk(self, key: str, action: str, expression: str) -> Reply:
         reply = self.h._reply(key, expression)

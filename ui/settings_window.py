@@ -170,6 +170,11 @@ class SettingsWindow(QDialog):
         tidy_box.toggled.connect(lambda on: s.set("tidy_offers", on))
         form.addRow("Desktop:", tidy_box)
 
+        md = QCheckBox("Dance while music is playing")
+        md.setChecked(bool(s.get("music_dance")))
+        md.toggled.connect(lambda on: s.set("music_dance", on))
+        form.addRow("Music:", md)
+
         fr = QCheckBox("His friend Pip drops by for a chat every few hours")
         fr.setChecked(bool(s.get("friend_visits")))
         fr.toggled.connect(lambda on: s.set("friend_visits", on))

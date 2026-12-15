@@ -10,3 +10,5 @@ winrt-Windows.Foundation>=3.0
 winrt-Windows.Foundation.Collections>=3.0
 winrt-Windows.Globalization>=3.0
 winrt-Windows.Media.SpeechRecognition>=3.0
+# Music control and "what song is this" (v2): the Windows media session
+winrt-Windows.Media.Control>=3.0

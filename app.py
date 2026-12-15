@@ -211,6 +211,10 @@ class BofrotApp:
         self.peeker = Peeker(self)                       # v2: hides behind a window and peeks out
         self.climber = Climber(self)                     # v2: climbs the screen edges, hangs from the top
         self.thrower = Thrower(self)                     # v2: fling him and he flies
+        from features.music import DanceTimer, Media
+        self.media = Media()                             # v2: music control, dancing to music
+        self.media.answered.connect(self._media_answer)
+        self._dance = DanceTimer()
         from features.friend import Friend
         self.friend = Friend(self)                       # v2: Pip drops by now and then
         from features.games.catch import CatchGame
@@ -494,6 +498,11 @@ class BofrotApp:
             self.voice.end_conversation()
             self.say(reply.text, reply.expression, hold=1.8)
             QTimer.singleShot(600, lambda g=reply.action[5:]: self.start_game(g))
+            return
+        if reply.action and reply.action.startswith("music:"):
+            self.voice.end_conversation()
+            self.media.send(reply.action[6:])
+            self.say(reply.text, reply.expression, hold=2.0)
             return
         if reply.action == "friend:call":
             self.voice.end_conversation()
@@ -789,6 +798,7 @@ class BofrotApp:
         self.animator.pose.bars = tuple(bars)
 
     def _check_stats(self) -> None:
+        self._check_music()
         gone = self.away_watch.update(user_idle_seconds())
         if gone and self.settings.get("away_notes"):
             QTimer.singleShot(1500, lambda: self.leave_note(gone))
@@ -978,6 +988,34 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- music (v2) --------------------------------------------------------------
+    def _media_answer(self, cmd: str, result: str) -> None:
+        from features.music import app_name
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        if not result:
+            self.say(pick("music_nothing", mode, name=name), "confused", hold=3.0)
+            return
+        if cmd == "what":
+            title, artist, app = (result.split("|") + ["", ""])[:3]
+            key = "music_is" if artist else "music_is_untitled"
+            self.say(pick(key, mode, name=name, title=title, artist=artist, app=app_name(app)), "happy", hold=4.0)
+
+    def _check_music(self) -> None:
+        """Every few seconds: groove now and then while music plays."""
+        from features.music import groove, is_meeting
+        if self.settings.get("music_dance"):
+            self.media.start()                           # no-op once running
+        playing = (self.settings.get("music_dance") and self.media.playing and not is_meeting(self.media.app_id))
+        if not self._dance.update(bool(playing), time.monotonic()):
+            return
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy() or self.playing
+                or self.features.pomodoro.focusing or self.climber.off_floor or self.percher.active
+                or self.friend.active or self._stepped_aside):
+            return
+        dur = groove(self.animator)
+        QTimer.singleShot(int(dur * 1000) + 200, lambda: self.animator.effects.drop("notes", self.animator.now()))
+        self.diary.note("danced")
+
     # ----- Bofrot's friend (v2) ----------------------------------------------------
     def _check_friend(self) -> None:
         if not self.settings.get("friend_visits") or self.friend.active:
@@ -1565,6 +1603,7 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.media.stop()
         self.friend.cancel()
         self.catch.stop()
         self.thrower.cancel()
