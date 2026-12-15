@@ -50,5 +50,25 @@ class Commands(unittest.TestCase):
                 self.assertTrue(pick(key, mode, name="Sam", you="rock", him="paper", score="3 to 2"))
 
 
+
+class Catch(unittest.TestCase):
+    def test_gets_faster(self):
+        from features.games.catch import stay_time
+        self.assertGreater(stay_time(0), stay_time(5))
+        self.assertGreaterEqual(stay_time(100), 0.55)
+
+    def test_command_and_lines(self):
+        from brain.commands import CommandHandler
+        from brain.lines import pick
+        from data.memory import Memory
+        h = CommandHandler(Memory(autosave=False), lambda: "chill", random.Random(1))
+        h.ai_ready = lambda: True
+        for text in ("let's play catch", "catch me", "play catch bofrot"):
+            self.assertEqual(h.handle(text).action, "game:catch", text)
+        for key in ("catch_start", "catch_done", "catch_record", "catch_none"):
+            for mode in ("chill", "sass"):
+                self.assertTrue(pick(key, mode, name="Sam", score="7", best="9"))
+
+
 if __name__ == "__main__":
     unittest.main()

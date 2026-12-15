@@ -92,7 +92,7 @@ class BofrotApp:
         self.pet.clock = self.animator.now
         self.animator.frame.connect(lambda: self.pet.show_frame(self.animator.cache_key))
 
-        self.pet.pressed.connect(lambda: self.animator.squish(0.7))
+        self.pet.pressed.connect(lambda: self.catch.pressed() or self.animator.squish(0.7))
         self.pet.clicked.connect(self._clicked)
         self.pet.double_clicked.connect(self.open_chat)
         self.pet.geometry_moved.connect(self._follow)
@@ -211,6 +211,8 @@ class BofrotApp:
         self.peeker = Peeker(self)                       # v2: hides behind a window and peeks out
         self.climber = Climber(self)                     # v2: climbs the screen edges, hangs from the top
         self.thrower = Thrower(self)                     # v2: fling him and he flies
+        from features.games.catch import CatchGame
+        self.catch = CatchGame(self)                     # v2 mini game: catch Bofrot
         self.pet.thrown.connect(self.thrower.throw)
 
         self.menu = BofrotMenu(self)
@@ -238,6 +240,7 @@ class BofrotApp:
         self.peeker.cancel()
         self.climber.cancel()
         self.thrower.cancel()                            # caught him mid-air
+        self.catch.stop()
         self.animator.set_dragging(True)
         self.life.drag_started()
 
@@ -960,6 +963,8 @@ class BofrotApp:
     # ----- mini games (v2) ---------------------------------------------------------
     @property
     def playing(self) -> bool:
+        if getattr(self, "catch", None) is not None and self.catch.active:
+            return True
         return getattr(self, "_game", None) is not None and self._game.isVisible()
 
     def start_game(self, name: str) -> None:
@@ -970,6 +975,10 @@ class BofrotApp:
         self.walker.stop()
         if self.life.state != "awake":
             self.life.wake(startled=False)
+        if name == "catch":
+            self.voice.end_conversation()
+            self.catch.start()
+            return
         if name == "rps":
             from features.games.rps import Rps
             from ui.rps_dialog import RpsDialog
@@ -1441,6 +1450,8 @@ class BofrotApp:
         QTimer.singleShot(300, self._follow)
 
     def _clicked(self) -> None:
+        if self.catch.active:
+            return                                       # the catch game already counted it
         if self.chaos.hiding:
             self.chaos.found()                           # hide and seek: you found him!
             return
@@ -1457,6 +1468,8 @@ class BofrotApp:
         self.say(pick("click", self.settings.get("mode")), lead="surprised")
 
     def open_chat(self) -> None:
+        if self.catch.active:
+            return
         self.life.attention()
         if not self.pet.isVisible():
             self.toggle_visible()
@@ -1486,6 +1499,7 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.catch.stop()
         self.thrower.cancel()
         self.peeker.cancel()
         self._off_wall()

@@ -369,6 +369,9 @@ item. Switch it off in **Settings > General > Hunger**.
   - *Rock, paper, scissors* ("let's play rock paper scissors"): pick a hand, he hops
     "rock... paper... scissors!" and shows his in a bubble. He keeps score, and if you keep
     throwing the same thing he notices.
+  - *Catch Bofrot* ("let's play catch"): after a 3-2-1 he darts around the screen for 20
+    seconds; click him as many times as you can. He gets quicker with every catch. Beat your
+    best for a confetti party.
 
 ### Living on your desktop
 

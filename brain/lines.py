@@ -613,6 +613,22 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "catch_start": {
+        "chill": ["Catch me if you can! Hehe!", "Ready? I'm super fast!"],
+        "sass": ["You'll never catch me.", "Try and keep up."],
+    },
+    "catch_done": {
+        "chill": ["You caught me {score} times! Your best is {best}.", "{score} catches! Not bad at all!"],
+        "sass": ["{score}. Your best is {best}. Just saying.", "Only {score}? I was going easy."],
+    },
+    "catch_record": {
+        "chill": ["{score} catches! That's a new record! You're so fast!"],
+        "sass": ["{score}?! A new record. Fine. You're fast. For a human."],
+    },
+    "catch_none": {
+        "chill": ["Zero! I'm too quick for you! Hehe."],
+        "sass": ["Zero. Zilch. Nada. I'm untouchable."],
+    },
     "rps_start": {
         "chill": ["Ooh yes! Rock, paper, scissors!", "Game on!"],
         "sass": ["You're going down.", "Prepare to lose. Gracefully, please."],

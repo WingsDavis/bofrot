@@ -31,6 +31,7 @@ class BofrotMenu(QMenu):
         self.addAction("Tidy my desktop…", app.offer_tidy)
         games = self.addMenu("Play a game")
         games.addAction("Rock, paper, scissors", lambda: app.start_game("rps"))
+        games.addAction("Catch Bofrot", lambda: app.start_game("catch"))
         self.level_action = self.addAction("Level and streak", app.show_streak)
         expr_menu = self.addMenu("Try an expression")
         for name in NAMES:
