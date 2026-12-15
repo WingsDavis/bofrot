@@ -613,6 +613,10 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "usb_in": {
+        "chill": ["Ooh, what's this? {drive}! Can I look?", "Ooh! A USB drive: {drive}. What's on it?"],
+        "sass": ["Ooh, what's this? {drive}. Snacks, I hope.", "A USB drive? {drive}. Very retro."],
+    },
     "disk_low": {
         "chill": ["Oof... your disk is so full. Only {free} left. I feel stuffed!",
                   "Ugh, I'm stuffed! Your drive has just {free} free. Maybe clear some space?"],

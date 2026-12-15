@@ -162,6 +162,7 @@ class BofrotApp:
         self.sleep_watch = pcwatch.SleepWatch()           # v2: the laptop woke from sleep
         self.net_watch = pcwatch.NetWatch()               # v2: Wi-Fi drops
         self.disk_watch = pcwatch.DiskWatch()             # v2: low disk space
+        self.usb_watch = pcwatch.UsbWatch()               # v2: a USB drive goes in
         self._disk_checked = time.monotonic() - 270       # first look about 30 s after starting
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
         self._hot_said_at = -1e9
@@ -569,6 +570,18 @@ class BofrotApp:
                     and not self.features.pomodoro.focusing and not self.life.busy()
                     and user_idle_seconds() < 60)
 
+    def _usb_in(self, drive: str, label: str) -> None:
+        """A USB stick went in: "Ooh, what's this?" (v2)."""
+        if (not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.state == "sulking"
+                or self.features.pomodoro.focusing):
+            return
+        if self.life.state == "asleep":
+            self.life.wake(startled=True)
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        what = f"{label} ({drive})" if label else f"a drive ({drive})"
+        self.say(pick("usb_in", mode, name=name, drive=what), "excited", hold=3.5, lead="surprised", lead_ms=800)
+        self.animator.hop(30)
+
     def _stuffed(self, free_gb: float) -> None:
         """The disk is nearly full: he looks stuffed (v2)."""
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
@@ -629,6 +642,9 @@ class BofrotApp:
         net = self.net_watch.update(pcwatch.online())
         if net:
             self._net_event(net)
+        usb = self.usb_watch.update(pcwatch.removable_drives())
+        if usb:
+            self._usb_in(*usb)
         if time.monotonic() - self._disk_checked > 300:   # disk space: every 5 minutes
             self._disk_checked = time.monotonic()
             reading = pcwatch.system_disk()

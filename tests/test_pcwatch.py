@@ -56,8 +56,21 @@ class Disk(unittest.TestCase):
         self.assertTrue(0 <= frac <= 1)
 
 
+class Usb(unittest.TestCase):
+    def test_new_drive(self):
+        w = W.UsbWatch()
+        self.assertIsNone(w.update({"E:": "OLD"}))         # already plugged in at start: quiet
+        self.assertIsNone(w.update({"E:": "OLD"}))
+        self.assertEqual(w.update({"E:": "OLD", "F:": "KINGSTON"}), ("F:", "KINGSTON"))
+        self.assertIsNone(w.update({"E:": "OLD"}))         # pulled out: nothing
+        self.assertEqual(w.update({"E:": "OLD", "F:": ""}), ("F:", ""))
+
+    def test_reading(self):
+        self.assertIsInstance(W.removable_drives(), dict)
+
+
 class Lines(unittest.TestCase):
-    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low"]
+    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low", "usb_in"]
 
     def test_lines(self):
         from brain.lines import pick

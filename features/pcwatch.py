@@ -101,3 +101,45 @@ class DiskWatch:
             return None
         self._said_at = now
         return "low"
+
+
+# ----- USB drives ------------------------------------------------------------------------------------
+
+def removable_drives() -> dict[str, str]:
+    """{"E:": "KINGSTON", ...}: removable drives (USB sticks, SD cards) and their labels."""
+    import ctypes
+    out: dict[str, str] = {}
+    try:
+        k32 = ctypes.windll.kernel32
+        mask = k32.GetLogicalDrives()
+    except (AttributeError, OSError):
+        return out
+    old_mode = k32.SetErrorMode(1)                      # no "insert a disk" pop-ups for empty readers
+    try:
+        for i in range(26):
+            if not mask & (1 << i):
+                continue
+            root = f"{chr(65 + i)}:\\"
+            if k32.GetDriveTypeW(root) != 2:            # DRIVE_REMOVABLE
+                continue
+            label = ctypes.create_unicode_buffer(261)
+            if not k32.GetVolumeInformationW(root, label, 261, None, None, None, None, 0):
+                continue                                # an empty card reader
+            out[root[:2]] = label.value
+    finally:
+        k32.SetErrorMode(old_mode)
+    return out
+
+
+class UsbWatch:
+    """Returns (drive, label) for a drive that wasn't there last time. The first reading is quiet."""
+
+    def __init__(self) -> None:
+        self._known: set[str] | None = None
+
+    def update(self, drives: dict[str, str]) -> tuple[str, str] | None:
+        known, self._known = self._known, set(drives)
+        if known is None:
+            return None
+        new = sorted(set(drives) - known)
+        return (new[0], drives[new[0]]) if new else None
