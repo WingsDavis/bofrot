@@ -154,6 +154,7 @@ class Life(QObject):
         diary = getattr(self.app, "diary", None)
         if diary is not None:
             diary.note("task" if kind == "all_tasks" else kind)
+            self.app.earned("task" if kind == "all_tasks" else kind)
 
     def attention(self) -> None:
         """You did something with him: chatting, dragging, opening the chat box."""

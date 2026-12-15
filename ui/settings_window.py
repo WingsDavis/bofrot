@@ -141,6 +141,11 @@ class SettingsWindow(QDialog):
         diary.setChecked(bool(s.get("diary")))
         diary.toggled.connect(lambda on: s.set("diary", on))
         form.addRow("Diary:", diary)
+
+        levels = QCheckBox("Level up from focus sessions and tasks, and unlock tricks")
+        levels.setChecked(bool(s.get("streaks_on")))
+        levels.toggled.connect(lambda on: s.set("streaks_on", on))
+        form.addRow("Streaks:", levels)
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 

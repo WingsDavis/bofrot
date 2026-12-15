@@ -28,6 +28,7 @@ class BofrotMenu(QMenu):
         self.addAction("Hop!", app.hop)
         self.feed_action = self.addAction("Feed him a bofrot", app.feed)
         self.addAction("Read his diary", app.show_diary)
+        self.level_action = self.addAction("Level and streak", app.show_streak)
         expr_menu = self.addMenu("Try an expression")
         for name in NAMES:
             expr_menu.addAction(name.capitalize(), lambda n=name: app.try_expression(n))
@@ -106,6 +107,8 @@ class BofrotMenu(QMenu):
     def refresh(self) -> None:
         self.show_action.setText("Hide Bofrot" if self._app.pet.isVisible() else "Show Bofrot")
         self.feed_action.setText(f"Feed him a bofrot (hunger {self._app.hunger.percent}%)")
+        st = self._app.streaks
+        self.level_action.setText(f"Level {st.level} {st.title} · {st.current_streak()}-day streak")
         mode = self._app.settings.get("mode")
         if mode in self.mode_actions:
             self.mode_actions[mode].setChecked(True)

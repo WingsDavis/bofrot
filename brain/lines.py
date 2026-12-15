@@ -612,6 +612,29 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Game time! Good luck, have fun!", "Ooh, gaming! I'll cheer you on."],
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
+    # ----- streaks and levels (v2) ---------------------------------------------------
+    "trick_ask": {
+        "chill": ["Ooh, watch this!", "A trick? Coming right up!"],
+        "sass": ["Prepare to be amazed.", "Fine. But you're clapping after."],
+    },
+    "streak_ask": {
+        "chill": ["Let me check!"],
+        "sass": ["Checking my stats. Hold on."],
+    },
+    "streak_show": {
+        "chill": ["I'm level {level}, {title}! Here's how we're doing.", "Level {level}! Look at us go."],
+        "sass": ["Level {level}. {title}. Not bad, right?", "Behold: my stats. Level {level}."],
+    },
+    "streak_day": {
+        "chill": ["That's a {days}-day streak! Keep it going!", "{days} days in a row! You're on fire!"],
+        "sass": ["{days}-day streak. Who even are you?", "{days} days straight. I'm almost impressed."],
+    },
+    "level_up": {
+        "chill": ["LEVEL UP! I'm level {level}: {title}! I learned {trick}! Say \"do a trick\"!",
+                  "Woohoo, level {level}! New trick unlocked: {trick}!"],
+        "sass": ["Level {level}. {title}. I learned {trick}. You may applaud.",
+                 "Level up! {title} now. New trick: {trick}. Ask nicely."],
+    },
     # ----- nightly diary (v2) ---------------------------------------------------------
     "diary_written": {
         "chill": ["I just wrote in my diary! Want to read it?", "Dear diary... done! Here's today."],

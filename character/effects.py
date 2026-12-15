@@ -597,6 +597,35 @@ class Crumbs(Effect):
             p.drawEllipse(pt, r, r)
 
 
+class Confetti(Effect):
+    """A burst of confetti from above his head that flutters down (v2: level up, party trick)."""
+    loop = False
+    lifetime = 2.6
+
+    COLOURS = (C.ORANGE, C.YELLOW, C.HEART, C.SWEAT, C.ORANGE_DARK)
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        fade = 1.0 if t < self.lifetime - 0.6 else max(0.0, (self.lifetime - t) / 0.6)
+        for i in range(26):
+            ang = -math.pi / 2 + ((i * 37) % 26 - 13) / 13 * 1.15
+            speed = 260 + (i * 53) % 140
+            vx, vy = math.cos(ang) * speed, math.sin(ang) * speed
+            x = vx * t * 0.8 + math.sin(t * 6 + i) * 10 * t
+            y = vy * t + 380 * t * t
+            if y > 330:
+                continue
+            pt = at.head(-40 + x * 0.55, -170 + y * 0.55)
+            col = QColor(self.COLOURS[i % len(self.COLOURS)])
+            col.setAlphaF(fade)
+            p.save()
+            p.translate(pt)
+            p.rotate((i * 47 + t * 360 * (1 + i % 3)) % 360)
+            p.setBrush(col)
+            p.drawRect(QRectF(-4, -2, 8, 4))
+            p.restore()
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -622,6 +651,7 @@ class EffectLayer:
             "fan": Fan,
             "notes": Notes,
             "crumbs": Crumbs,
+            "confetti": Confetti,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

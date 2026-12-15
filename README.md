@@ -345,6 +345,15 @@ When he's peckish he drops hints; when he's hungry he asks for food and his mood
 sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
 item. Switch it off in **Settings > General > Hunger**.
 
+### Streaks and levels
+
+Finishing a focus session earns 10 XP and ticking off a task earns 5. Do at least one a
+day to keep a streak going: each day of the streak adds a bonus. XP levels him up (Rookie,
+Helper, Sidekick, Focus Buddy... all the way to Bofrot Supreme), and every level unlocks a
+new trick, with a confetti party when it happens. Say "do a trick" to see one, or "what's
+my level?" (or right-click > **Level and streak**) for your level, XP, streak and tricks.
+Switch it off in **Settings > General > Streaks**.
+
 ### Nightly diary
 
 Through the day he keeps a little tally: which programs you switch to (names only, never

@@ -24,6 +24,7 @@ from features import sound
 from features.daytime import DayTime
 from features.hunger import Hunger
 from features.diary import Diary
+from features.streaks import TRICK_NAMES, Streaks
 from features import windows as winwatch
 from features.idle import user_idle_seconds
 from character.life import Life
@@ -129,6 +130,8 @@ class BofrotApp:
         if not self.settings.get("hunger"):
             self.hunger._store()                         # start the clock on his tummy
         self._snack = None                               # v2: the bofrot you're feeding him
+        # v2: streaks and levels
+        self.streaks = Streaks(self.settings.get("streaks"), lambda st: self.settings.set("streaks", st))
         # v2: the nightly diary (counts kept locally; program names only, never titles).
         from data.storage import app_dir, load_json, save_json
         self.diary = Diary(load_json("diary.json", {}), lambda d: save_json("diary.json", d),
@@ -420,6 +423,14 @@ class BofrotApp:
             self.voice.end_conversation()
             self.say(reply.text, reply.expression, hold=1.2, then=lambda: self.feed(drop_on_him=True), then_ms=300)
             return
+        if reply.action == "trick:any":
+            self.voice.end_conversation()
+            self.say(reply.text, reply.expression, hold=1.4, then=self.do_trick, then_ms=300)
+            return
+        if reply.action == "streak:show":
+            self.voice.end_conversation()
+            self.show_streak()
+            return
         if reply.action == "diary:show":
             self.voice.end_conversation()
             self.show_diary(reply.text)
@@ -619,6 +630,66 @@ class BofrotApp:
             nudges.done(kind, now)
             self.act(self.commands._reply(f"nudge_{kind}", "happy"))
             self.animator.hop(30)
+
+    # ----- streaks and levels (v2) ---------------------------------------------
+    def earned(self, kind: str) -> None:
+        """From his mood events: a finished focus session or task earns XP."""
+        if kind not in ("pomodoro", "task") or not self.settings.get("streaks_on"):
+            return
+        result = self.streaks.earn(kind)
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        if "level_up" in result:
+            trick = TRICK_NAMES.get(result["trick"], result["trick"])
+            QTimer.singleShot(6500, lambda: self._level_up(result["level_up"], trick))
+        elif result.get("streak_day", 0) >= 2:
+            n = result["streak_day"]
+            QTimer.singleShot(6500, lambda: not self.life.busy() and self.say(
+                pick("streak_day", mode, name=name, days=str(n)), "excited", hold=3.5))
+
+    def _level_up(self, level: int, trick: str) -> None:
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        self.bubble.hide_now()
+        self.party()
+        self.say(pick("level_up", mode, name=name, level=str(level), title=self.streaks.title, trick=trick),
+                 "celebrating", hold=6.0)
+
+    def party(self) -> None:
+        self.animator.express("celebrating", hold=2.6)
+        self.animator.effects.add("confetti", self.animator.now())
+        self.animator.hop(40)
+        QTimer.singleShot(700, lambda: self.animator.hop(30))
+        QTimer.singleShot(1300, lambda: self.animator.effects.add("confetti", self.animator.now()))
+
+    def do_trick(self, name: str | None = None) -> None:
+        """One of the tricks he has unlocked (a random one if none is named)."""
+        import random as _random
+        tricks = self.streaks.tricks()
+        name = name if name in tricks else _random.choice(tricks)
+        self.bubble.hide_now()
+        if self.percher.active:
+            self.percher.hop_down()
+        if name in ("moonwalk", "zoomies"):
+            self.walker.start(name, chatty=True)
+        elif name in ("dance", "hide"):
+            self.chaos.start(name)
+        elif name == "party":
+            self.party()
+        else:
+            self.life.do_antic(name)
+
+    def show_streak(self) -> None:
+        from brain.reply import Card
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        st = self.streaks
+        nxt = st.to_next()
+        items = [(f"Level {st.level}: {st.title}", False),
+                 (f"{st.xp} XP" + (f" ({nxt} to the next level)" if nxt is not None else " (max level!)"), False),
+                 (f"Streak: {st.current_streak()} day{'s' if st.current_streak() != 1 else ''} (best {st.best})", False),
+                 ("Tricks: " + ", ".join(TRICK_NAMES.get(t, t) for t in st.tricks()), False)]
+        card = Card(title="My level", items=items, footer="Focus +10 XP · task +5 XP")
+        self.say(pick("streak_show", mode, name=name, level=str(st.level), title=st.title), "happy", hold=6.0)
+        self._follow()
+        self.card.show_card(card)
 
     # ----- nightly diary (v2) ----------------------------------------------------
     def _diary_minute(self) -> None:
