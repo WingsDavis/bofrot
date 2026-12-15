@@ -564,11 +564,11 @@ class BofrotApp:
     def _net_event(self, event: str) -> None:
         """Wi-Fi dropped: his antenna droops and he hunts for a signal. Back: relief (v2)."""
         if (not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.state != "awake"
-                or self.features.pomodoro.focusing or self.life.busy()):
+                or self.features.pomodoro.focusing or (event == "lost" and self.life.busy())):
             return
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
         if event == "lost":
-            self.say(pick("wifi_lost", mode, name=name), "no_signal", hold=6.0)
+            self.say(pick("wifi_lost", mode, name=name), "no_signal", hold=6.0, lead="no_signal", lead_ms=1600)
         else:
             self.say(pick("wifi_back", mode, name=name), "excited", hold=3.0)
             self.animator.hop(28)
