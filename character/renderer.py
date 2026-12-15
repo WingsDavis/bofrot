@@ -88,17 +88,25 @@ class BofrotRenderer:
         self._sprites: dict[str, _Art] = {}
 
     def sprite(self, name: str) -> _Art:
+        """A sticker pose or clip frame, loaded on first use."""
         art = self._sprites.get(name)
         if art is None:
             art = self._sprites[name] = _Art(S.path(name), name)
         return art
+
+    def preload(self) -> None:
+        """Load every clip frame up front so playback never stalls on a file read."""
+        for clip in S.CLIPS.values():
+            for name in clip["frames"]:
+                self.sprite(name)
 
     # ----- transforms -------------------------------------------------
     @staticmethod
     def body_transform(pose: Pose) -> QTransform:
         squash = max(0.4, pose.squash)
         t = QTransform()
-        t.rotate(pose.lean)
+        # A clip frame's head can't tilt on its own: tilt the whole body a bit instead.
+        t.rotate(pose.lean + (0.45 * pose.head_tilt if pose.frame and not pose.sprite else 0.0))
         t.translate(0, -pose.lift)
         t.scale(pose.grow, pose.grow)
         t.scale(pose.facing / math.sqrt(squash) * (1 - 0.14 * pose.turn), squash)
@@ -108,13 +116,16 @@ class BofrotRenderer:
     def head_transform(pose: Pose, body: QTransform) -> QTransform:
         """Head space -> design space. For a sheet pose, head space follows its visor."""
         local = QTransform()
-        if pose.sprite:
-            m = S.META[pose.sprite]
-            vx, vy = S.to_design(pose.sprite, m["visor"]["cx"], m["visor"]["cy"])
-            r = m["visor"]["hw"] * S.scale_of(pose.sprite) / R.VISOR_RX
+        art = pose.sprite or pose.frame
+        if art:
+            m = S.META[art]
+            vx, vy = S.to_design(art, m["visor"]["cx"], m["visor"]["cy"])
+            r = m["visor"]["hw"] * S.scale_of(art) / R.VISOR_RX
             local.translate(vx, vy)
             local.scale(r, r)
             local.translate(-R.VISOR_C[0], -R.VISOR_C[1])
+            if pose.turn and not pose.sprite:
+                local.translate(16 * pose.turn, 0)        # sulking: eyes off to the side
         else:
             nx, ny = R.NECK
             local.translate(nx, ny + pose.head_dy)
@@ -148,6 +159,10 @@ class BofrotRenderer:
         body_t = self.body_transform(pose)
         if pose.sprite:
             return body_t.map(self.sprite(pose.sprite).outline())
+        if pose.frame:
+            # Hit-test against the clip's first frame: close enough, and cached.
+            first = S.CLIPS["idle"]["frames"][0] if "idle" in S.CLIPS else pose.frame
+            return body_t.map(self.sprite(first).outline())
         head_t = self.head_transform(pose, body_t)
         path = body_t.map(self._layers["body"].outline())
         path.addPath(head_t.map(self._layers["head"].outline()))
@@ -177,6 +192,8 @@ class BofrotRenderer:
         p.setTransform(body_t * base)
         if pose.sprite:
             self.sprite(pose.sprite).draw(p, ds)
+        elif pose.frame:
+            self.sprite(pose.frame).draw(p, ds)
         else:
             self._layers["body"].draw(p, ds)
             head_t = self.head_transform(pose, body_t)

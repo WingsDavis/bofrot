@@ -2,11 +2,16 @@
 
 A small robot that lives on your Windows desktop: animated, chatty, and helpful.
 
-**Status:** stage 11 of 14. Bofrot is built from the reference artwork, cut out into a
-puppet: his body, head and antenna are separate layers, and his eyes and mouth are drawn
-in code on the visor. He sits on top of your windows in a transparent frameless window and
-is alive: he breathes, blinks, follows your cursor with his eyes, squashes and stretches,
-tilts his head, and his antenna wobbles with spring physics.
+![Bofrot: idle, waving, happy, smug, asleep and dizzy](docs/bofrot.png)
+
+Free and open source under the [MIT licence](LICENSE). It's a work in progress; see the
+status below.
+
+**Status:** stage 12 of 14. Bofrot is built from the reference artwork. Standing still he
+plays an AI-animated idle clip (breathing, antenna sway) with his eyes and mouth drawn in
+code on the moving visor, and he waves with a second clip. He sits on top of your windows
+in a transparent frameless window and is alive: he blinks, follows your cursor with his
+eyes, squashes, stretches and hops. Everything is adjustable in a Settings window.
 He has 17 expressions. Nine are poses straight from the sticker sheet (waving, excited,
 smug, sitting, sleeping, angry, surprised, confused, celebrating); the rest use the puppet
 with code-drawn faces. Effects: Zzz, stars, "!", "?", hearts, anger mark, steam, sound
@@ -25,10 +30,13 @@ or say "Hey Bofrot". With an AI key he can chat about anything.
 - Python 3.11 or newer
 - About 430 MB of free disk space for the dependencies (PySide6-Essentials, pyttsx3, WinRT speech)
 - A microphone, if you want to talk to him
+- Only for the art tools in `tools/`: numpy, and ffmpeg for the clip tools
 
 ## Setup
 
 ```powershell
+git clone https://github.com/ramzyq/bofrot.git
+cd bofrot
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
@@ -51,8 +59,9 @@ Use `pythonw main.py` to run without a console window.
   close it; otherwise it hides itself after a few seconds.
 - **Drag** him with the left mouse button: he leans against the motion and his antenna
   swings, then he thumps down when dropped. He remembers where you dropped him.
-- **Right-click** him for the menu: hide, hop, chill/sass mode, accessories (stage 12),
-  settings (stage 12), quit.
+- **Right-click** him for the menu: hide, hop, chill/sass mode, settings, quit.
+- **Settings** (right-click > Settings…): size, personality, sounds, start with Windows,
+  water/stretch intervals, voice, and the AI brain. Changes apply at once.
 - **Right-click > Try an expression** previews each expression for a few seconds:
   neutral, happy, excited, smug, chill, talking, listening, sleeping, angry, surprised,
   confused, love, celebrating, dizzy, thinking, sad, tired.
@@ -177,8 +186,7 @@ then the timer stops. A small timer with a progress ring floats under his feet, 
 him when he stands on the taskbar. During focus he sits quietly. If you poke him he answers
 but stays seated, and nudges wait for the break. When a session ends he dings and
 celebrates, with a cheer in chill mode or a roast in sass mode, and he calls you back when
-the break is over. A running timer survives a restart. (Headphones during focus arrive with
-the accessories in stage 12.)
+the break is over. A running timer survives a restart.
 
 ### Nudges
 
@@ -261,7 +269,7 @@ after you drop him.
 
 Switch from the tray, the right-click menu, or by typing it; he announces the switch in his
 new voice. Every reply has a chill and a sass version, and he avoids repeating the same
-line twice in a row. (Sunglasses in sass mode arrive with the accessories in stage 12.)
+line twice in a row.
 
 ## Performance
 
@@ -294,6 +302,17 @@ python tools\build_sprites.py
 The tool removes the background and stray marks, measures the visor and eyes, and splits
 the neutral pose into body, head (eyes painted out) and antenna layers.
 
+**Animated clips** live in `assets/anim/`. They were made with AI image-to-video from the
+neutral pose on a plain white background. To add or redo one:
+
+```powershell
+python tools\clip_to_frames.py clip.mp4 assets\anim\<name>   # needs ffmpeg
+python tools\build_anim.py                                     # measures frames, paints out idle eyes
+```
+
+Add the clip to `CLIPS` in `build_anim.py` first (speed, loop, trim). The idle clip is
+"faceless" (his code-drawn eyes go on top); other clips keep their own faces and play once.
+
 ## Where data lives
 
 Settings, memory and everything he keeps for you are JSON files in `%APPDATA%\Bofrot\`:
@@ -316,21 +335,43 @@ character/         sprites (artwork + measurements), rig (pose values), renderer
                    faces (eyes + mouths), expressions, effects, palette, antics (idle
                    moves), life (mood, sleep, sulking, dizzy, hover)
 ui/                pet window, speech bubble, list card, timer badge, chat box, hotkeys,
-                   tray, menu
+                   tray, menu, settings window, AI key dialog
 brain/             commands (text -> reply), productivity, focus, stats and voice commands, lines,
                    AI brain (ai, ai_worker) and key encryption (secrets)
 features/          calculator, time/date parser, saved lists (reminders, notes, to-dos,
                    countdowns), Pomodoro timer, nudges, mood, system stats, idle
-                   detection, sounds
+                   detection, sounds, start with Windows
 data/              JSON storage, settings, memory
-tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI, mood, stats)
+tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI, mood,
+                   stats, startup)
 voice/             text to speech (tts), speech recognition (listener), and the glue
                    (controller: push-to-talk, wake word, voice commands)
 assets/references/ character reference sheets
 assets/sprites/    Bofrot cut out of the sheets (generated)
-tools/             build_sprites.py (re-cuts the sprites)
+assets/anim/       AI-animated clips as transparent frames, plus anim.json (generated)
+tools/             build_sprites.py, clip_to_frames.py, build_anim.py,
+                   anim_preview.py (plays the clips in a test window)
 ```
 
 ## Build the .exe
 
 Coming in stage 14 (PyInstaller).
+
+## Contributing
+
+Issues and pull requests are welcome. Please run the tests before sending a change:
+`python -m unittest discover tests`. Keep his lines in plain English, with a chill and a
+sass version of each.
+
+## Credits
+
+- Character art: the reference sheets in `assets/references/` were made with AI image
+  generation (Google Gemini) and cut into sprites by `tools/build_sprites.py`.
+- Animation: the idle and wave clips were made with AI image-to-video (MiniMax Hailuo via
+  Higgsfield) from the neutral pose, then turned into frames by the tools above.
+- AI chat uses the provider you choose (Groq by default) with your own key. Speech uses
+  the voices and speech recognition built into Windows.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

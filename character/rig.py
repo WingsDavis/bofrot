@@ -30,6 +30,8 @@ class Pose:
     bars: tuple = ()         # ((fraction 0..1, label, higher_is_better), ...) for the "bars" face
     turn: float = 0.0        # 0..1, turned half away (sulking): narrower, visor to the side
     sprite: str = ""         # a whole pose from the sheet ("" = the neutral puppet)
+    frame: str = ""          # AI idle-clip frame drawn instead of the puppet layers
+                             # (eyes painted out; the code face goes on its visor)
     face: str = "oval"       # eye style, see faces.py (puppet only)
     mouth: str = ""          # mouth style, "" for none
     mouth_open: float = 0.0  # 0..1, for the talking mouth

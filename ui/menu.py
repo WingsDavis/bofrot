@@ -12,7 +12,6 @@ from character.expressions import NAMES
 if TYPE_CHECKING:
     from app import BofrotApp
 
-ACCESSORIES = ["Sunglasses", "Beanie", "Headphones", "Bow tie", "Cap", "Round glasses"]
 
 
 class BofrotMenu(QMenu):
@@ -45,14 +44,7 @@ class BofrotMenu(QMenu):
         self.voice_menu = self.addMenu("Voice")
         self.voice_menu.aboutToShow.connect(self._build_voice_menu)
 
-        acc_menu = self.addMenu("Accessories")
-        for name in ACCESSORIES:
-            act = acc_menu.addAction(name)
-            act.setEnabled(False)  # drawn in stage 12
-        acc_menu.setToolTipsVisible(True)
-
-        settings = self.addAction("Settings…")
-        settings.setEnabled(False)  # settings window comes in stage 12
+        self.addAction("Settings…", app.open_settings)
         self.addSeparator()
         self.addAction("Quit", app.quit)
 

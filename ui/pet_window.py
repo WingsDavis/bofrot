@@ -51,6 +51,7 @@ class PetWindow(QWidget):
         self.setWindowTitle("Bofrot")
 
         self.renderer = BofrotRenderer()
+        self.renderer.preload()
         self.pose = pose or Pose()  # shared with the Animator, which mutates it
         self._scale = 1.0
         self._press_global: QPoint | None = None
@@ -146,7 +147,8 @@ class PetWindow(QWidget):
 
     def paintEvent(self, _event) -> None:
         key = self._cache_key
-        if key is None:
+        # Clip frames change almost every tick: one image each, nothing to reuse.
+        if key is None or self.pose.frame or self.pose.sprite.startswith("anim:"):
             p = QPainter(self)
             p.setTransform(self._char_transform())
             self.renderer.paint(p, self.pose, self.effects, self.clock())

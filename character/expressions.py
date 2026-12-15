@@ -20,6 +20,7 @@ class Expression:
     face: str = "oval"
     mouth: str = ""
     sprite: str = ""                           # a pose from the sheet ("" = puppet)
+    clip: str = ""                             # an AI-animated clip played once (falls back to sprite)
     body: dict[str, float] = field(default_factory=dict)
     effects: tuple[str, ...] = ()
     look: tuple[float, float] | None = None   # lock the eyes here instead of tracking
@@ -33,7 +34,7 @@ class Expression:
 _LIST = [
     Expression("neutral"),
     # Poses straight from the sticker sheet.
-    Expression("happy", sprite="happy", effects=("sparks",)),            # waving
+    Expression("happy", sprite="happy", clip="wave", effects=("sparks",)),   # waving
     Expression("excited", sprite="excited", body={"squash": 0.03}, effects=("sparks_loop",)),
     Expression("smug", sprite="smug", effects=("sparkle",)),
     Expression("chill", sprite="chill", breath=1.35),                    # sitting

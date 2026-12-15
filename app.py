@@ -63,6 +63,7 @@ class BofrotApp:
         self._ai_rid: int | None = None
         self._ai_question = ""
         self._ai_dialog = None
+        self._settings_win = None
 
         icon = make_icon()
         qapp.setWindowIcon(icon)
@@ -194,14 +195,6 @@ class BofrotApp:
     def set_mode(self, mode: str) -> None:
         self.settings.set("mode", mode)
 
-    def switch_mode(self, mode: str) -> None:
-        """Menu/tray switch: change mode and announce it in the new voice."""
-        if mode == self.settings.get("mode"):
-            return
-        self.set_mode(mode)
-        self.say(pick("mode_on", mode, name=self.memory.name or "friend"),
-                 "smug" if mode == "sass" else "chill")
-
     def quit(self) -> None:
         self.qapp.quit()
 
@@ -331,6 +324,23 @@ class BofrotApp:
         print(f"Bofrot: AI request failed ({kind})")          # never the key or the question
         self.say(self.commands._reply(key, None).text, "dizzy" if kind == "offline" else "confused", hold=3.0)
         self.voice.ai_answered(self._say_id)
+
+    def open_settings(self) -> None:
+        from ui.settings_window import SettingsWindow
+        if self._settings_win is None or not self._settings_win.isVisible():
+            self._settings_win = SettingsWindow(self)
+        self._settings_win.show()
+        self._settings_win.raise_()
+        self._settings_win.activateWindow()
+
+    def set_size(self, size: str) -> None:
+        if size == self.settings.get("size"):
+            return
+        self.settings.set("size", size)
+        self.pet.set_size(self.settings.size_px)
+        self.settings.set("position", [self.pet.anchor().x(), self.pet.anchor().y()])
+        self._follow()
+        self.animator.squish(1.0)
 
     def open_ai_settings(self) -> None:
         from ui.ai_dialog import AIDialog

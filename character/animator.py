@@ -28,6 +28,7 @@ from PySide6.QtGui import QCursor
 
 from character import faces
 from character import rig as R
+from character import sprites as S
 from character.effects import EffectLayer
 from character.expressions import EXPRESSIONS, Expression
 from character.physics import Spring
@@ -60,6 +61,11 @@ EXPR_CHANNELS = {
 INTERRUPTS = {"talking", "listening", "thinking", "dizzy", "sleeping", "sulk", "angry", "grumpy"}
 SLEEP_MS = 100          # asleep: at most 10 fps (spec: lower the frame rate)
 CURSOR_IDLE_LOOK_BACK = 6.0  # s of a still cursor before he looks at you
+
+
+def p_frame_mode(pose: Pose) -> bool:
+    """Drawing an animated clip frame rather than the cut-out puppet or a sticker."""
+    return bool(pose.frame) and not pose.sprite or pose.sprite.startswith("anim:")
 
 
 def _clamp(v: float, lo: float, hi: float) -> float:
@@ -124,7 +130,7 @@ class Animator(QObject):
         # Breathing step when the body is a repeatable pose (calm/light), so
         # the window can reuse a cached image of everything but the eyes.
         # None while active. Anything else that changes the body drawing
-        # (expressions, accessories) must join this key in later stages.
+        # (expressions) must join this key in later stages.
         self.cache_key: int | None = None
         self._last_eyes: tuple = ()
         self._level = "active"
@@ -136,6 +142,11 @@ class Animator(QObject):
         self.drag_peak = 0.0              # fastest during the current/last drag
         self._ch: dict[str, float] = {}
         self.antic_serial = 0             # bumped when something interrupts an antic
+
+        # AI-animated clips: the idle loop replaces the puppet body, and
+        # expressions with a `clip` play it once, then go back to the base.
+        self._idle_t = 0.0
+        self._clip_start = -1.0
 
     # ----- control --------------------------------------------------------
     def now(self) -> float:
@@ -160,6 +171,13 @@ class Animator(QObject):
         self._timer.setInterval(ACTIVE_MS)
 
     # ----- expressions -----------------------------------------------------
+    @staticmethod
+    def _sprite_of(e: Expression) -> str:
+        """The sprite an expression starts on: its clip's first frame, or its sheet pose."""
+        if e.clip in S.CLIPS:
+            return S.CLIPS[e.clip]["frames"][0]
+        return e.sprite
+
     def express(self, name: str, hold: float | None = None, then: str | None = None) -> None:
         """Switch expression. With `hold`, go to `then` (default base) after that many s."""
         e = EXPRESSIONS[name]
@@ -173,7 +191,8 @@ class Animator(QObject):
         if name != self.expression.name:
             self.effects.set(e.effects, now)
             self._expr_started = now
-            if (e.face, e.mouth, e.sprite) != (self.pose.face, self.pose.mouth, self.pose.sprite):
+            if e.clip in S.CLIPS or (e.face, e.mouth, self._sprite_of(e)) != (
+                    self.pose.face, self.pose.mouth, self.pose.sprite):
                 self._swap_start, self._swap_done = now, False
         self.expression = e
         self._expr_until = now + hold if hold else None
@@ -276,6 +295,15 @@ class Animator(QObject):
         glow_target = 1.0 if e.glow else 0.0
         self._glow += (glow_target - self._glow) * (1 - math.exp(-dt * 8))
         self._phase = (self._phase + dt * 2 * math.pi / (BREATH_PERIOD * e.breath)) % (2 * math.pi)
+        self._idle_t += dt / e.breath
+        if self._clip_start >= 0 and self._swap_done:
+            t = now - self._clip_start
+            if t >= S.clip_length(e.clip):
+                self._clip_start = -1.0
+                self.express(self.base_expression if self._expr_until is None else self._expr_revert)
+            else:
+                self.pose.sprite = S.clip_frame(e.clip, t)
+        self.pose.frame = S.clip_frame("idle", self._idle_t) if "idle" in S.CLIPS else ""
 
         self._level = self._activity()
         if self._level == "active":
@@ -294,7 +322,8 @@ class Animator(QObject):
             if self._level == "calm":
                 self._look = [round(v / 0.02) * 0.02 for v in self._look_target]
             self.grow.x = self.grow.v = 0.0
-            key = (step, e.name, self._grow_target, self.pose.facing)
+            key = (step, e.name, self._grow_target, self.pose.facing,
+                   self.pose.sprite, "" if self.pose.sprite else self.pose.frame)
             live = (round(self._look[0], 3), round(self._look[1], 3), round(blink, 3))
             if self._level == "calm" and key == self.cache_key and live == self._last_eyes:
                 self._timer.setInterval(SLEEP_MS if self.sleepy else CALM_MS)
@@ -304,7 +333,9 @@ class Animator(QObject):
         breathe = math.sin(phase)
 
         p = self.pose
-        p.squash = _clamp(1 + BREATH_SQUASH * breathe + self.squash.x + ch.get("squash", 0.0)
+        # The idle clip breathes by itself: keep only a little of the code breathing.
+        breath_amt = BREATH_SQUASH * (0.35 if p_frame_mode(self.pose) else 1.0)
+        p.squash = _clamp(1 + breath_amt * breathe + self.squash.x + ch.get("squash", 0.0)
                           + ex["squash"], 0.6, 1.4)
         p.lift = lift
         p.grow = max(0.3, self._grow_target + self.grow.x)
@@ -334,10 +365,12 @@ class Animator(QObject):
         u = (now - self._swap_start) / FACE_SWAP
         if u >= 0.5 and not self._swap_done:
             e = self.expression
-            if e.sprite != self.pose.sprite:
+            sprite = self._sprite_of(e)
+            if sprite != self.pose.sprite and not e.clip:
                 self.squash.kick(-2.2)          # a little "boing" as he pops into the pose
                 self.antenna.kick(90 * random.choice((-1, 1)))
-            self.pose.face, self.pose.mouth, self.pose.sprite = e.face, e.mouth, e.sprite
+            self.pose.face, self.pose.mouth, self.pose.sprite = e.face, e.mouth, sprite
+            self._clip_start = self.now() if e.clip in S.CLIPS else -1.0
             self.pose.mouth_open = 0.0
             self._swap_done = True
         if u >= 1.0:

@@ -51,3 +51,55 @@ def to_design(name: str, x: float, y: float) -> tuple[float, float]:
 
 def path(name: str) -> str:
     return str(SPRITE_DIR / f"{name}.png")
+
+
+# ----- AI-animated clips (assets/anim, built by tools/build_anim.py) -------
+# Every clip frame is registered in META like a sticker pose, named
+# "anim:<clip>:<index>", so the renderer places it by its feet and visor.
+ANIM_DIR = _root() / "assets" / "anim"
+ANIM_SHEET = "anim"
+CLIPS: dict[str, dict] = {}
+ANIM_FPS = 12
+_ANIM_FILES: dict[str, str] = {}
+
+_anim_json = ANIM_DIR / "anim.json"
+if _anim_json.exists():
+    _data = json.loads(_anim_json.read_text())
+    ANIM_FPS = _data["fps"]
+    for _clip, _cfg in _data["clips"].items():
+        names = []
+        for _i, _fr in enumerate(_cfg["frames"]):
+            _name = f"anim:{_clip}:{_i}"
+            META[_name] = {"size": _fr["size"], "feet": _fr["feet"], "height": _fr["height"],
+                           "visor": _fr["visor"], "sheet": ANIM_SHEET}
+            _ANIM_FILES[_name] = str(ANIM_DIR / _fr["file"])
+            names.append(_name)
+        CLIPS[_clip] = {"frames": names, "speed": _cfg.get("speed", 1.0),
+                        "loop": _cfg.get("loop", ""), "faceless": _cfg.get("faceless", False)}
+
+_plain_path = path
+
+
+def path(name: str) -> str:  # noqa: F811 - extends the sticker lookup with clip frames
+    return _ANIM_FILES.get(name) or _plain_path(name)
+
+
+def clip_frame(clip: str, t: float, speed: float = 1.0) -> str:
+    """The frame of `clip` to show `t` seconds in (ping-pong clips loop, others hold the end)."""
+    c = CLIPS[clip]
+    frames = c["frames"]
+    i = int(t * ANIM_FPS * c["speed"] * speed)
+    if c["loop"] == "pingpong":
+        n = 2 * len(frames) - 2
+        i %= n
+        if i >= len(frames):
+            i = n - i
+    else:
+        i = min(i, len(frames) - 1)
+    return frames[i]
+
+
+def clip_length(clip: str, speed: float = 1.0) -> float:
+    """Seconds to play a non-looping clip once."""
+    c = CLIPS[clip]
+    return len(c["frames"]) / (ANIM_FPS * c["speed"] * speed)

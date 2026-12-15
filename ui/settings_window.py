@@ -1,0 +1,208 @@
+"""The Settings window: everything you can change about Bofrot, in one place.
+
+Changes apply straight away (and are saved); there is no OK/Cancel.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
+                               QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
+
+from brain.reply import Reply
+from brain.secrets import mask, unprotect
+from data.settings import SIZES
+from features import startup
+from features.nudges import KINDS, MAX_MINUTES, MIN_MINUTES
+
+if TYPE_CHECKING:
+    from app import BofrotApp
+
+
+def _note(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setWordWrap(True)
+    label.setStyleSheet("color: #666;")
+    return label
+
+
+class SettingsWindow(QDialog):
+    def __init__(self, app: "BofrotApp") -> None:
+        super().__init__(None)
+        self.app = app
+        self.setWindowTitle("Bofrot settings")
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        self.setMinimumWidth(440)
+
+        title = QLabel("Bofrot settings")
+        f = QFont("Segoe UI", 12)
+        f.setWeight(QFont.Weight.Bold)
+        title.setFont(f)
+
+        tabs = QTabWidget()
+        tabs.addTab(self._general(), "General")
+        tabs.addTab(self._nudges(), "Breaks")
+        tabs.addTab(self._voice(), "Voice")
+        tabs.addTab(self._brain(), "AI brain")
+
+        close = QPushButton("Close")
+        close.setDefault(True)
+        close.clicked.connect(self.close)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        buttons.addWidget(close)
+
+        lay = QVBoxLayout(self)
+        lay.addWidget(title)
+        lay.addWidget(tabs)
+        lay.addLayout(buttons)
+
+    # ----- tabs -------------------------------------------------------------------
+    def _general(self) -> QWidget:
+        s = self.app.settings
+        w = QWidget()
+        form = QFormLayout(w)
+
+        size = QComboBox()
+        for key in SIZES:
+            size.addItem(key.capitalize(), key)
+        size.setCurrentIndex(max(0, size.findData(s.get("size"))))
+        size.currentIndexChanged.connect(lambda _i: self.app.set_size(size.currentData()))
+        form.addRow("Size:", size)
+
+        mode = QComboBox()
+        mode.addItem("Chill: calm and encouraging", "chill")
+        mode.addItem("Sass: cheeky, with playful roasts", "sass")
+        mode.setCurrentIndex(max(0, mode.findData(s.get("mode"))))
+        mode.currentIndexChanged.connect(lambda _i: self.app.switch_mode(mode.currentData()))
+        form.addRow("Personality:", mode)
+
+        sounds = QCheckBox("Ding for reminders, timers and warnings")
+        sounds.setChecked(bool(s.get("sounds")))
+        sounds.toggled.connect(lambda on: s.set("sounds", on))
+        form.addRow("Sounds:", sounds)
+
+        start = QCheckBox("Start Bofrot when I sign in to Windows")
+        start.setChecked(startup.enabled())
+        self._start_note = _note("")
+
+        def toggle_start(on: bool) -> None:
+            if not startup.set_enabled(on):
+                self._start_note.setText("Windows didn't allow that. Try again, or add him to Startup yourself.")
+                start.blockSignals(True)
+                start.setChecked(startup.enabled())
+                start.blockSignals(False)
+            else:
+                self._start_note.setText("")
+        start.toggled.connect(toggle_start)
+        form.addRow("Startup:", start)
+        form.addRow("", self._start_note)
+        return w
+
+    def _nudges(self) -> QWidget:
+        nudges = self.app.features.nudges
+        w = QWidget()
+        form = QFormLayout(w)
+        labels = {"water": "Drink water", "stretch": "Stretch"}
+        for kind in KINDS:
+            on = QCheckBox("every")
+            on.setChecked(nudges.enabled(kind))
+            mins = QSpinBox()
+            mins.setRange(MIN_MINUTES, MAX_MINUTES)
+            mins.setSingleStep(5)
+            mins.setSuffix(" min")
+            mins.setValue(abs(nudges.config.get(kind, 60)) or 60)
+            mins.setEnabled(on.isChecked())
+
+            def changed(_=None, kind=kind, on=on, mins=mins) -> None:
+                now = datetime.now()
+                mins.setEnabled(on.isChecked())
+                if on.isChecked():
+                    nudges.set_interval(kind, mins.value(), now)
+                else:
+                    nudges.disable(kind)
+            on.toggled.connect(changed)
+            mins.editingFinished.connect(changed)
+            row = QHBoxLayout()
+            row.addWidget(on)
+            row.addWidget(mins)
+            row.addStretch(1)
+            form.addRow(f"{labels[kind]}:", row)
+        form.addRow("", _note("He waits while you're away from the PC and during focus sessions."))
+        return w
+
+    def _voice(self) -> QWidget:
+        app, s = self.app, self.app.settings
+        voice = app.voice
+        w = QWidget()
+        form = QFormLayout(w)
+
+        speak = QCheckBox("Read everything he says out loud")
+        speak.setChecked(bool(s.get("voice_out")))
+        speak.setEnabled(voice.speaker.available)
+        speak.toggled.connect(lambda on: voice.do(Reply("", None, "voice:on" if on else "voice:off")))
+        form.addRow("Speak:", speak)
+
+        which = QComboBox()
+
+        def fill(voices) -> None:
+            try:
+                which.blockSignals(True)
+            except RuntimeError:                   # this window was closed and deleted
+                return
+            which.clear()
+            for v in voices:
+                which.addItem(v.name, v.id)
+            which.setCurrentIndex(max(0, which.findData(s.get("voice_id"))))
+            which.setEnabled(bool(voices))
+            which.blockSignals(False)
+        fill(voice.speaker.voices)
+        if not voice.speaker.voices:
+            which.addItem("Loading voices…")
+            voice.speaker.ready.connect(fill)     # Windows lists them a moment after start
+        which.currentIndexChanged.connect(
+            lambda _i: which.currentData() and voice.set_voice(which.currentData()))
+        form.addRow("Voice:", which)
+
+        from voice.controller import RATES
+        rate = QComboBox()
+        for label, value in RATES.items():
+            rate.addItem(label, value)
+        current = s.get("voice_rate") or 0
+        rate.setCurrentIndex(min(range(rate.count()), key=lambda i: abs(rate.itemData(i) - current)))
+        rate.currentIndexChanged.connect(lambda _i: voice.set_rate(rate.currentData()))
+        form.addRow("Speed:", rate)
+
+        wake = QCheckBox("Listen for “Hey Bofrot”")
+        wake.setChecked(bool(s.get("wake_word")))
+        wake.toggled.connect(voice.set_wake)
+        form.addRow("Wake word:", wake)
+
+        convo = QCheckBox("Keep listening after he answers")
+        convo.setChecked(bool(s.get("conversation")))
+        convo.toggled.connect(lambda on: voice.do(Reply("", None, "convo:on" if on else "convo:off")))
+        form.addRow("Conversation:", convo)
+        form.addRow("", _note("Hold Ctrl+Space to talk to him any time."))
+        return w
+
+    def _brain(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        key = unprotect(self.app.settings.get("ai_key") or "")
+        self._brain_status = QLabel(f"Connected ({mask(key)})." if key else
+                                    "No AI key yet: he uses his built-in commands.")
+        self._brain_status.setWordWrap(True)
+        setup = QPushButton("Set up the AI brain…")
+        setup.clicked.connect(self.app.open_ai_settings)
+        lay.addWidget(_note("With a key, anything he doesn't have a command for goes to an AI model, "
+                            "so you can chat about anything. The key is stored encrypted on this PC."))
+        lay.addWidget(self._brain_status)
+        row = QHBoxLayout()
+        row.addWidget(setup)
+        row.addStretch(1)
+        lay.addLayout(row)
+        lay.addStretch(1)
+        return w

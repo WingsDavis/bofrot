@@ -15,7 +15,6 @@ DEFAULTS: dict[str, Any] = {
     "size": "medium",
     "mode": "chill",          # "chill" | "sass"
     "position": None,         # [x, y] of Bofrot's feet in screen coords
-    "accessory": None,
     "sounds": True,           # dings for reminders (settings window in stage 12)
     "nudges": {"water": 60, "stretch": 60},   # minutes between nudges; 0 or less = off
     "voice_out": True,        # read every bubble aloud
