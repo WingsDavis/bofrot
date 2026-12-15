@@ -32,6 +32,7 @@ from character.chaos import Chaos
 from character.perch import Percher
 from character.walker import Walker
 from features.stats import BatteryWatch, CpuWatch, PlugWatch, Sampler
+from features import pcwatch
 from features.stores import Features
 from ui.bubble import SpeechBubble
 from ui.card import ListCard
@@ -158,6 +159,7 @@ class BofrotApp:
         self.sampler = Sampler()
         self.battery_watch = BatteryWatch()
         self.plug_watch = PlugWatch()                     # v2: unplugged mode
+        self.sleep_watch = pcwatch.SleepWatch()           # v2: the laptop woke from sleep
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
         self._hot_said_at = -1e9
         self.commands.system = lambda: self.sampler.latest
@@ -558,6 +560,17 @@ class BofrotApp:
         if self.power_saving and self.walker.walking:
             self.walker.stop()
 
+    def _woke_up(self) -> None:
+        """The laptop woke up: a good-morning stretch (v2)."""
+        if not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.busy():
+            return
+        if self.life.state == "asleep":
+            self.life.wake(startled=False)
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        key = "woke_morning" if datetime.now().hour < 12 else "woke_up"
+        self.life.do_antic("stretch")
+        QTimer.singleShot(2600, lambda: self.say(pick(key, mode, name=name), "happy", hold=3.5))
+
     def _plug_event(self, plug: str, name: str, mode: str) -> None:
         if self.life.state == "asleep":
             return                                        # he sleeps through it
@@ -578,6 +591,8 @@ class BofrotApp:
         self.animator.pose.bars = tuple(bars)
 
     def _check_stats(self) -> None:
+        if self.sleep_watch.update() == "woke":
+            QTimer.singleShot(2500, self._woke_up)        # give Windows a moment to settle
         s = self.sampler.sample()
         before = self.power_state()
         battery = self.battery_watch.update(s.battery)

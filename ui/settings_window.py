@@ -146,6 +146,11 @@ class SettingsWindow(QDialog):
         levels.setChecked(bool(s.get("streaks_on")))
         levels.toggled.connect(lambda on: s.set("streaks_on", on))
         form.addRow("Streaks:", levels)
+
+        pc = QCheckBox("React to my PC (waking from sleep, Wi-Fi, USB drives, downloads, volume...)")
+        pc.setChecked(bool(s.get("pc_reactions")))
+        pc.toggled.connect(lambda on: s.set("pc_reactions", on))
+        form.addRow("My PC:", pc)
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 

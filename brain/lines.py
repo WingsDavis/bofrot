@@ -612,6 +612,15 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Game time! Good luck, have fun!", "Ooh, gaming! I'll cheer you on."],
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
+    # ----- reacting to the PC (v2) ---------------------------------------------------
+    "woke_morning": {
+        "chill": ["Good morning! *big stretch* I had the best nap.", "Mmm, morning already? Let's go!"],
+        "sass": ["Ugh. Morning. Five more minutes next time.", "You woke me up. This had better be worth it."],
+    },
+    "woke_up": {
+        "chill": ["I'm awake! I'm awake! That was a lovely nap.", "*stretch* Ahh, back again!"],
+        "sass": ["I was in the middle of a dream, you know.", "Oh, we're back? Fine. I'm up."],
+    },
     # ----- streaks and levels (v2) ---------------------------------------------------
     "trick_ask": {
         "chill": ["Ooh, watch this!", "A trick? Coming right up!"],

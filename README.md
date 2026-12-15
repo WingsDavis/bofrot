@@ -345,6 +345,14 @@ When he's peckish he drops hints; when he's hungry he asks for food and his mood
 sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
 item. Switch it off in **Settings > General > Hunger**.
 
+### Reacting to your PC
+
+He notices what your PC is doing:
+
+- **Waking from sleep:** open the lid and he does a big good-morning stretch.
+
+Switch these off in **Settings > General > My PC**.
+
 ### Streaks and levels
 
 Finishing a focus session earns 10 XP and ticking off a task earns 5. Do at least one a
