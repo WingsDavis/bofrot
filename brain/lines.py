@@ -613,6 +613,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "brief": {
+        "chill": ["Here's your day: {today}.", "Today you've got {today}."],
+        "sass": ["Your day: {today}. Good luck.", "Okay. {today}. Get moving."],
+    },
+    "brief_morning": {
+        "chill": ["Here's your day, {name}: {today}. You've got this!", "Today you've got {today}. Let's go!"],
+        "sass": ["Morning briefing: {today}. Coffee first, I guess.", "Today's damage: {today}."],
+    },
+    "brief_empty": {
+        "chill": ["Nothing planned today! Your day's wide open.", "No reminders, no tasks. A free day!"],
+        "sass": ["Nothing. Zero plans. Living the dream.", "An empty day. Suspicious."],
+    },
     "music_play": {
         "chill": ["Music time!", "Pressing play!"],
         "sass": ["Fine, music. Something good, I hope.", "Play. Done."],

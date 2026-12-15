@@ -179,6 +179,7 @@ window.
 | `open vs code`, `open chrome`, `open word`, ... | opens an installed app (found from your Start menu) |
 | `play some music`, `pause the music`, `next song`, `previous song` | controls whatever's playing (Spotify, a browser, any app in Windows' media controls) |
 | `what's this song?` | tells you the title and artist |
+| `brief me`, `what's on today?` | today's reminders, tasks, countdowns coming up, the weather (also said after good morning; toggle in Settings) |
 | `open downloads / documents / desktop / pictures / recycle bin` | opens the folder |
 | `open calculator / notepad / task manager / settings / terminal` | opens the Windows tool |
 | `open youtube / github / gmail / maps / spotify / ...`, `open example.com` | opens the site |

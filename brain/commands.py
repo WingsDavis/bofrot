@@ -33,6 +33,9 @@ _BDAY_SET = re.compile(r"^(?:my (?:birthday|bday|b-day)(?: is|'s)?(?: on)?|i was
 _BDAY_TODAY = re.compile(r"^(?:it'?s|today is|today'?s) my (?:birthday|bday|b-day)\b", re.I)
 _BDAY_ASK = re.compile(r"\b(?:when(?:'?s| is) my (?:birthday|bday)|do you know my (?:birthday|bday)"
                        r"|how (?:long|many days) (?:until|till|to) my (?:birthday|bday))\b", re.I)
+_BRIEF = re.compile(r"^(?:(?:give me |do )?(?:my |the |a )?(?:morning |daily )?briefing|brief me|what(?:'s| is) on "
+                    r"(?:for )?today|what(?:'s| is) (?:on )?my (?:day|schedule)(?: like)?(?: today)?|what do i have "
+                    r"(?:on )?today|how(?:'s| does) my day look(?: like)?|plan for today|what(?:'s| is) the plan(?: today)?)[?!.]*$", re.I)
 _CITY_SET = re.compile(r"^(?:my city is|i live in|i'?m in|i am in|set (?:my )?(?:weather )?city to|"
                        r"my location is|weather city is)\s+(.+?)[.!]*$", re.I)
 _WEATHER_ASK = re.compile(r"^(?:what(?:'s| is) the weather(?: like)?(?: today| now| outside)?|how(?:'s| is) the weather"
@@ -109,6 +112,7 @@ class CommandHandler:
             *self.stats.commands(),
             *self.productivity.commands(),
             (lambda t: bool(_AGE_ASK.match(t)), self._age_ask),
+            (lambda t: bool(_BRIEF.match(t)), self._briefing),
             (lambda t: bool(_CITY_SET.match(t)), self._city_set),
             (lambda t: bool(_WEATHER_ASK.match(t)), self._weather_ask),
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),
@@ -305,6 +309,20 @@ class CommandHandler:
         if days == 0:
             return self._reply("bday_is_today", "celebrating")
         return self._reply("bday_known", "happy", date=B.pretty(value), days=str(days))
+
+    def briefing(self, morning: bool = False) -> Reply:
+        """What's on today (v2). `morning`: the automatic one, after good morning."""
+        from features import briefing as Br
+        parts, card = Br.build(self.features, self._clock(), self.memory.get("birthday"), self.weather_now())
+        if not parts:
+            reply = self._reply("brief_empty", "chill" if not morning else "happy")
+        else:
+            reply = self._reply("brief_morning" if morning else "brief", "happy", today=Br.sentence(parts))
+        reply.card = card
+        return reply
+
+    def _briefing(self, t: str, raw: str) -> Reply:
+        return self.briefing()
 
     def _city_set(self, t: str, raw: str) -> Reply:
         m = _CITY_SET.match(raw.strip()) or _CITY_SET.match(t)

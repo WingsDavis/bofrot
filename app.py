@@ -988,6 +988,13 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- morning briefing (v2) ---------------------------------------------------
+    def _morning_briefing(self) -> None:
+        reply = self.commands.briefing(morning=True)
+        if reply.card is None:
+            return                                       # nothing planned: no need to say so
+        self.act(reply)
+
     # ----- music (v2) --------------------------------------------------------------
     def _media_answer(self, cmd: str, result: str) -> None:
         from features.music import app_name
@@ -1497,6 +1504,8 @@ class BofrotApp:
         if kind == "morning":
             self.say(pick("tod_morning", mode, name=name), "happy", hold=4.0)
             QTimer.singleShot(4500, lambda: not self.life.busy() and self.life.do_antic("stretch"))
+            if self.settings.get("morning_briefing"):
+                QTimer.singleShot(9500, self._morning_briefing)
         elif kind == "lunch":
             self.say(pick("tod_lunch", mode, name=name), "excited", hold=4.0)
             self.animator.hop(28)
