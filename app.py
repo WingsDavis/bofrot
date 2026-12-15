@@ -215,6 +215,12 @@ class BofrotApp:
         self.media = Media()                             # v2: music control, dancing to music
         self.media.answered.connect(self._media_answer)
         self._dance = DanceTimer()
+        from features.gitnag import CHECK_S, GitNag
+        self.gitnag = GitNag()                           # v2: "you haven't committed in 2 hours"
+        self.gitnag.nag.connect(self._git_nag)
+        self._gitnag_timer = QTimer(self.pet)
+        self._gitnag_timer.timeout.connect(lambda: self.settings.get("git_nag") and self.gitnag.check())
+        self._gitnag_timer.start(CHECK_S * 1000)
         from features.friend import Friend
         self.friend = Friend(self)                       # v2: Pip drops by now and then
         from features.games.catch import CatchGame
@@ -988,6 +994,19 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- git nag (v2) ------------------------------------------------------------
+    def _git_nag(self, repo: str, changed: int, hours: float) -> None:
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.features.pomodoro.focusing
+                or self.playing or self._stepped_aside):
+            return
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        files = f"{changed} changed file{'s' if changed != 1 else ''}"
+        if hours < 0:
+            line = pick("git_nag_first", mode, name=name, repo=repo, files=files)
+        else:
+            line = pick("git_nag", mode, name=name, repo=repo, files=files, hours=str(int(hours)))
+        self.say(line, "thinking", hold=5.0, lead="surprised")
+
     # ----- morning briefing (v2) ---------------------------------------------------
     def _morning_briefing(self) -> None:
         reply = self.commands.briefing(morning=True)

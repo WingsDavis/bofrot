@@ -613,6 +613,16 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "git_nag": {
+        "chill": ["Psst! No commit in {repo} for {hours} hours, and {files}. Maybe save your work?",
+                  "{files} in {repo} and nothing committed for {hours} hours. Commit time?"],
+        "sass": ["{hours} hours without a commit in {repo}? Living dangerously.",
+                 "{files} in {repo}. Uncommitted. For {hours} hours. I'm nervous for you."],
+    },
+    "git_nag_first": {
+        "chill": ["{repo} has {files} but no commits yet. Time for the first one?"],
+        "sass": ["{repo}: {files}, zero commits. Bold strategy."],
+    },
     "brief": {
         "chill": ["Here's your day: {today}.", "Today you've got {today}."],
         "sass": ["Your day: {today}. Good luck.", "Okay. {today}. Get moving."],

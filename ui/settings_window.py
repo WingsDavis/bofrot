@@ -170,6 +170,11 @@ class SettingsWindow(QDialog):
         tidy_box.toggled.connect(lambda on: s.set("tidy_offers", on))
         form.addRow("Desktop:", tidy_box)
 
+        gn = QCheckBox("Git nag: remind me if I haven't committed in 2 hours")
+        gn.setChecked(bool(s.get("git_nag")))
+        gn.toggled.connect(lambda on: s.set("git_nag", on))
+        form.addRow("Coding:", gn)
+
         mb = QCheckBox("Morning briefing: after good morning, tell me what's on today")
         mb.setChecked(bool(s.get("morning_briefing")))
         mb.toggled.connect(lambda on: s.set("morning_briefing", on))
