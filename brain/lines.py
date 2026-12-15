@@ -778,7 +778,7 @@ LINES: dict[str, dict[str, list[str]]] = {
                  "Hey! Power's out! I was using that."],
     },
     "plugged_back": {
-        "chill": ["Power's back! That's better.", "Ahh, power! Back to full speed.", "Plugged in. Thank you!"],
+        "chill": ["Phew! Power's back. That's better.", "Ahh, power! Filling right up.", "Plugged in. Sweet relief!"],
         "sass": ["Power's back. Took you long enough.", "Electricity! Finally, I can be fabulous again.",
                  "Plugged in. I forgive you. Mostly."],
     },

@@ -571,7 +571,7 @@ class BofrotApp:
         self.life.do_antic("stretch")
         QTimer.singleShot(2600, lambda: self.say(pick(key, mode, name=name), "happy", hold=3.5))
 
-    def _plug_event(self, plug: str, name: str, mode: str) -> None:
+    def _plug_event(self, plug: str, name: str, mode: str, percent: int = 100) -> None:
         if self.life.state == "asleep":
             return                                        # he sleeps through it
         if plug == "unplugged":
@@ -580,8 +580,13 @@ class BofrotApp:
             self.say(pick("unplugged", mode, name=name), "surprised", hold=3.5, lead="panic", lead_ms=900)
             self.animator.hop(34)
         else:
-            self.say(pick("plugged_back", mode, name=name), "happy", hold=3.0)
-            self.animator.hop(26)
+            # A big sigh of relief while a battery fills up on his visor (v2).
+            self.bubble.hide_now()
+            self.animator.pose.bars = ((max(0.08, percent / 100), "B", True),)
+            self.animator.express("stats", hold=2.4)
+            self.animator.squash.kick(-1.2)
+            QTimer.singleShot(2500, lambda: (self.say(pick("plugged_back", mode, name=name), "content", hold=3.0),
+                                             self.animator.hop(22)))
 
     def _show_bars(self) -> None:
         s = self.sampler.latest or self.sampler.sample()
@@ -617,8 +622,10 @@ class BofrotApp:
         elif battery == "saved":
             self.say(pick("battery_saved", mode, name=name), "happy", hold=3.0)
             self.animator.hop(30)
-        elif plug and self.settings.get("unplugged_mode") and self.pet.isVisible():
-            self._plug_event(plug, name, mode)
+        elif plug and self.pet.isVisible() and (
+                (plug == "unplugged" and self.settings.get("unplugged_mode"))
+                or (plug == "plugged" and (self.settings.get("unplugged_mode") or self.settings.get("pc_reactions")))):
+            self._plug_event(plug, name, mode, s.battery.percent if s.battery else 100)
         elif cpu == "hot" and not self.features.pomodoro.focusing:
             now = time.monotonic()
             if now - self._hot_said_at > HOT_LINE_GAP and not self.life.busy() and self.life.state == "awake":
