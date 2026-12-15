@@ -688,6 +688,44 @@ class Box(Effect):
         p.restore()
 
 
+def _arm(p: QPainter, pts: list[QPointF]) -> None:
+    """A stubby cartoon arm along `pts` (shoulder, elbow, hand), with a round hand."""
+    path = QPainterPath(pts[0])
+    for pt in pts[1:]:
+        path.lineTo(pt)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    for colour, width in ((C.OUTLINE, 22.0), (C.BODY, 15.0)):
+        pen = QPen(colour, width)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.drawPath(path)
+    p.setPen(QPen(C.OUTLINE, 3.0))
+    p.setBrush(C.BODY)
+    p.drawEllipse(pts[-1], 12.0, 10.0)
+    p.setPen(Qt.PenStyle.NoPen)
+
+
+class HangArm(Effect):
+    """One arm bent up round the outside of his head, hand gripping the top edge of
+    the screen (v2: hanging)."""
+    sticky = True
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        _arm(p, [at.body(-64, -50), at.body(-116, -140), at.body(-90, -301)])
+
+
+class ClimbArms(Effect):
+    """Both arms reaching up the wall, hand over hand (v2: climbing)."""
+    sticky = True
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        for side, phase in ((-1, 0.0), (1, math.pi)):
+            reach = 18 * math.sin(t * 7.5 + phase)
+            _arm(p, [at.body(side * 64, -50), at.body(side * 114, -122 - reach * 0.3),
+                     at.body(side * 100, -214 - reach)])
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -716,6 +754,8 @@ class EffectLayer:
             "confetti": Confetti,
             "noise": Noise,
             "box": Box,
+            "hang_arm": HangArm,
+            "climb_arms": ClimbArms,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

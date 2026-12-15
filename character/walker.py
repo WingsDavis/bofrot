@@ -90,7 +90,8 @@ class Walker(QObject):
     def enabled(self) -> bool:
         """Walking is on, and he isn't saving power on battery (v2 unplugged mode)."""
         return (bool(self.app.settings.get("walk_around")) and not self.app.power_saving
-                and not self.app.percher.active and not self.app.peeker.active)
+                and not self.app.percher.active and not self.app.peeker.active
+                and not self.app.climber.active)
 
     def schedule(self, level: str) -> None:
         lo, hi = GAPS.get(level, GAPS["okay"])
@@ -105,7 +106,7 @@ class Walker(QObject):
                 or app.card.isVisible() or app.ai_pending or app._alerting
                 or app.voice.in_conversation or app.voice.busy or self.a._dragging
                 or app.life.state != "awake" or app.features.pomodoro.focusing or app.chaos.active
-                or app.percher.active or app.peeker.active)
+                or app.percher.active or app.peeker.active or app.climber.off_floor)
 
     # ----- the floor -------------------------------------------------------------------
     def _limits(self) -> tuple[float, float]:

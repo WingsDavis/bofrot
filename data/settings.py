@@ -26,6 +26,7 @@ DEFAULTS: dict[str, Any] = {
     "streaks_on": True,       # v2: focus sessions and tasks level him up and unlock tricks
     "streaks": {},            # v2: XP, streak, best streak
     "diary": True,            # v2: writes a funny diary entry about the day each evening
+    "climb": True,            # v2: climbs the screen edges and hangs from the top now and then
     "peek": True,             # v2: hides behind the window you're using and peeks out
     "perch": True,            # v2: sits on the title bar of the window you're using
     "window_aware": True,     # v2: reacts to the app you're in (reads its name and title, locally)

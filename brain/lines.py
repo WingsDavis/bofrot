@@ -613,6 +613,22 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "climb_ask": {
+        "chill": ["Climbing time! Hold on...", "Ooh, up the wall I go!"],
+        "sass": ["Watch and learn.", "Spider-Bot, activate."],
+    },
+    "climb_cling": {
+        "chill": ["Look how high I am!", "Wheee, I'm climbing!"],
+        "sass": ["Spider-Bot. Don't look so impressed.", "Gravity? Never heard of it."],
+    },
+    "climb_hang": {
+        "chill": ["Look! I'm hanging from the top!", "Wheee! Just hanging around!"],
+        "sass": ["Just hanging out. Literally.", "One arm. No big deal."],
+    },
+    "climb_land": {
+        "chill": ["Ta-da! Stuck the landing!", "That was fun! Again sometime!"],
+        "sass": ["Ten out of ten landing.", "And he sticks it. Crowd goes wild."],
+    },
     "peek_ask": {
         "chill": ["Peekaboo time! Don't look...", "Okay! Can you spot me?"],
         "sass": ["Fine. You'll never find me.", "Watch me vanish."],

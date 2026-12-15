@@ -106,7 +106,7 @@ class Percher:
         """Jump up onto the window you're in. False if there's nowhere to sit."""
         self.next_at = time.monotonic() + self.rng.uniform(*GAP)
         found = self.spot()
-        if found is None or self.app.peeker.active:
+        if found is None or self.app.peeker.active or self.app.climber.active:
             return False
         self.hwnd, self._box, target = found
         left = self._logical_box(self._box)[0]

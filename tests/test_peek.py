@@ -23,3 +23,21 @@ class Commands(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Climbing(unittest.TestCase):
+    def test_climb_commands(self):
+        from brain.commands import CommandHandler
+        from data.memory import Memory
+        h = CommandHandler(Memory(autosave=False), lambda: "chill", random.Random(1))
+        h.ai_ready = lambda: True
+        for said in ("climb the wall", "go climbing", "climb"):
+            self.assertEqual(h.handle(said).action, "climb:go", said)
+        for said in ("hang from the top", "go hang"):
+            self.assertEqual(h.handle(said).action, "climb:top", said)
+
+    def test_lines(self):
+        from brain.lines import pick
+        for key in ("climb_ask", "climb_cling", "climb_hang", "climb_land"):
+            for mode in ("chill", "sass"):
+                self.assertTrue(pick(key, mode, name="Sam"), key)

@@ -354,6 +354,10 @@ item. Switch it off in **Settings > General > Hunger**.
 - **Peekaboo:** every so often he hides behind the left or right edge of the window you're
   using and peeks out a few times. Click him while he's peeking to catch him. Say "peekaboo"
   to start it, or switch it off in **Settings > General > Peekaboo**.
+- **Climbing:** now and then he walks to the edge of the screen and climbs it, arms reaching up
+  hand over hand. Sometimes he clings partway and slides back down; sometimes he goes all the
+  way up, hangs from the top by one arm, shuffles along and drops back to the floor. Say
+  "climb the wall" or "hang from the top", or switch it off in **Settings > General > Climbing**.
 - **Grabbing your pointer** (a chaos mode event, so off unless chaos mode is on): when your
   pointer is near him and you're not moving it, he grabs it, pulls it over, wiggles it about,
   flings it and laughs. Move the mouse and he lets go at once. Say "grab my cursor" to ask.

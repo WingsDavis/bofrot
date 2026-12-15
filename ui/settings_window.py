@@ -140,6 +140,10 @@ class SettingsWindow(QDialog):
         peek.setChecked(bool(s.get("peek")))
         peek.toggled.connect(lambda on: s.set("peek", on))
         form.addRow("Peekaboo:", peek)
+        climb = QCheckBox("Climb the screen edges and hang from the top now and then")
+        climb.setChecked(bool(s.get("climb")))
+        climb.toggled.connect(lambda on: s.set("climb", on))
+        form.addRow("Climbing:", climb)
 
         diary = QCheckBox("Write a diary entry about the day each evening")
         diary.setChecked(bool(s.get("diary")))

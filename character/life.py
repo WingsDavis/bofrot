@@ -102,6 +102,9 @@ class Life(QObject):
         elif (peeker.enabled and now >= peeker.next_at and not percher.active and not self.app.power_saving
               and peeker.start()):
             pass                                              # peekaboo behind a window
+        elif (self.app.climber.enabled and now >= self.app.climber.next_at and not percher.active
+              and not self.app.power_saving and self.app.climber.start()):
+            pass                                              # up the wall he goes
         elif (percher.enabled and not percher.active and now >= percher.next_at and not self.app.power_saving
               and percher.start()):
             pass                                              # up he goes
@@ -120,7 +123,7 @@ class Life(QObject):
         return (app.bubble.isVisible() or app.chat.isVisible() or app.card.isVisible()
                 or app.ai_pending or app._alerting or app.voice.in_conversation
                 or app.voice.busy or a.player.busy or a._dragging or app.walker.walking
-                or app.chaos.active or app.percher.moving or app.peeker.active
+                or app.chaos.active or app.percher.moving or app.peeker.active or app.climber.active
                 or a.expression.name != a.base_expression)
 
     # ----- mood ------------------------------------------------------------------------

@@ -103,7 +103,7 @@ class Peeker:
     def start(self) -> bool:
         self.next_at = time.monotonic() + self.rng.uniform(*GAP)
         found = self.spot()
-        if found is None:
+        if found is None or self.app.climber.active:
             return False
         self.hwnd, self._box, self._edge, self._side, self._y = found
         s = self.app.pet.scale
