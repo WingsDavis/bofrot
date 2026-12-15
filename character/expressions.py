@@ -82,6 +82,9 @@ _LIST = [
     # v2: weather mood: cold out: hunched up, shivering, breath puffs and snowflakes.
     Expression("cold", face="squint", mouth="frown", body={"squash": -0.05, "head_dy": 5},
                effects=("frost",), wobble=True, breath=0.5),
+    # v2: typing race: eyes down on the keys, tongue-out concentration, a keyboard to hammer.
+    Expression("typing", face="squint", mouth="o", body={"head_dy": 4, "look_y": 0.6},
+               effects=("keyboard",)),
     Expression("tired", face="tired",
                body={"head_dy": 5, "squash": -0.05, "head_tilt": 6},
                effects=("sweat",), breath=1.5),

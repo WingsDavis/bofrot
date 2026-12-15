@@ -70,5 +70,37 @@ class Catch(unittest.TestCase):
                 self.assertTrue(pick(key, mode, name="Sam", score="7", best="9"))
 
 
+class TypingRace(unittest.TestCase):
+    def test_maths(self):
+        from features.games.typing import correct_prefix, next_speed, wpm, MAX_WPM, MIN_WPM
+        self.assertEqual(wpm(50, 12), 50)                   # 10 words in 12 s = 50 WPM
+        self.assertEqual(correct_prefix("hello", "helps"), 3)
+        self.assertEqual(correct_prefix("hello", ""), 0)
+        self.assertEqual(next_speed(40, True), 45)
+        self.assertEqual(next_speed(40, False), 37)
+        self.assertEqual(next_speed(MAX_WPM, True), MAX_WPM)
+        self.assertEqual(next_speed(MIN_WPM, False), MIN_WPM)
+
+    def test_sentences(self):
+        from features.games.typing import SENTENCES, pick_sentence
+        rng = random.Random(2)
+        s = pick_sentence(rng)
+        self.assertNotEqual(pick_sentence(rng, s), s)
+        for text in SENTENCES:
+            self.assertTrue(text.isascii() and 30 <= len(text) <= 70, text)
+
+    def test_command_and_lines(self):
+        from brain.commands import CommandHandler
+        from brain.lines import pick
+        from data.memory import Memory
+        h = CommandHandler(Memory(autosave=False), lambda: "chill", random.Random(1))
+        h.ai_ready = lambda: True
+        for text in ("typing race", "let's have a typing race", "race me at typing"):
+            self.assertEqual(h.handle(text).action, "game:typing", text)
+        for key in ("typing_start", "typing_you_won", "typing_record", "typing_he_won"):
+            for mode in ("chill", "sass"):
+                self.assertTrue(pick(key, mode, name="Sam", wpm="50", his="40"))
+
+
 if __name__ == "__main__":
     unittest.main()

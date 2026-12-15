@@ -372,6 +372,9 @@ item. Switch it off in **Settings > General > Hunger**.
   - *Catch Bofrot* ("let's play catch"): after a 3-2-1 he darts around the screen for 20
     seconds; click him as many times as you can. He gets quicker with every catch. Beat your
     best for a confetti party.
+  - *Typing race* ("typing race"): type the sentence before he does. He hammers away on a
+    little keyboard at his own speed, which adapts: win and he's faster next time, lose and he
+    eases off. Your best words per minute is kept. Pasting doesn't count.
 
 ### Living on your desktop
 

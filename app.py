@@ -979,7 +979,12 @@ class BofrotApp:
             self.voice.end_conversation()
             self.catch.start()
             return
-        if name == "rps":
+        if name == "typing":
+            from ui.typing_dialog import TypingDialog
+            from features.games.typing import START_WPM
+            self._game = TypingDialog(lambda: int(self.settings.get("typing_wpm") or START_WPM),
+                                      self._typing_start, self._typing_done)
+        elif name == "rps":
             from features.games.rps import Rps
             from ui.rps_dialog import RpsDialog
             self._rps = Rps()
@@ -997,6 +1002,9 @@ class BofrotApp:
 
     def _game_closed(self, *_):
         self._game = None
+        if self.animator.effects.has("keyboard"):
+            self.animator.effects.drop("keyboard", self.animator.now())
+            self.animator.express(self.animator.base_expression)
         if getattr(self, "_rps", None) and (self._rps.you or self._rps.him):
             mode, name = self.settings.get("mode"), self.memory.name or "friend"
             r = self._rps
@@ -1004,6 +1012,26 @@ class BofrotApp:
             self.say(pick(key, mode, name=name, score=f"{r.you} to {r.him}"), None, hold=3.0)
             self.diary.note("games")
         self._rps = None
+
+    def _typing_start(self) -> None:
+        self.bubble.hide_now()
+        self.animator.express("typing", hold=120.0)
+
+    def _typing_done(self, you_won: bool, your_wpm: int, his_wpm: int) -> None:
+        from features.games.typing import next_speed
+        a = self.animator
+        a.effects.drop("keyboard", a.now())
+        self.settings.set("typing_wpm", next_speed(his_wpm, you_won))
+        best = int(self.settings.get("typing_best") or 0)
+        record = you_won and your_wpm > best
+        if record:
+            self.settings.set("typing_best", your_wpm)
+        self.diary.note("games")
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        key = "typing_record" if record else "typing_you_won" if you_won else "typing_he_won"
+        face = "grumpy" if you_won and not record else "surprised" if record else "celebrating"
+        a.express(face, hold=2.5)
+        self.say(pick(key, mode, name=name, wpm=str(your_wpm), his=str(his_wpm)), face, hold=3.5, speak=False)
 
     def _rps_move(self, move: str) -> None:
         self.bubble.hide_now()

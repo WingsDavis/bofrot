@@ -21,7 +21,9 @@ DEFAULTS: dict[str, Any] = {
     "voice_id": None,         # a SAPI voice id; None = Windows' default voice
     "walk_around": True,      # stage 13: wanders and plays along the floor
     "time_of_day": True,      # v2: morning hello, lunch reminder, late-night nagging
-    "catch_best": 0,          # v2: best score in catch Bofrot
+    "catch_best": 0,
+    "typing_wpm": 35,         # v2: how fast he types in the typing race (adapts to you)
+    "typing_best": 0,         # v2: your best typing race speed          # v2: best score in catch Bofrot
     "weather_mood": True,     # v2: sweats when it's hot, shivers when it's cold (once you set a city)
     "weather_place": None,    # v2: {"name", "lat", "lon"} from "my city is ..."
     "tidy_offers": True,      # v2: offers (at most weekly) to sort a messy desktop; asks before moving anything

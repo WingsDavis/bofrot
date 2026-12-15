@@ -613,6 +613,22 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "typing_start": {
+        "chill": ["A typing race! My fingers are ready!", "Ooh, I love typing races!"],
+        "sass": ["You versus my robot fingers? Cute.", "I hope you stretched."],
+    },
+    "typing_you_won": {
+        "chill": ["You beat me at {wpm} words per minute! I'll practise.", "You won! {wpm} WPM, nice!"],
+        "sass": ["{wpm} WPM. Fine. I'll be faster next time.", "My keyboard was sticky. That's my excuse."],
+    },
+    "typing_record": {
+        "chill": ["{wpm} words per minute! That's your best ever!"],
+        "sass": ["{wpm} WPM. A new record. I'm mildly impressed."],
+    },
+    "typing_he_won": {
+        "chill": ["I won! Hehe. I was typing at {his} WPM.", "Beat you! Want a rematch?"],
+        "sass": ["{his} WPM, baby. Robot fingers.", "Too slow! Try again."],
+    },
     "catch_start": {
         "chill": ["Catch me if you can! Hehe!", "Ready? I'm super fast!"],
         "sass": ["You'll never catch me.", "Try and keep up."],

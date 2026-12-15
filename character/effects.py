@@ -997,6 +997,33 @@ class RpsScissors(RpsSign):
     SIGN = "scissors"
 
 
+class Keyboard(Effect):
+    """A little keyboard in front of him, keys flashing as his hands hammer away (v2: typing race)."""
+    fps = 24
+    sticky = True
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        import random as _r
+        base = at.body(0, -16)
+        p.save()
+        p.translate(base)
+        p.setPen(QPen(C.OUTLINE, 3))
+        p.setBrush(QColor("#3A3633"))
+        p.drawRoundedRect(QRectF(-72, -14, 144, 30), 8, 8)
+        lit = _r.Random(int(t * 12))
+        hot = {lit.randrange(24) for _ in range(2)}
+        p.setPen(Qt.PenStyle.NoPen)
+        for i in range(24):
+            row, col = divmod(i, 8)
+            p.setBrush(C.ORANGE if i in hot else QColor("#6C6560"))
+            p.drawRoundedRect(QRectF(-64 + col * 16.5, -9 + row * 8.2, 13, 6), 2, 2)
+        p.restore()
+        # Hands tapping, one up while the other's down.
+        for side, phase in ((-1, 0.0), (1, math.pi)):
+            lift = 6 * max(0.0, math.sin(t * 22 + phase))
+            _arm(p, [at.body(side * 62, -64), at.body(side * 70, -34), at.body(side * 34, -26 - lift)])
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -1029,6 +1056,7 @@ class EffectLayer:
             "climb_arms": ClimbArms,
             "dream": Dream,
             "crack": Crack,
+            "keyboard": Keyboard,
             "rps_rock": RpsRock,
             "rps_paper": RpsPaper,
             "rps_scissors": RpsScissors,
