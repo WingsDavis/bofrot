@@ -119,6 +119,17 @@ class SettingsWindow(QDialog):
         hungry.toggled.connect(lambda on: s.set("hunger_on", on))
         form.addRow("Hunger:", hungry)
 
+        aware = QCheckBox("React to the app I'm using (coding, YouTube, PDFs, games...)")
+        aware.setChecked(bool(s.get("window_aware")))
+        aware.toggled.connect(lambda on: s.set("window_aware", on))
+        form.addRow("Apps:", aware)
+        full = QCheckBox("Step aside while a game or video fills the screen")
+        full.setChecked(bool(s.get("hide_fullscreen")))
+        full.toggled.connect(lambda on: s.set("hide_fullscreen", on))
+        form.addRow("", full)
+        form.addRow("", _note("He only looks at the name and title of the window in front. "
+                              "It never leaves your PC."))
+
         start = QCheckBox("Start Bofrot when I sign in to Windows")
         start.setChecked(startup.enabled())
         self._start_note = _note("")

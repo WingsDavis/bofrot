@@ -23,6 +23,7 @@ from features import pomodoro as P
 from features import sound
 from features.daytime import DayTime
 from features.hunger import Hunger
+from features import windows as winwatch
 from features.idle import user_idle_seconds
 from character.life import Life
 from character.chaos import Chaos
@@ -126,6 +127,12 @@ class BofrotApp:
         if not self.settings.get("hunger"):
             self.hunger._store()                         # start the clock on his tummy
         self._snack = None                               # v2: the bofrot you're feeding him
+        # v2: window awareness (reads only the front window's program and title, locally).
+        self.window_watch = winwatch.WindowWatch()
+        self._stepped_aside = False                      # hidden while something is fullscreen
+        self._window_timer = QTimer(self.pet)
+        self._window_timer.timeout.connect(self._check_window)
+        self._window_timer.start(3000)
 
         self.hotkeys = Hotkeys()
         self.hotkeys.register(CHAT_HOTKEY, self.toggle_chat)
@@ -183,6 +190,7 @@ class BofrotApp:
 
     # ----- actions (menu, tray, and later commands) ------------------------
     def toggle_visible(self) -> None:
+        self._stepped_aside = False
         if self.pet.isVisible():
             self.chaos.cancel()
             self._end_alert()
@@ -661,6 +669,59 @@ class BofrotApp:
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
         self.say(pick(f"hunger_{level}", mode, name=name), "glum" if level == "hungry" else "thinking", hold=3.5)
         return True
+
+    # ----- window awareness (v2) ------------------------------------------------
+    APP_FACES = {"code": "excited", "terminal": "smug", "youtube": "excited", "video": "chill", "pdf": "thinking",
+                 "music": None, "word": "content", "excel": "thinking", "slides": "content", "chat": "smug",
+                 "game": "excited"}
+
+    def _check_window(self) -> None:
+        if not self.settings.get("window_aware"):
+            self._step_back()
+            return
+        try:
+            info = winwatch.foreground()
+        except Exception:
+            return
+        if info is None:
+            if not self._stepped_aside:
+                self.window_watch.update(time.monotonic(), None)
+            return
+        exe, title, full = info
+        # Something fills the whole screen (a game, a fullscreen video): step aside.
+        if full and self.settings.get("hide_fullscreen") and not self._snack:
+            if self.pet.isVisible() and not self.chaos.hiding:
+                self._stepped_aside = True
+                self.walker.stop(face_front=False)
+                self.bubble.hide_now()
+                self.card.hide()
+                self.chat.close_box()
+                self.pet.hide()
+                self.animator.stop()
+        else:
+            self._step_back()
+        kind = self.window_watch.update(time.monotonic(), winwatch.classify(exe, title, full))
+        if kind and not self._stepped_aside:
+            self._react_to_app(kind)
+
+    def _step_back(self) -> None:
+        if self._stepped_aside:
+            self._stepped_aside = False
+            self.pet.show()
+            self.animator.start()
+            self._follow()
+
+    def _react_to_app(self, kind: str) -> None:
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy()
+                or self.features.pomodoro.focusing or user_idle_seconds() > 60):
+            self.window_watch.not_now()                     # busy: try again in a moment
+            return
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        self.say(pick(f"app_{kind}", mode, name=name), self.APP_FACES.get(kind), hold=3.0)
+        if kind == "music":
+            QTimer.singleShot(3200, lambda: not self.life.busy() and self.chaos.start("dance"))
+        elif kind == "code":
+            QTimer.singleShot(3400, lambda: not self.life.busy() and self.life.do_antic("tap_visor"))
 
     # ----- time of day (v2) ---------------------------------------------------
     def _check_daytime(self) -> None:

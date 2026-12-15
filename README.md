@@ -345,6 +345,20 @@ When he's peckish he drops hints; when he's hungry he asks for food and his mood
 sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
 item. Switch it off in **Settings > General > Hunger**.
 
+### Window awareness
+
+He notices which app you're in and, once you've stayed there a few seconds, reacts:
+coding (VS Code, PyCharm, GitHub...), the terminal, YouTube and other videos, PDFs, music
+(he dances), Word, Excel, PowerPoint, chat apps and games. Each kind gets a reaction at
+most every 25 minutes, and he never interrupts a focus session.
+
+While a game or a fullscreen video fills the screen, he steps aside (hides) and comes back
+when it's over. A maximised window doesn't count.
+
+He only reads the program name and title of the window in front, and that never leaves
+your PC (it isn't sent to the AI either). Switch either part off in **Settings > General >
+Apps**.
+
 ### Personality modes
 
 - **Chill:** calm, warm and encouraging.

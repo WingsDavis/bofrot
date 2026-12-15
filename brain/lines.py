@@ -565,6 +565,53 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Ahh, power! Thank you, that feels much better.", "Plugged in. Phew, thank you!"],
         "sass": ["Sweet, sweet electricity. You saved us.", "Charger found. Crisis averted, no thanks to the battery."],
     },
+    # ----- window awareness (v2) -----------------------------------------------------
+    "app_code": {
+        "chill": ["Ooh, coding! Let's build something cool.", "Code time! I believe in you.",
+                  "Coding again? I'll cheer for every bug you fix."],
+        "sass": ["Coding, huh? Try not to break anything. Again.", "Ah, writing bugs on purpose today?",
+                 "Remember: it's not a bug, it's a feature."],
+    },
+    "app_terminal": {
+        "chill": ["The terminal! You look like a real hacker.", "Typing commands like a pro!"],
+        "sass": ["The black window. Very mysterious. Very hacker.", "Careful. One wrong command and poof."],
+    },
+    "app_youtube": {
+        "chill": ["YouTube time! What are we watching?", "Ooh, a video! Can I watch too?"],
+        "sass": ["YouTube. \"Just one video,\" right?", "Research, I'm sure. Definitely research."],
+    },
+    "app_video": {
+        "chill": ["Movie time! I'll sit quietly.", "Ooh, something to watch. Enjoy!"],
+        "sass": ["Binge-watching? I won't judge. Much.", "One more episode. Sure."],
+    },
+    "app_pdf": {
+        "chill": ["Reading a PDF? You've got this!", "Study time! Take it one page at a time."],
+        "sass": ["A PDF. Thrilling.", "Reading? Look at you, being all scholarly."],
+    },
+    "app_music": {
+        "chill": ["Music! I love this part.", "Ooh, tunes! Time to dance."],
+        "sass": ["Music? Finally, some taste around here.", "Turn it up. I've got moves."],
+    },
+    "app_word": {
+        "chill": ["Writing something? You've got this!", "Typing away! Want me to cheer you on?"],
+        "sass": ["Writing an essay? Don't forget to actually start.", "Ah, the blank page. Good luck."],
+    },
+    "app_excel": {
+        "chill": ["Spreadsheets! So many little boxes.", "Number crunching time. You're doing great!"],
+        "sass": ["Excel. Where fun goes to be organised.", "So many cells. So little excitement."],
+    },
+    "app_slides": {
+        "chill": ["Making slides? Make them pretty!", "A presentation! You'll smash it."],
+        "sass": ["Slides. Please, not too many bullet points.", "Another presentation? Add more animations."],
+    },
+    "app_chat": {
+        "chill": ["Chatting with friends? Say hi from me!", "Messages! Hope it's good news."],
+        "sass": ["Gossip time? I'm listening.", "Texting again. I'm right here, you know."],
+    },
+    "app_game": {
+        "chill": ["Game time! Good luck, have fun!", "Ooh, gaming! I'll cheer you on."],
+        "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
+    },
     # ----- feeding (v2) ---------------------------------------------------------------
     "feed_ask": {
         "chill": ["A bofrot? For me? Yes please!", "Ooh, snack time!"],
