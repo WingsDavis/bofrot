@@ -91,7 +91,7 @@ class AnticPicking(unittest.TestCase):
             self.assertNotEqual(name, last)
             self.assertNotIn(name, ("wave", "juggle", "chase_fly"))
             last = name
-        self.assertEqual(set(antics.ANTICS), set(antics.WEIGHTS["great"]))
+        self.assertEqual(set(antics.ANTICS) - set(antics.VETERAN), set(antics.WEIGHTS["great"]))   # veteran ones are picked apart
 
 
 if __name__ == "__main__":

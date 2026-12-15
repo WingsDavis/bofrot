@@ -115,8 +115,11 @@ class Life(QObject):
         elif idle < ACTIVE_WITHIN and now >= self._next_line:
             self._next_line = now + self.rng.uniform(*LINE_GAP)
             level = self.mood.level
-            self.app.say(pick(f"idle_{level}", self.app.settings.get("mode"),
-                              name=self.app.memory.name or "friend"), LINE_FACE[level], hold=3.0)
+            key = f"idle_{level}"
+            if self.app.veteran and level in ("great", "good", "okay") and self.rng.random() < 0.3:
+                key = "veteran_story"                        # v2: "back in my day..."
+            self.app.say(pick(key, self.app.settings.get("mode"),
+                              name=self.app.memory.name or "friend"), LINE_FACE[level], hold=3.5)
 
     def busy(self) -> bool:
         app, a = self.app, self.a
@@ -231,7 +234,7 @@ class Life(QObject):
 
     # ----- antics ------------------------------------------------------------------------------
     def do_antic(self, name: str | None = None) -> str:
-        name = name or antics.pick(self.mood.level, self.rng, self._last_antic)
+        name = name or antics.pick(self.mood.level, self.rng, self._last_antic, veteran=self.app.veteran)
         self._last_antic = name
         if name == "sneeze":
             took = antics.sneeze(self.a)

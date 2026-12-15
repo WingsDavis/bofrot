@@ -356,6 +356,10 @@ item. Switch it off in **Settings > General > Hunger**.
 - **Throw him:** drag him and let go while you're still moving, and he flies: gravity, bouncing
   off the sides and top of the screen and along the floor, tilting with his speed. Throw him
   hard and he lands dizzy (and grumbles). Grab him mid-air to catch him.
+- **Getting older:** he counts the days since his first day with you ("how old are you?").
+  1 week, 30 days, 100 days, a year and so on each get a little party. After 30 days he's a
+  veteran and picks up old-timer habits: a creaky back stretch (*crack!*), a proper salute and
+  stories from the old days.
 
 ### Living on your desktop
 

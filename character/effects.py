@@ -14,7 +14,7 @@ import math
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QTransform
 
 from character import palette as C
 from character.tween import ease_out_back
@@ -839,6 +839,53 @@ class Dream(Effect):
         p.setPen(Qt.PenStyle.NoPen)
 
 
+class Crack(Effect):
+    """"crack!" popping out by his back with little jolt lines (v2: veteran's creaky back)."""
+    loop = False
+    lifetime = 1.1
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        pt = at.body(92, -70)
+        pop = ease_out_back(min(1.0, t / 0.2))
+        fade = 1.0 if t < 0.7 else max(0.0, (self.lifetime - t) / 0.4)
+        base = p.opacity()
+        p.setOpacity(base * fade)
+        p.save()
+        p.translate(pt)
+        p.rotate(-10)
+        p.scale(pop, pop)
+        f = QFont("Segoe UI", 13)
+        f.setWeight(QFont.Weight.Black)
+        f.setItalic(True)
+        path = QPainterPath()
+        path.addText(-26, 6, f, "crack!")
+        p.setPen(QPen(C.OUTLINE, 4))
+        p.drawPath(path)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(C.YELLOW)
+        p.drawPath(path)
+        p.setPen(QPen(C.ORANGE_DARK, 2.5))
+        for ang in (-40, 0, 40):
+            p.save()
+            p.rotate(ang)
+            p.drawLine(QPointF(-36, 0), QPointF(-46, 0))
+            p.restore()
+        p.restore()
+        p.setOpacity(base)
+        p.setPen(Qt.PenStyle.NoPen)
+
+
+class Salute(Effect):
+    """A smart salute: one arm up with the hand at his visor's edge (v2: veteran)."""
+    loop = False
+    lifetime = 2.2
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        up = min(1.0, t / 0.25) if t < 1.8 else max(0.0, (self.lifetime - t) / 0.4)
+        hand_y = -60 - 105 * up
+        _arm(p, [at.body(64, -50), at.body(110, -95 - 40 * up), at.body(84 - 8 * up, hand_y)])
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -870,6 +917,8 @@ class EffectLayer:
             "hang_arm": HangArm,
             "climb_arms": ClimbArms,
             "dream": Dream,
+            "crack": Crack,
+            "salute": Salute,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

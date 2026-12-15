@@ -33,6 +33,8 @@ _BDAY_SET = re.compile(r"^(?:my (?:birthday|bday|b-day)(?: is|'s)?(?: on)?|i was
 _BDAY_TODAY = re.compile(r"^(?:it'?s|today is|today'?s) my (?:birthday|bday|b-day)\b", re.I)
 _BDAY_ASK = re.compile(r"\b(?:when(?:'?s| is) my (?:birthday|bday)|do you know my (?:birthday|bday)"
                        r"|how (?:long|many days) (?:until|till|to) my (?:birthday|bday))\b", re.I)
+_AGE_ASK = re.compile(r"^(?:how old are you|what(?:'s| is) your age|when were you born|how long have we been "
+                      r"(?:together|friends)|how many days (?:old )?are you|your age)[?!.]*$", re.I)
 _NAME_ASK = re.compile(r"\b(?:what'?s|what is|do you know|say|tell me) my name\b|^who am i\b", re.I)
 _DICE = re.compile(r"\b(\d{1,2})?\s*d(\d{1,3})\b", re.I)
 # "I'm (so) tired", "feeling a bit down", ...
@@ -89,6 +91,7 @@ class CommandHandler:
         self.voice_names: Callable[[], list[str]] = lambda: []      # set by the app
         self.ai_ready: Callable[[], bool] = lambda: False             # set by the app: key present
         self.hunger_level: Callable[[], tuple[str, int]] = lambda: ("full", 0)   # set by the app (v2)
+        self.age_days: Callable[[], int] = lambda: 0                         # set by the app (v2)
         self._unknowns = 0
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
             (lambda t: bool(_BDAY_TODAY.match(t)), self._bday_today),
@@ -98,6 +101,7 @@ class CommandHandler:
             *self.focus.commands(),
             *self.stats.commands(),
             *self.productivity.commands(),
+            (lambda t: bool(_AGE_ASK.match(t)), self._age_ask),
             (lambda t: bool(_NAME_SET.match(t)), self._name_set),
             (lambda t: bool(_NAME_ASK.search(t)), self._name_ask),
             (lambda t: re.fullmatch(r"(?:switch to |go |turn on |enable |use )?(?:sass|sassy)(?: mode)?"
@@ -292,6 +296,12 @@ class CommandHandler:
         if days == 0:
             return self._reply("bday_is_today", "celebrating")
         return self._reply("bday_known", "happy", date=B.pretty(value), days=str(days))
+
+    def _age_ask(self, t: str, raw: str) -> Reply:
+        from features.age import VETERAN_DAYS, describe
+        days = self.age_days()
+        key = "age_ask_veteran" if days >= VETERAN_DAYS else "age_ask"
+        return self._reply(key, "happy", age=describe(days), left=str(max(0, VETERAN_DAYS - days)))
 
     def _name_ask(self, t: str, raw: str) -> Reply:
         if self.memory.name:

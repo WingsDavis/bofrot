@@ -70,6 +70,29 @@ def stretch(a: "Animator") -> float:
     return 3.4
 
 
+# ----- veteran habits (v2: after 30 days together) -------------------------------------------
+def back_crack(a: "Animator") -> float:
+    """An old-timer's stretch: up... *crack!*... ooh... ahh, that's better."""
+    tl = Timeline()
+    tl.to("squash", 0.0, 0.3, 0, -0.05, ease_out_quad)
+    tl.to("squash", 0.3, 1.0, -0.05, 0.1, ease_out_back)
+    tl.curve("lean", 1.0, 1.3, lambda u: -7 * math.sin(u * math.pi))
+    tl.to("squash", 1.0, 1.4, 0.1, 0.1)
+    tl.to("squash", 1.4, 2.0, 0.1, 0, ease_in_out_sine)
+    a.play(tl)
+    QTimer.singleShot(1000, lambda: (a.effects.add("crack", a.now()), a.squish(0.7)))
+    a.express("surprised", hold=0.9)
+    _later(a, 1100, "too_loud", 0.8)                                   # a wince
+    _later(a, 2000, "content", 1.6)
+    return 3.6
+
+
+def salute(a: "Animator") -> float:
+    a.express("smug", hold=2.0)
+    a.effects.add("salute", a.now())
+    return 2.4
+
+
 def wave(a: "Animator") -> float:
     a.express("happy", hold=2.0)
     return 2.2
@@ -163,6 +186,8 @@ ANTICS: dict[str, Callable[["Animator"], float]] = {
     "sneeze": sneeze,
     "chase_fly": chase_fly,
     "tap_visor": tap_visor,
+    "back_crack": back_crack,
+    "salute": salute,
 }
 
 # How likely each antic is for each mood level.
@@ -175,7 +200,13 @@ WEIGHTS = {
 }
 
 
-def pick(level: str, rng: random.Random, last: str | None = None) -> str:
+VETERAN = ("back_crack", "salute")          # v2: habits he picks up after 30 days
+
+
+def pick(level: str, rng: random.Random, last: str | None = None, veteran: bool = False) -> str:
+    if veteran and level not in ("low", "grumpy") and rng.random() < 0.3:
+        options = [n for n in VETERAN if n != last] or list(VETERAN)
+        return rng.choice(options)
     weights = dict(WEIGHTS.get(level, WEIGHTS["okay"]))
     if last in weights and sum(weights.values()) > weights[last]:
         weights[last] = 0                                   # never the same one twice in a row

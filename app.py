@@ -25,6 +25,7 @@ from features import sound
 from features.daytime import DayTime
 from features.hunger import Hunger
 from features.diary import Diary
+from features.age import Age, describe as describe_age
 from features import tidy
 from features.streaks import TRICK_NAMES, Streaks
 from features import windows as winwatch
@@ -136,6 +137,9 @@ class BofrotApp:
         if not self.settings.get("hunger"):
             self.hunger._store()                         # start the clock on his tummy
         self._snack = None                               # v2: the bofrot you're feeding him
+        # v2: he gets older (dated from his first day; older installs from their data folder)
+        self.age = Age(self._born_on(), self.settings.get("age_celebrated"))
+        self.commands.age_days = lambda: self.age.days(datetime.now().date())
         # v2: streaks and levels
         self.streaks = Streaks(self.settings.get("streaks"), lambda st: self.settings.set("streaks", st))
         # v2: the nightly diary (counts kept locally; program names only, never titles).
@@ -812,6 +816,7 @@ class BofrotApp:
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:
         self._check_birthday()
+        self._check_age()
         self._check_daytime()
         self._check_diary()
         self._check_tidy()
@@ -934,6 +939,41 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- getting older (v2) -----------------------------------------------------
+    def _born_on(self):
+        from datetime import date
+        from data.storage import app_dir
+        value = self.settings.get("born_on")
+        try:
+            return date.fromisoformat(value)
+        except (TypeError, ValueError):
+            pass
+        try:                                             # an existing install: when his folder appeared
+            born = datetime.fromtimestamp(os.path.getctime(app_dir())).date()
+        except OSError:
+            born = datetime.now().date()
+        self.settings.set("born_on", born.isoformat())
+        return born
+
+    @property
+    def veteran(self) -> bool:
+        return self.age.veteran(datetime.now().date())
+
+    def _check_age(self) -> None:
+        """1 week, 30 days, 100 days, a year...: a little party (once each)."""
+        today = datetime.now().date()
+        due = self.age.milestone_due(today)
+        if due is None:
+            return
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy()
+                or self.features.pomodoro.focusing or user_idle_seconds() > 60):
+            return
+        self.settings.set("age_celebrated", self.age.celebrate(due))
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        self.party()
+        key = "age_veteran" if due == 30 else "age_milestone"
+        self.say(pick(key, mode, name=name, days=str(due), age=describe_age(due)), "celebrating", hold=5.0)
+
     # ----- birthday (v2) ---------------------------------------------------------
     def _check_birthday(self) -> None:
         """On your birthday, the first time you're around: a party (once a year)."""

@@ -613,6 +613,33 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "age_ask": {
+        "chill": ["I'm {age}! In {left} more days I'll be a proper veteran.", "{age}! Still a baby bot, really."],
+        "sass": ["{age}. Young, fresh, fabulous.", "{age}. Don't ask a robot his age."],
+    },
+    "age_ask_veteran": {
+        "chill": ["I'm {age}! A veteran now. My back creaks a bit.", "{age}! We've been through a lot together."],
+        "sass": ["{age}. A seasoned professional.", "{age}. Respect your elders."],
+    },
+    "age_milestone": {
+        "chill": ["We've been together {days} days, {name}! That calls for a party!",
+                  "{days} days together! Best {days} days ever!"],
+        "sass": ["{days} days of putting up with you. I deserve a medal. Party!",
+                 "{days} days. Still here. Still fabulous. Party time."],
+    },
+    "age_veteran": {
+        "chill": ["30 days together! I'm a veteran now! I've learned some new moves.",
+                  "One whole month! Veteran Bofrot reporting for duty!"],
+        "sass": ["30 days. Veteran status unlocked. Salute me.", "A month already? I'm basically an antique now."],
+    },
+    "veteran_story": {
+        "chill": ["Back in my day, we only had one browser tab open. One!",
+                  "I remember when this desktop was empty. Good times.",
+                  "When I was a young bot, we didn't have dark mode. We had... mode."],
+        "sass": ["Back in my day, RAM was 4 gigabytes and we were GRATEFUL.",
+                 "Kids these days and their 47 open tabs.",
+                 "I've seen things. Blue screens. Dial-up. Your search history."],
+    },
     "throw_wheee": {
         "chill": ["Wheeeee!", "Waaah!"],
         "sass": ["HEY!", "Put me DOWN! Oh wait..."],
