@@ -350,3 +350,35 @@ def away_text(seconds: float) -> str:
         return "a whole day" if d == 1 else f"{d} days"
     hs = "an hour" if h == 1 else f"{h} hours"
     return f"{hs} and {m} minutes" if 10 <= m <= 50 else hs
+
+
+# ----- the Recycle Bin -----------------------------------------------------------------------------------
+
+def recycle_bin_count() -> int | None:
+    """How many items are in the Recycle Bin (all drives). None if Windows won't say."""
+    import ctypes
+    from ctypes import wintypes
+
+    class SHQUERYRBINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("i64Size", ctypes.c_longlong), ("i64NumItems", ctypes.c_longlong)]
+    info = SHQUERYRBINFO()
+    info.cbSize = ctypes.sizeof(info)
+    try:
+        if ctypes.windll.shell32.SHQueryRecycleBinW(None, ctypes.byref(info)) != 0:
+            return None
+    except (AttributeError, OSError):
+        return None
+    return int(info.i64NumItems)
+
+
+class RecycleWatch:
+    """Returns how many items there were when the Recycle Bin goes from something to empty."""
+
+    def __init__(self) -> None:
+        self._last: int | None = None
+
+    def update(self, count: int | None) -> int | None:
+        if count is None:
+            return None
+        last, self._last = self._last, count
+        return last if last and count == 0 else None

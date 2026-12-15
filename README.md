@@ -350,6 +350,7 @@ item. Switch it off in **Settings > General > Hunger**.
 - **Sticky notes:** come back after 20 minutes or more away (idle, locked or asleep) and
   he's left you a sticky note ("You left me for 3 hours. I missed you!"). Click it to peel
   it off. Switch off in **Settings > General > Notes**.
+- **Recycle Bin:** empty it and he waves your files goodbye.
 
 ### Reacting to your PC
 

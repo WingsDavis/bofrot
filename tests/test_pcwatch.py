@@ -136,15 +136,30 @@ class Away(unittest.TestCase):
         self.assertEqual(W.away_text(30 * 3600), "a whole day")
 
 
+class RecycleBin(unittest.TestCase):
+    def test_emptied(self):
+        w = W.RecycleWatch()
+        self.assertIsNone(w.update(0))
+        self.assertIsNone(w.update(12))
+        self.assertIsNone(w.update(13))
+        self.assertEqual(w.update(0), 13)
+        self.assertIsNone(w.update(0))
+        self.assertIsNone(w.update(None))
+
+    def test_reading(self):
+        n = W.recycle_bin_count()
+        self.assertTrue(n is None or n >= 0)
+
+
 class Lines(unittest.TestCase):
     KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low", "usb_in", "too_loud",
-            "download_start", "download_done", "sticky_away"]
+            "download_start", "download_done", "sticky_away", "bin_emptied"]
 
     def test_lines(self):
         from brain.lines import pick
         for key in self.KEYS:
             for mode in ("chill", "sass"):
-                self.assertTrue(pick(key, mode, name="Sam", drive="E:", label="USB", percent="80", free="2.5 GB", time="3 hours"), key)
+                self.assertTrue(pick(key, mode, name="Sam", drive="E:", label="USB", percent="80", free="2.5 GB", time="3 hours", files="3 files"), key)
 
 
 if __name__ == "__main__":

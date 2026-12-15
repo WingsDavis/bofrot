@@ -166,6 +166,7 @@ class BofrotApp:
         self.volume_watch = pcwatch.VolumeWatch()         # v2: the volume is very loud
         self.download_watch = pcwatch.DownloadWatch()     # v2: big downloads
         self.away_watch = pcwatch.AwayWatch()             # v2: a sticky note when you come back
+        self.recycle_watch = pcwatch.RecycleWatch()       # v2: waves goodbye to emptied files
         self._note = None
         self._downloads_dir = pcwatch.downloads_folder()
         self._disk_checked = time.monotonic() - 270       # first look about 30 s after starting
@@ -616,6 +617,16 @@ class BofrotApp:
                 self.say(pick("download_done", mode, name=name), "happy", hold=3.0)
                 a.hop(28)
 
+    def _bin_emptied(self, count: int) -> None:
+        """You emptied the Recycle Bin: he waves the files goodbye (v2)."""
+        if not self.pet.isVisible() or self.life.state != "awake" or self.features.pomodoro.focusing:
+            return
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        files = "1 file" if count == 1 else f"{count} files"
+        self.bubble.hide_now()
+        self.life.do_antic("wave")
+        QTimer.singleShot(1800, lambda: self.say(pick("bin_emptied", mode, name=name, files=files), "sad", hold=3.0))
+
     def _too_loud(self) -> None:
         """Very loud sound: he flinches, eyes squeezed shut (v2)."""
         if not self.pet.isVisible() or self.life.state != "awake" or self.life.busy():
@@ -707,6 +718,10 @@ class BofrotApp:
                 self._download_event(dl)
         elif self.animator.effects.has("box"):
             self.animator.effects.drop("box", self.animator.now())
+        if self.settings.get("pc_reactions"):
+            binned = self.recycle_watch.update(pcwatch.recycle_bin_count())
+            if binned:
+                self._bin_emptied(binned)
         usb = self.usb_watch.update(pcwatch.removable_drives())
         if usb:
             self._usb_in(*usb)
