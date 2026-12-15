@@ -261,8 +261,8 @@ class Life(QObject):
         self._next_antic = max(self._next_antic, time.monotonic() + 15)
 
     def hovered(self, inside: bool) -> None:
-        if inside and self.app.walker.walking:
-            self.app.walker.stop()                         # stops to look at you
+        if self.app.walker.walking:
+            return            # he walked into the pointer: not you hovering (a click still stops him)
         if inside:
             self._hover.start(HOVER_WAVE_MS)
         else:

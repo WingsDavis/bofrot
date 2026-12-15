@@ -287,8 +287,8 @@ playful:
 - **Zoomies** (very happy only): runs to one side and back, then celebrates.
 - **Moonwalk:** glides backwards, looking very pleased with himself.
 
-He stops the moment he's needed: a click, a drag, hovering over him, talking or typing to
-him, a reminder, or a focus session. He never walks while you're focusing or while he's
+He stops the moment he's needed: a click, a drag, talking or typing to him, a reminder,
+or a focus session. He never walks while you're focusing or while he's
 asleep or sulking.
 
 | Try | He... |

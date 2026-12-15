@@ -276,6 +276,7 @@ class BofrotApp:
 
     def handle_text(self, text: str) -> None:
         """Typed and spoken input both go through the command handler."""
+        self.walker.stop()                    # you're talking to him: he stops to listen
         self.life.attention()
         self.life.mood_event("chat")
         reply = self.commands.handle(text)

@@ -96,8 +96,10 @@ class Walker(QObject):
 
     def _interrupted(self) -> bool:
         app = self.app
+        # Asked to go (typed or said): his answer bubble and the chat box come along.
         bubble = app.bubble.isVisible() and not self._chatty
-        return (not app.pet.isVisible() or bubble or app.chat.isVisible()
+        chat = app.chat.isVisible() and not self._chatty
+        return (not app.pet.isVisible() or bubble or chat
                 or app.card.isVisible() or app.ai_pending or app._alerting
                 or app.voice.in_conversation or app.voice.busy or self.a._dragging
                 or app.life.state != "awake" or app.features.pomodoro.focusing)
@@ -174,7 +176,7 @@ class Walker(QObject):
 
     def _plan_stroll(self, speed: float) -> list[tuple]:
         lo, hi = self._limits()
-        target = self._spot(min_d=min(self._body() * 1.5, (hi - lo) / 3))
+        target = self._spot(min_d=min(max(self._body() * 2.5, (hi - lo) * 0.3), (hi - lo) * 0.45))
         return [("walk", target, speed, False), ("pause", 0.4), ("face", 1)]
 
     def _plan_edge(self, speed: float) -> list[tuple]:
