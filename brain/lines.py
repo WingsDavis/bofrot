@@ -613,6 +613,50 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "habit_added": {
+        "chill": ["Tracking {habit}! Tell me when you've done it, like \"I did {habit}\".", "New habit: {habit}! You've got this."],
+        "sass": ["{habit}. Tracked. I'll be watching.", "Fine, {habit}. Don't let me down."],
+    },
+    "habit_exists": {
+        "chill": ["I'm already tracking {habit}!"],
+        "sass": ["{habit}? Already on the list. Keep up."],
+    },
+    "habit_removed": {
+        "chill": ["Okay, I stopped tracking {habit}."],
+        "sass": ["{habit}, gone. We don't talk about it."],
+    },
+    "habit_unknown": {
+        "chill": ["Hmm, I'm not tracking that one. Say \"show my habits\" to see them."],
+        "sass": ["Not a habit I know. Check \"show my habits\"."],
+    },
+    "habit_none": {
+        "chill": ["No habits yet! Say \"track gym\" or \"track reading\" to start one."],
+        "sass": ["Zero habits. Say \"track ...\" and let's fix that."],
+    },
+    "habit_show": {
+        "chill": ["Here are your habits!", "Your habits this week:"],
+        "sass": ["Your habits. Some better than others.", "Here. Judge yourself."],
+    },
+    "habit_done": {
+        "chill": ["Nice, {habit} done! Ticked it off.", "Yay! {habit}, done for today!"],
+        "sass": ["{habit}, done. Look at you being responsible.", "Ticked. {habit}. I'm almost proud."],
+    },
+    "habit_streak": {
+        "chill": ["{habit} done! That's {days} days in a row!", "{days}-day streak on {habit}! Amazing!"],
+        "sass": ["{days} days of {habit} in a row. Who ARE you?", "{habit}. {days} days straight. Fine, I'm impressed."],
+    },
+    "habit_already": {
+        "chill": ["You already did {habit} today! Overachiever!"],
+        "sass": ["Already ticked {habit} today. Showing off?"],
+    },
+    "habit_undone": {
+        "chill": ["Okay, I unticked {habit} for today."],
+        "sass": ["Unticked {habit}. Honesty, I respect it."],
+    },
+    "habit_evening": {
+        "chill": ["Still time for {habit} today! You've been doing so well.", "Haven't seen {habit} today yet. Want to keep it going?"],
+        "sass": ["No {habit} today? Your {days}-day streak is getting nervous.", "{habit}. Today. Chop chop."],
+    },
     "meeting_start": {
         "chill": ["Shh... you're on a call in {app}. I'll be quiet!", "Ooh, a call! I'll be super quiet."],
         "sass": ["A call in {app}? Fine. Not a peep from me.", "Shh. I'm a very serious robot now."],

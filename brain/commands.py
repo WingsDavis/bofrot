@@ -33,6 +33,14 @@ _BDAY_SET = re.compile(r"^(?:my (?:birthday|bday|b-day)(?: is|'s)?(?: on)?|i was
 _BDAY_TODAY = re.compile(r"^(?:it'?s|today is|today'?s) my (?:birthday|bday|b-day)\b", re.I)
 _BDAY_ASK = re.compile(r"\b(?:when(?:'?s| is) my (?:birthday|bday)|do you know my (?:birthday|bday)"
                        r"|how (?:long|many days) (?:until|till|to) my (?:birthday|bday))\b", re.I)
+_HABIT_ADD = re.compile(r"^(?:track|start tracking|new habit|add (?:a )?habit|add habit|habit)[: ]+(?:my )?(.+?)[.!]*$", re.I)
+_HABIT_DEL = re.compile(r"^(?:stop tracking|delete (?:the )?habit|remove (?:the )?habit|untrack)[: ]+(.+?)[.!]*$", re.I)
+_HABIT_SHOW = re.compile(r"^(?:show |list |see )?(?:me )?(?:my |all )?habits(?: tracker)?[?!.]*$|^how are my habits[?!.]*$"
+                         r"|^habit (?:tracker|streaks?)[?!.]*$", re.I)
+_HABIT_UNDO = re.compile(r"^(?:undo|i didn'?t (?:actually )?(?:do )?)\s*(.+?)(?: today)?[.!]*$", re.I)
+_HABIT_DONE = re.compile(r"^(?:i |just )?(?:did|done|finished|completed|went to|went|had|read|prayed|ran|worked out|"
+                         r"meditated|studied|practised|practiced|drank|exercised)\b(.*?)(?: today| just now| this morning|"
+                         r" this evening| tonight)?[.!]*$|^(.+?) (?:done|complete|finished)(?: today)?[.!]*$", re.I)
 _BRIEF = re.compile(r"^(?:(?:give me |do )?(?:my |the |a )?(?:morning |daily )?briefing|brief me|what(?:'s| is) on "
                     r"(?:for )?today|what(?:'s| is) (?:on )?my (?:day|schedule)(?: like)?(?: today)?|what do i have "
                     r"(?:on )?today|how(?:'s| does) my day look(?: like)?|plan for today|what(?:'s| is) the plan(?: today)?)[?!.]*$", re.I)
@@ -112,6 +120,11 @@ class CommandHandler:
             *self.stats.commands(),
             *self.productivity.commands(),
             (lambda t: bool(_AGE_ASK.match(t)), self._age_ask),
+            (lambda t: bool(_HABIT_SHOW.match(t)), self._habits_show),
+            (lambda t: bool(_HABIT_ADD.match(t)), self._habit_add),
+            (lambda t: bool(_HABIT_DEL.match(t)), self._habit_del),
+            (lambda t: self._habit_done_match(t) is not None, self._habit_done),
+            (lambda t: self._habit_undo_match(t) is not None, self._habit_undo),
             (lambda t: bool(_BRIEF.match(t)), self._briefing),
             (lambda t: bool(_CITY_SET.match(t)), self._city_set),
             (lambda t: bool(_WEATHER_ASK.match(t)), self._weather_ask),
@@ -309,6 +322,76 @@ class CommandHandler:
         if days == 0:
             return self._reply("bday_is_today", "celebrating")
         return self._reply("bday_known", "happy", date=B.pretty(value), days=str(days))
+
+    # ----- habits (v2) ------------------------------------------------------------
+    def _habit_card(self) -> Card:
+        from features import habits as H
+        today = self._clock().date()
+        items = []
+        for h in self.features.habits.items:
+            s = H.streak(h, today)
+            tail = f"{s}-day streak" if s >= 2 else ("done today" if H.done_on(h, today) else "")
+            items.append((f"{H.week_marks(h, today)}  {h['name']}" + (f" ({tail})" if tail else ""), False))
+        return Card("Habits", items, "the last 7 days, today on the right")
+
+    def _habits_show(self, t: str, raw: str) -> Reply:
+        if not self.features.habits.items:
+            return self._reply("habit_none", "thinking")
+        reply = self._reply("habit_show", "happy")
+        reply.card = self._habit_card()
+        return reply
+
+    def _habit_add(self, t: str, raw: str) -> Reply:
+        name = _HABIT_ADD.match(t).group(1)
+        h, new = self.features.habits.add(name)
+        reply = self._reply("habit_added" if new else "habit_exists", "happy" if new else "thinking", habit=h["name"])
+        reply.card = self._habit_card()
+        return reply
+
+    def _habit_del(self, t: str, raw: str) -> Reply:
+        h = self.features.habits.remove(_HABIT_DEL.match(t).group(1))
+        if h is None:
+            return self._reply("habit_unknown", "confused")
+        return self._reply("habit_removed", None, habit=h["name"])
+
+    def _habit_done_match(self, t: str) -> dict | None:
+        if not self.features.habits.items:
+            return None
+        m = _HABIT_DONE.match(t.strip())
+        if not m:
+            return None
+        verb = t.split()[0:2]
+        what = (m.group(1) if m.group(1) is not None else m.group(2) or "").strip()
+        # "I read" / "I prayed" / "I ran": the verb itself can be the habit.
+        for candidate in (what, t):
+            if candidate:
+                h = self.features.habits.find(candidate)
+                if h is not None:
+                    return h
+        return None
+
+    def _habit_done(self, t: str, raw: str) -> Reply:
+        from features import habits as H
+        h = self._habit_done_match(t)
+        today = self._clock().date()
+        if not self.features.habits.done(h, today):
+            return self._reply("habit_already", "happy", habit=h["name"])
+        s = H.streak(h, today)
+        key = "habit_streak" if s >= 3 else "habit_done"
+        reply = self._reply(key, "celebrating" if s >= 3 else "happy", habit=h["name"], days=str(s))
+        reply.hop = True
+        reply.mood = "task"
+        reply.card = self._habit_card()
+        return reply
+
+    def _habit_undo_match(self, t: str) -> dict | None:
+        m = _HABIT_UNDO.match(t.strip())
+        return self.features.habits.find(m.group(1)) if m and self.features.habits.items else None
+
+    def _habit_undo(self, t: str, raw: str) -> Reply:
+        h = self._habit_undo_match(t)
+        self.features.habits.undo(h, self._clock().date())
+        return self._reply("habit_undone", None, habit=h["name"])
 
     def briefing(self, morning: bool = False) -> Reply:
         """What's on today (v2). `morning`: the automatic one, after good morning."""

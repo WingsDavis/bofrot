@@ -179,6 +179,9 @@ window.
 | `open vs code`, `open chrome`, `open word`, ... | opens an installed app (found from your Start menu) |
 | `play some music`, `pause the music`, `next song`, `previous song` | controls whatever's playing (Spotify, a browser, any app in Windows' media controls) |
 | `what's this song?` | tells you the title and artist |
+| `track gym`, `track reading`, `new habit: prayer` | starts tracking a habit |
+| `I went to the gym`, `I read today`, `gym done`, `I didn't do reading` | ticks (or unticks) today, with streaks |
+| `show my habits`, `stop tracking gym` | the last 7 days as stars; stops tracking one. In the evening he reminds you about habits you've been keeping up |
 | `brief me`, `what's on today?` | today's reminders, tasks, countdowns coming up, the weather (also said after good morning; toggle in Settings) |
 | `open downloads / documents / desktop / pictures / recycle bin` | opens the folder |
 | `open calculator / notepad / task manager / settings / terminal` | opens the Windows tool |

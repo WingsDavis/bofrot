@@ -218,6 +218,11 @@ class Countdowns(ListStore):
         return None
 
 
+def _habits(autosave: bool):
+    from features.habits import Habits              # v2
+    return Habits(autosave)
+
+
 @dataclass
 class Features:
     reminders: Reminders = field(default_factory=lambda: Reminders(False))
@@ -226,10 +231,11 @@ class Features:
     countdowns: Countdowns = field(default_factory=lambda: Countdowns(False))
     pomodoro: Pomodoro = field(default_factory=lambda: Pomodoro(False))
     nudges: Nudges = field(default_factory=Nudges)
+    habits: "Habits" = field(default_factory=lambda: _habits(False))
 
     @classmethod
     def load(cls, nudge_config: dict | None = None,
              save_nudges: Callable[[dict], None] | None = None) -> "Features":
         """The saved lists and timers from %APPDATA%\\Bofrot."""
         return cls(Reminders(), Notes(), Todos(), Countdowns(), Pomodoro(),
-                   Nudges(nudge_config, save_nudges))
+                   Nudges(nudge_config, save_nudges), _habits(True))

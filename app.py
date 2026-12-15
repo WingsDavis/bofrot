@@ -875,6 +875,7 @@ class BofrotApp:
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:
         self._check_birthday()
+        self._check_habits()
         self._check_friend()
         self._check_age()
         self._check_daytime()
@@ -1001,6 +1002,26 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- habits (v2) ------------------------------------------------------------
+    def _check_habits(self) -> None:
+        """In the evening, a nudge for a habit you've kept up but haven't done today (once a day)."""
+        from features import habits as H
+        now = datetime.now()
+        today = now.date()
+        if now.hour < H.EVENING_HOUR or self.settings.get("habit_nudged") == today.isoformat():
+            return
+        due = H.evening_due(self.features.habits.items, today)
+        if not due:
+            return
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy() or self.quiet
+                or self.playing or user_idle_seconds() > 60):
+            return
+        self.settings.set("habit_nudged", today.isoformat())
+        h = max(due, key=lambda x: H.streak(x, today))
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        self.say(pick("habit_evening", mode, name=name, habit=h["name"], days=str(H.streak(h, today))),
+                 "thinking", hold=4.5, lead="surprised")
+
     # ----- meeting mode (v2) -------------------------------------------------------
     @property
     def quiet(self) -> bool:
