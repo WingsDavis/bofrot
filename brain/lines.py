@@ -613,6 +613,18 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "friend_call": {
+        "chill": ["My friend Pip! Hang on, I'll call them over!", "Pip! PIIIP! Come say hi!"],
+        "sass": ["Fine, I'll call Pip. Be nice. Pip is sensitive.", "Summoning Pip. Act normal."],
+    },
+    "friend_bye": {
+        "chill": ["Gotta go! Bye Bofrot! Bye {name}!", "See you soon, both of you!", "Bye! Same time next week?"],
+        "sass": ["Right, I'm off. Behave, you two.", "Later! Don't miss me too much."],
+    },
+    "friend_poked": {
+        "chill": ["Hi {name}! I'm Pip!", "Hehe, that tickles!", "Oh hello! Bofrot's told me about you."],
+        "sass": ["Excuse me, I'm visiting.", "Do you poke all your guests?"],
+    },
     "typing_start": {
         "chill": ["A typing race! My fingers are ready!", "Ooh, I love typing races!"],
         "sass": ["You versus my robot fingers? Cute.", "I hope you stretched."],

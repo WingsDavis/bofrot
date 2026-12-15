@@ -81,6 +81,9 @@ _CATCH = re.compile(r"^(?:(?:let'?s |can we |wanna |want to )?play )?(?:catch(?:
                     r"catch bofrot|tag|chase(?: me)?)(?: with me)?[?!.]*$", re.I)
 _TYPING = re.compile(r"^(?:(?:let'?s |can we |wanna |want to )?(?:play |have |do )?(?:a )?)?(?:typing race|typing game|"
                      r"race me at typing|type race|typing test)(?: with me)?[?!.]*$", re.I)
+_FRIEND = re.compile(r"^(?:(?:can you |please |go )?(?:call|invite|get|bring|text|summon) (?:your friend|pip)(?: over)?"
+                     r"|where(?:'s| is) (?:your friend|pip)|(?:i want to )?(?:see|meet) (?:your friend|pip)"
+                     r"|do you have (?:any )?friends)[?!.]*$", re.I)
 _TIDY = re.compile(r"^(?:(?:tidy|clean|sort|organi[sz]e)(?: up)? (?:my |the )?desktop(?: up)?|desktop clean(?:er|up))"
                    r"(?: please)?[?!.]*$")
 _TIDY_UNDO = re.compile(r"^(?:undo (?:the )?(?:tidy|tidying|clean ?up|desktop)|put (?:my |the )?(?:files|desktop) back)"
@@ -132,6 +135,7 @@ class VoiceCommands:
             (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
             (lambda t: _DREAM.match(t) is not None, self._dream),
             (lambda t: _CATCH.match(t) is not None, lambda t, raw: self._walk("rps_start", "game:catch", "smug")),
+            (lambda t: _FRIEND.match(t) is not None, lambda t, raw: self._walk("friend_call", "friend:call", "happy")),
             (lambda t: _TYPING.match(t) is not None, lambda t, raw: self._walk("typing_start", "game:typing", "smug")),
             (lambda t: _RPS.match(t) is not None, lambda t, raw: self._walk("rps_start", "game:rps", "happy")),
             (lambda t: _TIDY.match(t) is not None, lambda t, raw: self._walk("tidy_ask", "tidy:offer", "thinking")),

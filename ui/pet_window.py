@@ -41,7 +41,8 @@ class PetWindow(QWidget):
     geometry_moved = Signal()  # any move (drags included), for things that follow him
     hovered = Signal(bool)     # the mouse came in (True) or left (False)
 
-    def __init__(self, size_px: int, pose: Pose | None = None) -> None:
+    def __init__(self, size_px: int, pose: Pose | None = None, renderer: BofrotRenderer | None = None,
+                 preload: bool = True) -> None:
         super().__init__(None)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -53,8 +54,9 @@ class PetWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setWindowTitle("Bofrot")
 
-        self.renderer = BofrotRenderer()
-        self.renderer.preload()
+        self.renderer = renderer or BofrotRenderer()
+        if preload:
+            self.renderer.preload()
         self.pose = pose or Pose()  # shared with the Animator, which mutates it
         self._scale = 1.0
         self._press_global: QPoint | None = None

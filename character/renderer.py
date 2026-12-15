@@ -36,8 +36,10 @@ from character.rig import Pose
 class _Art:
     """One cut-out image placed in design units, pre-scaled for crisp drawing."""
 
-    def __init__(self, file: str, sprite: str) -> None:
+    def __init__(self, file: str, sprite: str, recolor=None) -> None:
         self.image = QImage(file)
+        if recolor is not None:                       # v2: a friend in another colour
+            self.image = recolor(self.image)
         k = S.scale_of(sprite)
         fx, fy = S.META[sprite]["feet"]
         self.rect = QRectF(-fx * k, -fy * k, self.image.width() * k, self.image.height() * k)
@@ -82,8 +84,9 @@ def _device_scale(p: QPainter) -> float:
 
 
 class BofrotRenderer:
-    def __init__(self) -> None:
-        self._layers = {name: _Art(S.path(f"puppet_{name}"), "neutral")
+    def __init__(self, recolor=None) -> None:
+        self._recolor = recolor
+        self._layers = {name: _Art(S.path(f"puppet_{name}"), "neutral", recolor)
                         for name in ("body", "head", "antenna")}
         self._sprites: dict[str, _Art] = {}
 
@@ -91,7 +94,7 @@ class BofrotRenderer:
         """A sticker pose or clip frame, loaded on first use."""
         art = self._sprites.get(name)
         if art is None:
-            art = self._sprites[name] = _Art(S.path(name), name)
+            art = self._sprites[name] = _Art(S.path(name), name, self._recolor)
         return art
 
     def preload(self) -> None:

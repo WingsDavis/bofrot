@@ -170,6 +170,11 @@ class SettingsWindow(QDialog):
         tidy_box.toggled.connect(lambda on: s.set("tidy_offers", on))
         form.addRow("Desktop:", tidy_box)
 
+        fr = QCheckBox("His friend Pip drops by for a chat every few hours")
+        fr.setChecked(bool(s.get("friend_visits")))
+        fr.toggled.connect(lambda on: s.set("friend_visits", on))
+        form.addRow("Friends:", fr)
+
         wx = QCheckBox("Weather mood: sweat when it's hot, shiver when it's cold")
         wx.setChecked(bool(s.get("weather_mood")))
         wx.toggled.connect(lambda on: s.set("weather_mood", on))

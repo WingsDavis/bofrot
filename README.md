@@ -375,6 +375,9 @@ item. Switch it off in **Settings > General > Hunger**.
   - *Typing race* ("typing race"): type the sentence before he does. He hammers away on a
     little keyboard at his own speed, which adapts: win and he's faster next time, lose and he
     eases off. Your best words per minute is kept. Pasting doesn't count.
+- **His friend Pip:** every few hours a teal Bofrot called Pip walks in from the edge of the
+  screen, they have a little chat (with their own speech bubbles), wave goodbye and Pip walks
+  off. "Call your friend" invites Pip over now. Click Pip to say hi. Toggle in Settings.
 
 ### Living on your desktop
 

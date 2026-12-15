@@ -21,6 +21,8 @@ DEFAULTS: dict[str, Any] = {
     "voice_id": None,         # a SAPI voice id; None = Windows' default voice
     "walk_around": True,      # stage 13: wanders and plays along the floor
     "time_of_day": True,      # v2: morning hello, lunch reminder, late-night nagging
+    "friend_visits": True,    # v2: his friend Pip drops by every few hours
+    "friend_next_at": None,   # v2: when Pip is next due (epoch seconds)
     "catch_best": 0,
     "typing_wpm": 35,         # v2: how fast he types in the typing race (adapts to you)
     "typing_best": 0,         # v2: your best typing race speed          # v2: best score in catch Bofrot

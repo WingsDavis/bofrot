@@ -211,6 +211,8 @@ class BofrotApp:
         self.peeker = Peeker(self)                       # v2: hides behind a window and peeks out
         self.climber = Climber(self)                     # v2: climbs the screen edges, hangs from the top
         self.thrower = Thrower(self)                     # v2: fling him and he flies
+        from features.friend import Friend
+        self.friend = Friend(self)                       # v2: Pip drops by now and then
         from features.games.catch import CatchGame
         self.catch = CatchGame(self)                     # v2 mini game: catch Bofrot
         self.pet.thrown.connect(self.thrower.throw)
@@ -241,6 +243,7 @@ class BofrotApp:
         self.climber.cancel()
         self.thrower.cancel()                            # caught him mid-air
         self.catch.stop()
+        self.friend.cancel()
         self.animator.set_dragging(True)
         self.life.drag_started()
 
@@ -491,6 +494,11 @@ class BofrotApp:
             self.voice.end_conversation()
             self.say(reply.text, reply.expression, hold=1.8)
             QTimer.singleShot(600, lambda g=reply.action[5:]: self.start_game(g))
+            return
+        if reply.action == "friend:call":
+            self.voice.end_conversation()
+            self.say(reply.text, reply.expression, hold=2.0)
+            QTimer.singleShot(2200, self.call_friend)
             return
         if reply.action in ("tidy:offer", "tidy:undo"):
             self.voice.end_conversation()
@@ -837,6 +845,7 @@ class BofrotApp:
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:
         self._check_birthday()
+        self._check_friend()
         self._check_age()
         self._check_daytime()
         self._check_diary()
@@ -960,6 +969,25 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- Bofrot's friend (v2) ----------------------------------------------------
+    def _check_friend(self) -> None:
+        if not self.settings.get("friend_visits") or self.friend.active:
+            return
+        if not self.friend.due(time.time()):
+            return
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy() or self.playing
+                or self.features.pomodoro.focusing or user_idle_seconds() > 60 or self.climber.off_floor
+                or self.percher.active or self._stepped_aside):
+            return
+        self.friend.visit()
+
+    def call_friend(self) -> None:
+        if self.friend.active:
+            return
+        if not self.pet.isVisible():
+            self.toggle_visible()
+        self.friend.visit()
+
     # ----- mini games (v2) ---------------------------------------------------------
     @property
     def playing(self) -> bool:
@@ -1371,6 +1399,7 @@ class BofrotApp:
                 self._off_perch()
                 self.peeker.cancel()
                 self._off_wall()
+                self.friend.cancel()
                 self._stepped_aside = True
                 self.walker.stop(face_front=False)
                 self.bubble.hide_now()
@@ -1527,6 +1556,7 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.friend.cancel()
         self.catch.stop()
         self.thrower.cancel()
         self.peeker.cancel()
