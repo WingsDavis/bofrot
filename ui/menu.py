@@ -27,6 +27,7 @@ class BofrotMenu(QMenu):
         chat.setShortcutVisibleInContextMenu(True)
         self.addAction("Hop!", app.hop)
         self.feed_action = self.addAction("Feed him a bofrot", app.feed)
+        self.addAction("Read his diary", app.show_diary)
         expr_menu = self.addMenu("Try an expression")
         for name in NAMES:
             expr_menu.addAction(name.capitalize(), lambda n=name: app.try_expression(n))

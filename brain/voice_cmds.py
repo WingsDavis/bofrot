@@ -8,6 +8,7 @@ action, because the voices live on the speech thread:
   chaos:on, chaos:off, chaos:go, chaos:hide, chaos:dance (v2: chaos mode)
   feed:give (v2: feed him a bofrot); "are you hungry" is answered here
   perch:go, perch:down (v2: perching on windows)
+  diary:show (v2: nightly diary)
 """
 from __future__ import annotations
 
@@ -69,6 +70,8 @@ _HUNGRY_ASK = re.compile(r"^(?:are you hungry|how hungry are you|you hungry|hung
 _PERCH = re.compile(r"^(?:perch|(?:go |get |climb |jump |hop )?(?:up )?(?:on|onto) (?:the |my |this )?window"
                     r"|sit on (?:the |my |this )?window|climb up|go sit up there)(?: please)?[?!.]*$")
 _PERCH_DOWN = re.compile(r"^(?:get down|come down|hop down|jump down|get off (?:the |my )?window)(?: please)?[?!.]*$")
+_DIARY = re.compile(r"^(?:(?:can i |let me |could i )?(?:read|see|show(?: me)?|open) (?:your |the |my |his )?diary"
+                    r"|diary|what did you write(?: in your diary)?|dear diary)(?: please)?[?!.]*$")
 _CONVO_ON = re.compile(r"^(?:(?:turn |switch )?on conversation mode|conversation mode on|keep listening"
                        r"|(?:enable|start) conversation mode)$")
 _CONVO_OFF = re.compile(r"^(?:(?:turn |switch )?off conversation mode|conversation mode off"
@@ -104,6 +107,7 @@ class VoiceCommands:
             (lambda t: _DANCE.match(t) is not None, lambda t, raw: self._walk("chaos_dance_ask", "chaos:dance", "excited")),
             (lambda t: _FEED.match(t) is not None, lambda t, raw: self._walk("feed_ask", "feed:give", "excited")),
             (lambda t: _HUNGRY_ASK.match(t) is not None, self._hunger),
+            (lambda t: _DIARY.match(t) is not None, lambda t, raw: self._walk("diary_show", "diary:show", "content")),
             (lambda t: _PERCH.match(t) is not None, lambda t, raw: self._walk("perch_go_ask", "perch:go", "excited")),
             (lambda t: _PERCH_DOWN.match(t) is not None, lambda t, raw: self._walk("perch_down", "perch:down", "content")),
             (lambda t: _CONVO_ON.match(t) is not None, lambda t, raw: self._act("convo_on", "convo:on", "happy")),

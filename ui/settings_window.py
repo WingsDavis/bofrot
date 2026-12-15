@@ -136,6 +136,11 @@ class SettingsWindow(QDialog):
                 self.app.percher.hop_down()
         perch.toggled.connect(toggle_perch)
         form.addRow("Perching:", perch)
+
+        diary = QCheckBox("Write a diary entry about the day each evening")
+        diary.setChecked(bool(s.get("diary")))
+        diary.toggled.connect(lambda on: s.set("diary", on))
+        form.addRow("Diary:", diary)
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 

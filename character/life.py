@@ -151,6 +151,9 @@ class Life(QObject):
         """Something that moves his mood: "task", "pomodoro", "compliment", ..."""
         self.mood.event(kind)
         self._apply_mood()
+        diary = getattr(self.app, "diary", None)
+        if diary is not None:
+            diary.note("task" if kind == "all_tasks" else kind)
 
     def attention(self) -> None:
         """You did something with him: chatting, dragging, opening the chat box."""
@@ -274,6 +277,7 @@ class Life(QObject):
 
     def walked(self) -> None:
         """Back from a walk: no antic straight away."""
+        self.app.diary.note("walks")
         self._next_antic = max(self._next_antic, time.monotonic() + 15)
 
     def hovered(self, inside: bool) -> None:

@@ -345,6 +345,18 @@ When he's peckish he drops hints; when he's hungry he asks for food and his mood
 sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
 item. Switch it off in **Settings > General > Hunger**.
 
+### Nightly diary
+
+Through the day he keeps a little tally: which programs you switch to (names only, never
+window titles), how long you spend coding or on YouTube, focus sessions, finished tasks,
+pats, snacks, falls off windows. Each evening (from 9pm) he writes a short, funny entry
+about it ("Chrome got visited 47 times. It must be a good one.") and holds it up for you.
+If your PC was off, he writes it the next time he starts.
+
+Say "read your diary" or right-click > **Read his diary** to see the latest entry. Every
+entry is also saved, readable, in `%APPDATA%\Bofrot\Bofrot diary.txt`. Nothing leaves
+your PC. Switch it off in **Settings > General > Diary**.
+
 ### Perching on windows
 
 Every few minutes, if there's room, he jumps up onto the title bar of the window you're

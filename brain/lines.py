@@ -612,6 +612,23 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Game time! Good luck, have fun!", "Ooh, gaming! I'll cheer you on."],
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
+    # ----- nightly diary (v2) ---------------------------------------------------------
+    "diary_written": {
+        "chill": ["I just wrote in my diary! Want to read it?", "Dear diary... done! Here's today."],
+        "sass": ["I wrote about you in my diary. Brace yourself.", "Today's diary entry. You're in it. Sorry."],
+    },
+    "diary_show": {
+        "chill": ["Here's my latest diary entry!", "Okay, but don't laugh."],
+        "sass": ["Fine, you can read it. Just this once.", "Private thoughts. Read them anyway, I guess."],
+    },
+    "diary_empty": {
+        "chill": ["My diary is empty so far. I write in it in the evening!", "Nothing yet! Check back tonight."],
+        "sass": ["Nothing to read yet. Do something interesting first.", "Empty. Come back tonight."],
+    },
+    "diary_late": {
+        "chill": ["I wrote yesterday's diary entry while you were away. Ask me to read my diary!"],
+        "sass": ["Wrote yesterday's diary entry. It's... honest. Ask to read it."],
+    },
     # ----- perching (v2) -------------------------------------------------------------
     "perch_go_ask": {
         "chill": ["Up I go!", "Ooh, a view from the top!"],

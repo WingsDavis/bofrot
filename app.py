@@ -23,6 +23,7 @@ from features import pomodoro as P
 from features import sound
 from features.daytime import DayTime
 from features.hunger import Hunger
+from features.diary import Diary
 from features import windows as winwatch
 from features.idle import user_idle_seconds
 from character.life import Life
@@ -128,6 +129,17 @@ class BofrotApp:
         if not self.settings.get("hunger"):
             self.hunger._store()                         # start the clock on his tummy
         self._snack = None                               # v2: the bofrot you're feeding him
+        # v2: the nightly diary (counts kept locally; program names only, never titles).
+        from data.storage import app_dir, load_json, save_json
+        self.diary = Diary(load_json("diary.json", {}), lambda d: save_json("diary.json", d),
+                           txt_path=app_dir() / "Bofrot diary.txt")
+        late = self.diary.roll_over(self.settings.get("mode"), self.memory.name or "friend")
+        if late and self.settings.get("diary"):
+            QTimer.singleShot(9000, lambda: not self.life.busy() and self.say(
+                pick("diary_late", self.settings.get("mode"), name=self.memory.name or "friend"), "content", hold=4.0))
+        self._diary_flush = QTimer(self.pet)
+        self._diary_flush.timeout.connect(self._diary_minute)
+        self._diary_flush.start(60_000)
         # v2: window awareness (reads only the front window's program and title, locally).
         self.window_watch = winwatch.WindowWatch()
         self._stepped_aside = False                      # hidden while something is fullscreen
@@ -408,6 +420,10 @@ class BofrotApp:
             self.voice.end_conversation()
             self.say(reply.text, reply.expression, hold=1.2, then=lambda: self.feed(drop_on_him=True), then_ms=300)
             return
+        if reply.action == "diary:show":
+            self.voice.end_conversation()
+            self.show_diary(reply.text)
+            return
         if reply.action in ("perch:go", "perch:down"):
             self.voice.end_conversation()
             if reply.action == "perch:down":
@@ -586,6 +602,7 @@ class BofrotApp:
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:
         self._check_daytime()
+        self._check_diary()
         nudges, now = self.features.nudges, datetime.now()
         kind = nudges.due(now)
         if not kind:
@@ -602,6 +619,47 @@ class BofrotApp:
             nudges.done(kind, now)
             self.act(self.commands._reply(f"nudge_{kind}", "happy"))
             self.animator.hop(30)
+
+    # ----- nightly diary (v2) ----------------------------------------------------
+    def _diary_minute(self) -> None:
+        late = self.diary.roll_over(self.settings.get("mode"), self.memory.name or "friend")   # 6am: a new day
+        if late is None:
+            self.diary.flush()
+
+    def _check_diary(self) -> None:
+        """In the evening, once: he writes today's entry and holds it up for you."""
+        if not self.settings.get("diary") or not self.diary.due() or not self.pet.isVisible():
+            return
+        if (self.features.pomodoro.focusing or user_idle_seconds() > 60 or self.life.state != "awake"
+                or self.life.busy() or self.bubble.isVisible() or self.chat.isVisible()):
+            return
+        self.diary.write(self.settings.get("mode"), self.memory.name or "friend")
+        self.animator.express("thinking", hold=1.5)
+        QTimer.singleShot(1600, lambda: self.show_diary(
+            pick("diary_written", self.settings.get("mode"), name=self.memory.name or "friend")))
+
+    def show_diary(self, text: str | None = None) -> None:
+        """Hold up the latest entry on his card."""
+        from brain.reply import Card
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        entry = self.diary.latest()
+        if not self.pet.isVisible():
+            self.toggle_visible()
+        if entry is None:
+            self.say(pick("diary_empty", mode, name=name), "thinking", hold=4.0)
+            return
+        try:
+            d = datetime.fromisoformat(entry["day"])
+            when = f"{d.strftime('%A')} {d.day} {d.strftime('%B')}"
+        except (KeyError, ValueError):
+            when = ""
+        lines = list(entry.get("lines", []))
+        opener = (lines.pop(0) if lines else "Dear diary").rstrip(",. ")
+        title = f"{opener} · {when}" if when else opener
+        card = Card(title=title, items=[(line, False) for line in lines], footer="Saved in Bofrot diary.txt")
+        self.say(text or pick("diary_show", mode, name=name), "content", hold=6.0)
+        self._follow()
+        self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
     def _perch_now(self) -> None:
@@ -708,13 +766,20 @@ class BofrotApp:
                  "game": "excited"}
 
     def _check_window(self) -> None:
+        active = user_idle_seconds() < 60
         if not self.settings.get("window_aware"):
+            if active:
+                self.diary.active(3.0)
             self._step_back()
             return
         try:
             info = winwatch.foreground()
         except Exception:
             return
+        if info is not None:
+            self.diary.saw(info[0], winwatch.classify(*info), 3.0, active)
+        elif active:
+            self.diary.active(3.0)
         if info is None:
             if not self._stepped_aside:
                 self.window_watch.update(time.monotonic(), None)
@@ -873,6 +938,7 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.diary.flush()
         self.chaos.cancel()
         self._off_perch()
         if self._snack is not None:

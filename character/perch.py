@@ -152,6 +152,7 @@ class Percher:
 
     def fall(self, why: str) -> None:
         """His window moved, closed or was minimised: down he goes."""
+        self.app.diary.note("fell")
         self.state = "falling"
         self._vy = -180.0                                    # a little pop first
         self._t0 = self._last = time.monotonic()

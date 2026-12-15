@@ -239,6 +239,7 @@ class Chaos:
         """You clicked him while he was hiding."""
         if not self.hiding:
             return
+        self.app.diary.note("found")
         self._come_back("chaos_found", "celebrating")
         self.app.animator.hop(34)
 
