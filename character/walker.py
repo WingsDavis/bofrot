@@ -88,7 +88,8 @@ class Walker(QObject):
 
     @property
     def enabled(self) -> bool:
-        return bool(self.app.settings.get("walk_around"))
+        """Walking is on, and he isn't saving power on battery (v2 unplugged mode)."""
+        return bool(self.app.settings.get("walk_around")) and not self.app.power_saving
 
     def schedule(self, level: str) -> None:
         lo, hi = GAPS.get(level, GAPS["okay"])

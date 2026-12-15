@@ -60,6 +60,7 @@ EXPR_CHANNELS = {
 }
 INTERRUPTS = {"talking", "listening", "thinking", "dizzy", "sleeping", "sulk", "angry", "grumpy"}
 SLEEP_MS = 100          # asleep: at most 10 fps (spec: lower the frame rate)
+SAVER_MS = 50           # v2 power saving (on battery): at most 20 fps
 CURSOR_IDLE_LOOK_BACK = 6.0  # s of a still cursor before he looks at you
 
 
@@ -138,6 +139,7 @@ class Animator(QObject):
         # Stage 10
         self.bounce = 1.0                 # mood: how springy hops and pokes are
         self.sleepy = False               # asleep: cap the frame rate
+        self.saver = False                # v2: on battery, cap the frame rate
         self.drag_speed = 0.0             # smoothed drag speed, design units/s
         self.drag_peak = 0.0              # fastest during the current/last drag
         self._ch: dict[str, float] = {}
@@ -515,6 +517,8 @@ class Animator(QObject):
 
     def _interval(self) -> int:
         ms = self._interval_awake()
+        if self.saver:
+            ms = max(ms, SAVER_MS)
         return max(ms, SLEEP_MS) if self.sleepy and self._level != "active" else ms
 
     def set_facing(self, facing: int) -> None:

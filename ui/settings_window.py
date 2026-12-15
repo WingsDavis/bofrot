@@ -100,6 +100,15 @@ class SettingsWindow(QDialog):
         tod.toggled.connect(lambda on: s.set("time_of_day", on))
         form.addRow("Time of day:", tod)
 
+        unplug = QCheckBox("Shout when the charger is pulled out, and save power on battery")
+        unplug.setChecked(bool(s.get("unplugged_mode")))
+
+        def toggle_unplug(on: bool) -> None:
+            s.set("unplugged_mode", on)
+            self.app._apply_power_saving()
+        unplug.toggled.connect(toggle_unplug)
+        form.addRow("Unplugged:", unplug)
+
         start = QCheckBox("Start Bofrot when I sign in to Windows")
         start.setChecked(startup.enabled())
         self._start_note = _note("")

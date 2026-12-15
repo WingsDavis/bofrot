@@ -25,7 +25,7 @@ from features.daytime import DayTime
 from features.idle import user_idle_seconds
 from character.life import Life
 from character.walker import Walker
-from features.stats import BatteryWatch, CpuWatch, Sampler
+from features.stats import BatteryWatch, CpuWatch, PlugWatch, Sampler
 from features.stores import Features
 from ui.bubble import SpeechBubble
 from ui.card import ListCard
@@ -127,6 +127,7 @@ class BofrotApp:
         # System stats: CPU, RAM and battery, sampled every few seconds.
         self.sampler = Sampler()
         self.battery_watch = BatteryWatch()
+        self.plug_watch = PlugWatch()                     # v2: unplugged mode
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
         self._hot_said_at = -1e9
         self.commands.system = lambda: self.sampler.latest
@@ -475,6 +476,28 @@ class BofrotApp:
         """What his body is feeling: "critical"/"low" battery, a "hot" CPU, or None."""
         return self.battery_watch.state or ("hot" if self.cpu_watch.hot else None)
 
+    @property
+    def power_saving(self) -> bool:
+        """v2 unplugged mode: on battery he saves power (fewer frames, no wandering)."""
+        return bool(self.settings.get("unplugged_mode")) and self.plug_watch.on_battery
+
+    def _apply_power_saving(self) -> None:
+        self.animator.saver = self.power_saving
+        if self.power_saving and self.walker.walking:
+            self.walker.stop()
+
+    def _plug_event(self, plug: str, name: str, mode: str) -> None:
+        if self.life.state == "asleep":
+            return                                        # he sleeps through it
+        if plug == "unplugged":
+            if self.settings.get("sounds"):
+                sound.ding()
+            self.say(pick("unplugged", mode, name=name), "surprised", hold=3.5, lead="panic", lead_ms=900)
+            self.animator.hop(34)
+        else:
+            self.say(pick("plugged_back", mode, name=name), "happy", hold=3.0)
+            self.animator.hop(26)
+
     def _show_bars(self) -> None:
         s = self.sampler.latest or self.sampler.sample()
         bars = [(s.cpu / 100, "C", False), (s.ram / 100, "R", False)]
@@ -486,6 +509,8 @@ class BofrotApp:
         s = self.sampler.sample()
         before = self.power_state()
         battery = self.battery_watch.update(s.battery)
+        plug = self.plug_watch.update(s.battery)
+        self._apply_power_saving()
         cpu = self.cpu_watch.update(s.cpu)
         if self.power_state() != before:
             self.life.refresh_base()
@@ -505,6 +530,8 @@ class BofrotApp:
         elif battery == "saved":
             self.say(pick("battery_saved", mode, name=name), "happy", hold=3.0)
             self.animator.hop(30)
+        elif plug and self.settings.get("unplugged_mode") and self.pet.isVisible():
+            self._plug_event(plug, name, mode)
         elif cpu == "hot" and not self.features.pomodoro.focusing:
             now = time.monotonic()
             if now - self._hot_said_at > HOT_LINE_GAP and not self.life.busy() and self.life.state == "awake":

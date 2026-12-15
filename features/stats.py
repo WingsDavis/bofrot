@@ -139,6 +139,29 @@ class BatteryWatch:
         return None
 
 
+class PlugWatch:
+    """v2 unplugged mode: notices the charger being pulled out or plugged back in.
+
+    Events: "unplugged", "plugged". The first reading only sets the scene (no
+    event for "you started Bofrot on battery").
+    """
+
+    def __init__(self) -> None:
+        self.plugged: bool | None = None
+
+    @property
+    def on_battery(self) -> bool:
+        return self.plugged is False
+
+    def update(self, b: Battery | None) -> str | None:
+        if b is None:
+            return None
+        before, self.plugged = self.plugged, b.plugged
+        if before is None or before == b.plugged:
+            return None
+        return "plugged" if b.plugged else "unplugged"
+
+
 HOT_CPU, COOL_CPU = 85.0, 60.0
 HOT_FOR = 60.0                              # s of high CPU before he gets hot
 COOL_FOR = 30.0

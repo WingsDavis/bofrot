@@ -310,6 +310,13 @@ Or untick **Settings > General > Walking**.
 Each one happens once (and survives a restart), only while you're at the PC, never during
 a focus session. Switch it off in **Settings > General > Time of day**.
 
+### Unplugged mode
+
+Pull the charger out and he jumps and yells "Power's out!", then saves power while you're
+on battery: fewer frames per second, no wandering off on walks, and fewer idle antics.
+Plug it back in and he's relieved and back to normal. Switch it off in **Settings >
+General > Unplugged**. (The low and critical battery warnings work as before.)
+
 ### Personality modes
 
 - **Chill:** calm, warm and encouraging.

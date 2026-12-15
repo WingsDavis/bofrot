@@ -565,6 +565,17 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Ahh, power! Thank you, that feels much better.", "Plugged in. Phew, thank you!"],
         "sass": ["Sweet, sweet electricity. You saved us.", "Charger found. Crisis averted, no thanks to the battery."],
     },
+    "unplugged": {
+        "chill": ["Power's out! Switching to power saving.", "Whoa, power's out! I'll take it easy to save battery.",
+                  "Power's out! Going into battery-saver mode."],
+        "sass": ["Power's out! Who pulled the plug?!", "Power's out! Rationing my energy. Don't make me move.",
+                 "Hey! Power's out! I was using that."],
+    },
+    "plugged_back": {
+        "chill": ["Power's back! That's better.", "Ahh, power! Back to full speed.", "Plugged in. Thank you!"],
+        "sass": ["Power's back. Took you long enough.", "Electricity! Finally, I can be fabulous again.",
+                 "Plugged in. I forgive you. Mostly."],
+    },
     "cpu_hot": {
         "chill": ["Phew, your PC's working really hard. It's getting warm in here!",
                   "The CPU's been flat out for a while. I'm fanning myself over here."],

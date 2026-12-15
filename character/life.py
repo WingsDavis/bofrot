@@ -213,6 +213,8 @@ class Life(QObject):
         else:
             took = antics.ANTICS[name](self.a)
         lo, hi = self.mood.antic_gap
+        if self.app.power_saving:
+            lo, hi = lo * 2, hi * 2                          # on battery: fewer antics
         self._next_antic = time.monotonic() + took + self.rng.uniform(lo, hi)
         return name
 
