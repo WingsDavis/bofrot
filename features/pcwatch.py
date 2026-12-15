@@ -245,3 +245,72 @@ class VolumeWatch:
             return None
         self._said_at = now
         return "loud"
+
+
+# ----- downloads ---------------------------------------------------------------------------------
+
+PARTIAL = (".crdownload", ".part", ".partial", ".opdownload", ".download")
+BIG_DOWNLOAD = 10 * 1024 * 1024          # bytes: smaller downloads come and go without a fuss
+
+
+def downloads_folder() -> str | None:
+    """The user's Downloads folder (wherever they moved it)."""
+    import ctypes
+    import os
+    from ctypes import wintypes
+
+    class _GUID(ctypes.Structure):
+        _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+    fid = _GUID(0x374DE290, 0x123F, 0x4565, (ctypes.c_ubyte * 8)(0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B))
+    path = ctypes.c_wchar_p()
+    try:
+        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(path)) == 0:
+            try:
+                return path.value
+            finally:
+                ctypes.windll.ole32.CoTaskMemFree(path)
+    except (AttributeError, OSError):
+        pass
+    fallback = os.path.join(os.path.expanduser("~"), "Downloads")
+    return fallback if os.path.isdir(fallback) else None
+
+
+def downloading(folder: str | None) -> int:
+    """Total bytes so far of the downloads still in progress in `folder` (0 if none).
+    Only file names and sizes are looked at, nothing is opened."""
+    import os
+    if not folder:
+        return 0
+    total = 0
+    try:
+        with os.scandir(folder) as it:
+            for entry in it:
+                if entry.name.lower().endswith(PARTIAL):
+                    try:
+                        total += entry.stat().st_size
+                    except OSError:
+                        pass
+    except OSError:
+        return 0
+    return total
+
+
+class DownloadWatch:
+    """"start" once a big download has been going for two readings, "done" when it's finished."""
+
+    def __init__(self) -> None:
+        self.active = False
+        self._seen = 0
+
+    def update(self, partial_bytes: int) -> str | None:
+        if partial_bytes > 0:
+            self._seen += 1
+            if not self.active and self._seen >= 2 and partial_bytes >= BIG_DOWNLOAD:
+                self.active = True
+                return "start"
+            return None
+        self._seen = 0
+        if self.active:
+            self.active = False
+            return "done"
+        return None

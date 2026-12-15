@@ -83,8 +83,36 @@ class Volume(unittest.TestCase):
         self.assertIsNone(w.update(None))
 
 
+class Downloads(unittest.TestCase):
+    def test_big_download(self):
+        w = W.DownloadWatch()
+        self.assertIsNone(w.update(0))
+        self.assertIsNone(w.update(50 * 2 ** 20))           # first sight
+        self.assertEqual(w.update(80 * 2 ** 20), "start")
+        self.assertIsNone(w.update(120 * 2 ** 20))
+        self.assertEqual(w.update(0), "done")
+        self.assertIsNone(w.update(0))
+
+    def test_small_download_is_ignored(self):
+        w = W.DownloadWatch()
+        for _ in range(5):
+            self.assertIsNone(w.update(2 * 2 ** 20))
+        self.assertIsNone(w.update(0))
+
+    def test_scan(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for name, size in (("movie.mp4.crdownload", 300), ("done.zip", 999), ("x.part", 200)):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(b"0" * size)
+            self.assertEqual(W.downloading(d), 500)
+        self.assertEqual(W.downloading(None), 0)
+
+
 class Lines(unittest.TestCase):
-    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low", "usb_in", "too_loud"]
+    KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low", "usb_in", "too_loud",
+            "download_start", "download_done"]
 
     def test_lines(self):
         from brain.lines import pick

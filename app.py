@@ -164,6 +164,8 @@ class BofrotApp:
         self.disk_watch = pcwatch.DiskWatch()             # v2: low disk space
         self.usb_watch = pcwatch.UsbWatch()               # v2: a USB drive goes in
         self.volume_watch = pcwatch.VolumeWatch()         # v2: the volume is very loud
+        self.download_watch = pcwatch.DownloadWatch()     # v2: big downloads
+        self._downloads_dir = pcwatch.downloads_folder()
         self._disk_checked = time.monotonic() - 270       # first look about 30 s after starting
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
         self._hot_said_at = -1e9
@@ -571,6 +573,22 @@ class BofrotApp:
                     and not self.features.pomodoro.focusing and not self.life.busy()
                     and user_idle_seconds() < 60)
 
+    def _download_event(self, event: str) -> None:
+        """A big download: he carries a little box until it's done (v2)."""
+        a = self.animator
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        if event == "start":
+            if not a.effects.has("box"):
+                a.effects.add("box", a.now())
+            a.hop(20)
+            if self._free_to_react():
+                self.say(pick("download_start", mode, name=name), "excited", hold=2.5)
+        else:
+            a.effects.drop("box", a.now())
+            if self.pet.isVisible() and self.life.state == "awake" and not self.features.pomodoro.focusing:
+                self.say(pick("download_done", mode, name=name), "happy", hold=3.0)
+                a.hop(28)
+
     def _too_loud(self) -> None:
         """Very loud sound: he flinches, eyes squeezed shut (v2)."""
         if not self.pet.isVisible() or self.life.state != "awake" or self.life.busy():
@@ -653,6 +671,12 @@ class BofrotApp:
             self._net_event(net)
         if self.settings.get("pc_reactions") and self.volume_watch.update(pcwatch.loudness()) == "loud":
             self._too_loud()
+        if self.settings.get("pc_reactions"):
+            dl = self.download_watch.update(pcwatch.downloading(self._downloads_dir))
+            if dl:
+                self._download_event(dl)
+        elif self.animator.effects.has("box"):
+            self.animator.effects.drop("box", self.animator.now())
         usb = self.usb_watch.update(pcwatch.removable_drives())
         if usb:
             self._usb_in(*usb)

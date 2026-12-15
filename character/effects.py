@@ -650,6 +650,44 @@ class Noise(Effect):
         p.setPen(Qt.PenStyle.NoPen)
 
 
+class Box(Effect):
+    """A little cardboard parcel he hugs to his tummy while a download runs (v2).
+    Sticky: it stays through expression changes until it's dropped."""
+    sticky = True
+    BROWN = QColor("#C98B4E")
+    BROWN_DARK = QColor("#9C6635")
+    TAPE = QColor("#E9C58E")
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        bob = 2.0 * math.sin(t * 3.0)
+        c = at.body(0, -48 + bob)
+        p.save()
+        p.translate(c)
+        pen = QPen(C.OUTLINE, 3)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.setBrush(self.BROWN)
+        p.drawRoundedRect(QRectF(-34, -24, 68, 48), 5, 5)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(self.BROWN_DARK)
+        p.drawRect(QRectF(-31.5, -21.5, 63, 9))                 # the lid's shadow
+        p.setBrush(self.TAPE)
+        p.drawRect(QRectF(-7, -21.5, 14, 43))                   # tape down the middle
+        arrow = QPainterPath()                                  # a "downloading" arrow, bobbing
+        dy = 3.0 * math.sin(t * 5.0)
+        arrow.moveTo(0, 14 + dy)
+        arrow.lineTo(-7, 5 + dy)
+        arrow.lineTo(-3, 5 + dy)
+        arrow.lineTo(-3, -6 + dy)
+        arrow.lineTo(3, -6 + dy)
+        arrow.lineTo(3, 5 + dy)
+        arrow.lineTo(7, 5 + dy)
+        arrow.closeSubpath()
+        p.setBrush(C.ORANGE_DARK)
+        p.drawPath(arrow)
+        p.restore()
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -677,18 +715,30 @@ class EffectLayer:
             "crumbs": Crumbs,
             "confetti": Confetti,
             "noise": Noise,
+            "box": Box,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:
         """Replace the looping effects with these (one-shots finish on their own)."""
         for e in self._effects:
-            if e.loop:
+            if e.loop and not getattr(e, "sticky", False):
                 e.release(now)
         for name in names:
             self._effects.append(self._factories[name](now))
 
     def add(self, name: str, now: float) -> None:
         self._effects.append(self._factories[name](now))
+
+    def has(self, name: str) -> bool:
+        cls = type(self._factories[name](0.0))
+        return any(type(e) is cls and e.released_at is None for e in self._effects)
+
+    def drop(self, name: str, now: float) -> None:
+        """Fade out a looping effect added with `add` (sticky ones too)."""
+        cls = type(self._factories[name](0.0))
+        for e in self._effects:
+            if type(e) is cls:
+                e.release(now)
 
     def update(self, now: float) -> None:
         self._effects = [e for e in self._effects if not e.done(now)]

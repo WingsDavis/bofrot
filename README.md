@@ -350,6 +350,7 @@ item. Switch it off in **Settings > General > Hunger**.
 He notices what your PC is doing:
 
 - **Waking from sleep:** open the lid and he does a big good-morning stretch.
+- **Big downloads:** while a big download runs (he spots the browser's half-finished file in your Downloads folder, by name and size only) he carries a little box, and tells you when it's done.
 - **Wi-Fi drops:** his antenna droops and he looks around for a signal, then cheers when it's back.
 - **Low disk space:** when your system drive is nearly full he puffs up, stuffed, and tells you how much is left (at most every few hours).
 - **USB drive in:** "Ooh, what's this?" and the drive's name.
