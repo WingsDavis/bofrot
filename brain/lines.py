@@ -672,6 +672,14 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["I can't find a voice on this PC, so I'll keep typing."],
         "sass": ["No voice available. I'm stuck typing."],
     },
+    "robot_on": {
+        "chill": ["Beep boop. Robot voice on!", "Robot mode engaged. Beep."],
+        "sass": ["Beep boop. Happy now?", "Back to my true voice. Obviously."],
+    },
+    "robot_off": {
+        "chill": ["Okay, plain voice it is.", "Switching to my normal voice."],
+        "sass": ["Fine, I'll sound like everyone else.", "Plain voice. How boring."],
+    },
     "wake_on": {
         "chill": ["Okay! Say \"Hey Bofrot\" whenever you need me."],
         "sass": ["Fine, I'll listen for \"Hey Bofrot\". Don't make it weird."],

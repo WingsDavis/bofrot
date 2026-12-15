@@ -4,7 +4,10 @@
 * Push-to-talk: hold Ctrl+Space anywhere. RegisterHotKey only reports the key
   going down, so while it's held a short timer watches for the release.
 * The chat box's mic button listens once (stops by itself after a pause).
-* "Hey Bofrot" (optional): he perks up, says "Yes?" and listens once.
+* "Hey Bofrot" (optional): he perks up, says "Yes?" out loud and listens once.
+* Hearing: with a Groq key he records the mic himself and uses Whisper
+  (voice/whisper.py); without one, Windows dictation (voice/listener.py).
+  The wake word always uses Windows' offline recogniser.
 * Voice commands ("mute", "talk faster", "use Zira") arrive as reply actions.
 """
 from __future__ import annotations
@@ -20,7 +23,9 @@ from PySide6.QtCore import QObject, QTimer
 
 from brain.reply import Card, Reply
 from features import sound
+from brain.secrets import unprotect
 from voice.listener import Listener, strip_wake
+from voice.whisper import WhisperEars
 from voice.tts import DEFAULT_RATE, Speaker
 
 if TYPE_CHECKING:
@@ -33,6 +38,7 @@ RATE_STEP, RATE_MIN, RATE_MAX = 25, 110, 285
 RATES = {"Slow": 150, "Normal": DEFAULT_RATE, "Fast": 225}
 PRIVACY_SETTINGS = "ms-settings:privacy-speech"
 FOLLOW_UP_DELAY_MS = 350     # after he finishes answering, start listening for your reply
+WAKE_SID = -7                # his spoken "Yes?": when it ends, the mic opens
 # Said out loud, these end the conversation without closing Bofrot ("quit" still closes him).
 _END = re.compile(r"^(?:(?:ok(?:ay)?|alright|right|well|thanks|thank you)[,!. ]+)*"
                   r"(?:bye|goodbye|good bye|bye bye|see (?:you|ya)(?: later)?|later|that'?s all|that is all"
@@ -47,7 +53,7 @@ class VoiceController(QObject):
         super().__init__()
         self.app = app
         s = app.settings
-        self.speaker = Speaker(s.get("voice_id"), s.get("voice_rate"))
+        self.speaker = Speaker(s.get("voice_id"), s.get("voice_rate"), bool(s.get("robot_voice")))
         self.speaker.finished.connect(self._speech_finished)
         self.speaker.failed.connect(lambda e: print(f"Bofrot: no text-to-speech ({e})"))
         self.speaking_sid: int | None = None
@@ -58,6 +64,14 @@ class VoiceController(QObject):
         self.listener.heard.connect(self._heard)
         self.listener.woke.connect(self._woke)
         self.listener.error.connect(self._error)
+        self.whisper = WhisperEars(lambda: unprotect(s.get("ai_key") or ""))
+        self.whisper.listening.connect(self._listening)
+        self.whisper.partial.connect(self._partial)
+        self.whisper.heard.connect(self._heard)
+        self.whisper.error.connect(self._error)
+        self._wake_timer = QTimer(self)
+        self._wake_timer.setSingleShot(True)
+        self._wake_timer.timeout.connect(self._listen_after_wake)
         self._privacy_opened = False
         self._from_chat = False
         self._just_woke = False
@@ -75,6 +89,20 @@ class VoiceController(QObject):
             self.listener.set_wake(True)
         QTimer.singleShot(3000, self.listener.warm_up)
 
+    # ----- ears -------------------------------------------------------------------------------
+    @property
+    def ears(self):
+        """Whisper when there's a key (it works far better), else Windows dictation."""
+        if self.whisper.busy:
+            return self.whisper
+        if self.listener.busy:
+            return self.listener
+        return self.whisper if self.whisper.ready() else self.listener
+
+    @property
+    def busy(self) -> bool:
+        return self.whisper.busy or self.listener.busy or self._wake_timer.isActive()
+
     # ----- speaking -----------------------------------------------------------------------
     @property
     def enabled(self) -> bool:
@@ -82,7 +110,7 @@ class VoiceController(QObject):
 
     def speak(self, text: str, sid: int) -> bool:
         """Say `text` aloud if the voice is on. True if he's speaking it."""
-        if not self.enabled or self.listener.busy:
+        if not self.enabled or self.busy:
             return False
         self.speaking_sid = sid
         self.speaker.say(text, sid)
@@ -94,21 +122,26 @@ class VoiceController(QObject):
         self.speaker.stop()
 
     def _speech_finished(self, sid: int) -> None:
+        if sid == WAKE_SID:
+            if self._wake_timer.isActive():
+                self._wake_timer.start(120)          # tiny gap so the mic doesn't catch his echo
+            return
         if sid == self.speaking_sid:
             self.speaking_sid = None
             self.app.speech_done(sid)
 
     # ----- listening ------------------------------------------------------------------------
     def _ptt_down(self) -> None:
-        if self.listener.busy:
+        if self.busy:
             if not self._ptt_poll.isActive():
-                self.listener.end_hold()             # second tap: that's all, go
+                self.ears.end_hold()             # second tap: that's all, go
             return
         self._from_chat = False
         self._follow_up = False
         self.stop()                                  # don't let him hear himself
-        self._listening(True)                        # show it at once; the mic follows
-        self.listener.begin_hold()
+        if self.ears is self.listener:
+            self._listening(True)                    # show it at once; the mic follows
+        self.ears.begin_hold()
         self._ptt_pressed = time.monotonic()
         self._ptt_poll.start(40)
 
@@ -116,20 +149,21 @@ class VoiceController(QObject):
         if sys.platform != "win32" or not ctypes.windll.user32.GetAsyncKeyState(VK_SPACE) & 0x8000:
             self._ptt_poll.stop()
             tapped = time.monotonic() - self._ptt_pressed < TAP_SECONDS
-            self.listener.end_hold(keep_listening=tapped)
+            self.ears.end_hold(keep_listening=tapped)
 
     def _mic_clicked(self) -> None:
-        if self.listener.busy:
-            self.listener.cancel()
+        if self.busy:
+            self._wake_timer.stop()
+            self.ears.cancel()
             self.end_conversation()
             return
         self._from_chat = True
         self._follow_up = False
         self.stop()
-        self.listener.listen_once()
+        self.ears.listen_once()
 
     def _woke(self) -> None:
-        if self.listener.busy or not self.app.pet.isVisible():
+        if self.busy or not self.app.pet.isVisible():
             return
         self._from_chat = False
         self._follow_up = False
@@ -137,9 +171,23 @@ class VoiceController(QObject):
         if self.app.settings.get("sounds"):
             sound.ding()
         self.app.animator.hop(22)
-        self.app.show_heard(self.app.commands._reply("wake_yes", None).text)
+        yes = self.app.commands._reply("wake_yes", None).text
+        self.app.show_heard(yes)
         self._just_woke = True
-        self.listener.listen_once()
+        if self.enabled:
+            # Say it, then listen (he'd hear himself otherwise). The timer is a
+            # safety net in case the voice never reports back.
+            if self.ears is self.whisper:
+                self.whisper.prepare()               # the mic warms up while he talks
+            self.speaker.say(yes, WAKE_SID)
+            self._wake_timer.start(2500)
+        else:
+            self.ears.listen_once()
+
+    def _listen_after_wake(self) -> None:
+        if self.whisper.busy or self.listener.busy:
+            return
+        self.ears.listen_once()
 
     def _listening(self, on: bool) -> None:
         self.app.chat.set_listening(on)
@@ -193,19 +241,19 @@ class VoiceController(QObject):
         QTimer.singleShot(FOLLOW_UP_DELAY_MS, self._listen_for_reply)
 
     def _listen_for_reply(self) -> None:
-        if not self.in_conversation or self.listener.busy or not self.app.pet.isVisible():
+        if not self.in_conversation or self.busy or not self.app.pet.isVisible():
             return
         if self.app._alerting:
             return                           # a reminder is up: let it have the stage
         self._from_chat = False
         self._follow_up = True
-        self.listener.listen_once()
+        self.ears.listen_once()
 
     def end_conversation(self) -> None:
         self.in_conversation = False
         self._reply_sid = None
-        if self._follow_up and self.listener.busy:
-            self.listener.cancel()
+        if self._follow_up and self.busy:
+            self.ears.cancel()
         self._follow_up = False
 
     def _error(self, kind: str) -> None:
@@ -217,6 +265,9 @@ class VoiceController(QObject):
                 QTimer.singleShot(1200, lambda: os.startfile(PRIVACY_SETTINGS))
         elif kind == "no_mic":
             self.app.say(self.app.commands._reply("voice_no_mic", None).text, "confused", hold=4.0)
+        elif kind in ("auth", "offline", "rate", "server"):         # Whisper couldn't help
+            self.end_conversation()
+            self.app.say(self.app.commands._reply(f"ai_{kind}", None).text, "confused", hold=4.0)
         else:
             print(f"Bofrot: speech recognition error: {kind}")
             self.app.say(self.app.commands._reply("voice_broken", None).text, "dizzy", hold=3.0)
@@ -265,6 +316,8 @@ class VoiceController(QObject):
                                              for v in voices], 'Say "use <name>" to switch')
                 other = next((v for v in voices if v.id != active), voices[0])
                 fields["name"] = other.name.split(" (")[0]
+        elif action in ("robot:on", "robot:off"):
+            self.set_robot(action == "robot:on")
         elif action in ("wake:on", "wake:off"):
             self.set_wake(action == "wake:on")
         elif action in ("convo:on", "convo:off"):
@@ -277,6 +330,10 @@ class VoiceController(QObject):
         self.app.settings.set("voice_id", voice_id)
         self.speaker.set_voice(voice_id)
 
+    def set_robot(self, on: bool) -> None:
+        self.app.settings.set("robot_voice", bool(on))
+        self.speaker.set_robot(bool(on))
+
     def set_rate(self, rate: int) -> None:
         self.app.settings.set("voice_rate", int(rate))
         self.speaker.set_rate(int(rate))
@@ -287,5 +344,6 @@ class VoiceController(QObject):
 
     def shutdown(self) -> None:
         self._ptt_poll.stop()
+        self.whisper.close()
         self.speaker.shutdown()
         self.listener.shutdown()

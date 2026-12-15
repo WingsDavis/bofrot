@@ -7,6 +7,11 @@ quiet at once. The UI thread only ever puts commands on a queue.
 
 Signals (`started`, `finished`) carry the id passed to `say`, so the app can
 keep his mouth moving exactly as long as he's speaking.
+
+Cute robot voice (on by default): SAPI renders the line a little slower into
+memory, voice/robot.py speeds it back up (higher, smaller voice) and adds a
+soft toy-like ring, and sounddevice plays it. If any of that fails he falls
+back to the plain voice.
 """
 from __future__ import annotations
 
@@ -14,7 +19,10 @@ import html
 import queue
 import re
 import threading
+import time
 from dataclasses import dataclass
+
+import numpy as np
 
 from PySide6.QtCore import QObject, Signal
 
@@ -24,6 +32,8 @@ _DONE = 1                          # SpeechRunState.SRSEDone
 
 DEFAULT_RATE = 185                 # words per minute
 PITCH = 3                          # SAPI pitch, -10..10: a touch higher, he's small
+SAFT_22K_16BIT_MONO = 22           # SpeechAudioFormatType for the in-memory render
+RENDER_RATE = 22050
 
 
 @dataclass
@@ -59,8 +69,9 @@ class Speaker(QObject):
     ready = Signal(list)              # list[VoiceInfo], once the engine is up
     failed = Signal(str)
 
-    def __init__(self, voice_id: str | None = None, rate: int = DEFAULT_RATE) -> None:
+    def __init__(self, voice_id: str | None = None, rate: int = DEFAULT_RATE, robot: bool = True) -> None:
         super().__init__()
+        self.robot = robot
         self._q: queue.Queue = queue.Queue()
         self.voices: list[VoiceInfo] = []
         self.available = True
@@ -83,8 +94,30 @@ class Speaker(QObject):
     def set_rate(self, rate: int) -> None:
         self._q.put(("config", None, rate))
 
+    def set_robot(self, on: bool) -> None:
+        self.robot = bool(on)
+
     def shutdown(self) -> None:
         self._q.put(("quit",))
+
+    # ----- robot voice ------------------------------------------------------------------
+    @staticmethod
+    def _render(sapi, xml: str) -> np.ndarray:
+        """Say `xml` into memory with the same voice and speed; int16 mono at RENDER_RATE."""
+        import comtypes.client
+        from voice.robot import RATE_DROP, cute
+        voice = comtypes.client.CreateObject("SAPI.SpVoice")
+        voice.Voice = sapi.Voice
+        drop = min(RATE_DROP, sapi.Rate + 10)            # SAPI speed can't go below -10
+        voice.Rate = sapi.Rate - drop
+        stream = comtypes.client.CreateObject("SAPI.SpMemoryStream")
+        fmt = stream.Format
+        fmt.Type = SAFT_22K_16BIT_MONO
+        stream.Format = fmt
+        voice.AudioOutputStream = stream
+        voice.Speak(xml, _XML)
+        audio = np.frombuffer(bytes(stream.GetData()), np.int16)
+        return cute(audio, RENDER_RATE, drop=drop)
 
     # ----- the worker thread --------------------------------------------------------------
     def _run(self) -> None:
@@ -103,6 +136,8 @@ class Speaker(QObject):
         self.ready.emit(list(self.voices))
 
         speaking: int | None = None                      # id of the line being spoken
+        play_end: float | None = None                    # robot voice: when playback ends
+        import sounddevice as sd
         while True:
             try:
                 cmd = self._q.get(timeout=0.03) if speaking is not None else self._q.get()
@@ -113,6 +148,8 @@ class Speaker(QObject):
                     kind = cmd[0]
                     if kind == "quit":
                         sapi.Speak("", _ASYNC | _PURGE)
+                        if play_end is not None:
+                            sd.stop()
                         break
                     if kind == "config":
                         _, voice_id, rate = cmd
@@ -122,18 +159,38 @@ class Speaker(QObject):
                             engine.setProperty("rate", int(rate))
                     elif kind in ("say", "stop"):
                         if speaking is not None:
-                            sapi.Speak("", _ASYNC | _PURGE)
+                            if play_end is not None:
+                                sd.stop()
+                                play_end = None
+                            else:
+                                sapi.Speak("", _ASYNC | _PURGE)
                             self.finished.emit(speaking)
                             speaking = None
                         if kind == "say":
                             _, text, sid = cmd
                             xml = f'<pitch absmiddle="{PITCH}">{html.escape(text, quote=False)}</pitch>'
-                            sapi.Speak(xml, _ASYNC | _PURGE | _XML)
+                            audio = None
+                            if self.robot:
+                                try:
+                                    audio = self._render(sapi, xml)
+                                except Exception as e:
+                                    print(f"Bofrot: robot voice failed, using the plain one ({e})")
+                            if audio is not None and audio.size:
+                                sd.play(audio, RENDER_RATE)
+                                play_end = time.monotonic() + audio.size / RENDER_RATE + 0.1
+                            else:
+                                sapi.Speak(xml, _ASYNC | _PURGE | _XML)
                             speaking = sid
                             self.started.emit(sid)
                 if speaking is not None:
-                    pythoncom.PumpWaitingMessages()
-                    if sapi.Status.RunningState == _DONE:
+                    if play_end is not None:
+                        done = time.monotonic() >= play_end
+                        if done:
+                            play_end = None
+                    else:
+                        pythoncom.PumpWaitingMessages()
+                        done = sapi.Status.RunningState == _DONE
+                    if done:
                         self.finished.emit(speaking)
                         speaking = None
             except Exception as e:                       # keep the voice thread alive

@@ -44,9 +44,16 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.action("listen for hey bofrot"), "wake:on")
         self.assertEqual(self.action("stop listening"), "wake:off")
 
+    def test_robot_voice(self):
+        self.assertEqual(self.action("robot voice on"), "robot:on")
+        self.assertEqual(self.action("Talk like a robot"), "robot:on")
+        self.assertEqual(self.action("use your normal voice"), "robot:off")
+        self.assertEqual(self.action("robot voice off"), "robot:off")
+
     def test_lines_exist_in_both_modes(self):
         from brain.lines import LINES
-        for key in ("voice_on", "voice_off", "voice_changed", "wake_yes", "heard_nothing", "voice_privacy"):
+        for key in ("voice_on", "voice_off", "voice_changed", "wake_yes", "heard_nothing", "voice_privacy",
+                    "robot_on", "robot_off"):
             self.assertIn("chill", LINES[key])
             self.assertIn("sass", LINES[key])
 

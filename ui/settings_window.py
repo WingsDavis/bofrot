@@ -176,6 +176,11 @@ class SettingsWindow(QDialog):
         rate.currentIndexChanged.connect(lambda _i: voice.set_rate(rate.currentData()))
         form.addRow("Speed:", rate)
 
+        robot = QCheckBox("Cute robot voice (small and high)")
+        robot.setChecked(bool(s.get("robot_voice")))
+        robot.toggled.connect(voice.set_robot)
+        form.addRow("Robot voice:", robot)
+
         wake = QCheckBox("Listen for “Hey Bofrot”")
         wake.setChecked(bool(s.get("wake_word")))
         wake.toggled.connect(voice.set_wake)

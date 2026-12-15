@@ -30,7 +30,7 @@ or say "Hey Bofrot". With an AI key he can chat about anything.
 - Python 3.11 or newer
 - About 430 MB of free disk space for the dependencies (PySide6-Essentials, pyttsx3, WinRT speech)
 - A microphone, if you want to talk to him
-- Only for the art tools in `tools/`: numpy, and ffmpeg for the clip tools
+- Only for the clip tools in `tools/`: ffmpeg
 
 ## Setup
 
@@ -89,8 +89,10 @@ Use `pythonw main.py` to run without a console window.
 
 ### Voice
 
-He reads every bubble out loud while it types (Windows' built-in voices, through pyttsx3),
-and his mouth keeps moving exactly as long as he's speaking. A new line cuts off the old
+He reads every bubble out loud while it types, in a small, high, friendly robot voice:
+a Windows voice (through pyttsx3) that's spoken slower, sped back up and given a soft
+toy-like ring. Switch it to the plain Windows voice in Settings > Voice or by saying "use
+your normal voice". His mouth keeps moving exactly as long as he's speaking. A new line cuts off the old
 one; clicking the bubble stops him.
 
 **Talking to him:**
@@ -100,18 +102,20 @@ one; clicking the bubble stops him.
 - **Click the mic** in the chat box: he listens until you pause.
 - **"Hey Bofrot"** (on by default; switch it off in the right-click menu under Voice, or say
   "stop listening"). He also accepts close mishearings like "hey bow frot" and
-  "hey bofrat". He dings, says "Yes?", and then you say what you want.
+  "hey bofrat". He dings, says "Yes?" out loud, and then you say what you want.
 - **Conversation mode** (on by default): after he answers something you said, he keeps
   listening for a few seconds, so you can just reply without "Hey Bofrot" or a key. Go
   quiet, click him or start typing and the conversation ends. Say "bye", "that's all" or
   "never mind" to end it out loud; that doesn't close him (say "quit" for that).
 - While listening he shows the listening pose, with a glowing antenna and sound waves.
 
-Understanding free speech uses Windows' speech recognition, which needs **Settings >
-Privacy & security > Speech > Online speech recognition** switched on. That setting
-sends your speech to Microsoft to turn it into text. The first time you talk to him with
-it off, he tells you and opens that page. The "Hey Bofrot" wake word uses a small offline
-word list and works without it.
+**How he hears you:** with a Groq key (the same one as the AI brain), he records the mic
+himself and sends just what you said to Groq's Whisper speech-to-text. It's fast and
+accurate, and nothing is saved. The mic stays open for 45 seconds after each use so
+replies start instantly, but audio is only looked at while he's listening. Without a key
+he uses Windows' speech recognition, which needs **Settings > Privacy & security >
+Speech > Online speech recognition** switched on (that sends your speech to Microsoft).
+The "Hey Bofrot" wake word always uses a small offline Windows word list.
 
 | Try | He... |
 |---|---|
@@ -121,6 +125,7 @@ word list and works without it.
 | `change your voice`, `use Zira`, `what voices do you have` | switches between the Windows voices installed |
 | `listen for hey Bofrot`, `stop listening` | turns the wake word on or off |
 | `conversation mode off`, `keep listening` | turns conversation mode off or on |
+| `use your normal voice`, `robot voice on` | switches the cute robot voice off or on |
 
 The right-click menu has a **Voice** submenu with the same options. More voices can be
 added in Windows under Settings > Time & language > Speech.
@@ -344,7 +349,8 @@ features/          calculator, time/date parser, saved lists (reminders, notes, 
 data/              JSON storage, settings, memory
 tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI, mood,
                    stats, startup)
-voice/             text to speech (tts), speech recognition (listener), and the glue
+voice/             text to speech (tts), cute robot filter (robot), Whisper hearing
+                   (whisper), Windows speech recognition (listener), and the glue
                    (controller: push-to-talk, wake word, voice commands)
 assets/references/ character reference sheets
 assets/sprites/    Bofrot cut out of the sheets (generated)

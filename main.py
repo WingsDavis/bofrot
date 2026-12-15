@@ -1,7 +1,11 @@
 """Bofrot: a desktop buddy for Windows. Run with `python main.py`."""
 from __future__ import annotations
 
+import os
 import sys
+
+# numpy only does small audio jobs here: one maths thread saves memory.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 from PySide6.QtCore import QLockFile
 from PySide6.QtWidgets import QApplication

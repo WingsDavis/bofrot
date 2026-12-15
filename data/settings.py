@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "nudges": {"water": 60, "stretch": 60},   # minutes between nudges; 0 or less = off
     "voice_out": True,        # read every bubble aloud
     "voice_id": None,         # a SAPI voice id; None = Windows' default voice
+    "robot_voice": True,      # robot filter over the Windows voice
     "voice_rate": 185,        # words per minute
     "wake_word": True,        # listen all the time (offline) for "Hey Bofrot"
     "conversation": True,     # after answering something you said, keep listening for a reply
