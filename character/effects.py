@@ -1024,6 +1024,34 @@ class Keyboard(Effect):
             _arm(p, [at.body(side * 62, -64), at.body(side * 70, -34), at.body(side * 34, -26 - lift)])
 
 
+class Shh(Effect):
+    """A finger to his lips, and a little "shh" (v2: meeting mode)."""
+    lifetime = 3.6
+    loop = False
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        from character import rig as R
+        up = min(1.0, t / 0.3) if t < self.lifetime - 0.4 else max(0.0, (self.lifetime - t) / 0.4)
+        mouth = at.head(R.FACE_X, R.MOUTH_Y)
+        rest = at.body(40, -40)
+        hand = QPointF(rest.x() + (mouth.x() - rest.x()) * up, rest.y() + (mouth.y() + 6 - rest.y()) * up)
+        _arm(p, [at.body(58, -58), at.body(78, -70 - 20 * up), hand])
+        if up > 0.6:                                         # the finger, straight up across his mouth
+            p.setPen(QPen(C.OUTLINE, 3.0))
+            p.setBrush(C.BODY)
+            p.drawRoundedRect(QRectF(hand.x() - 4.5, hand.y() - 26, 9, 22), 4.5, 4.5)
+            base = p.opacity()
+            p.setOpacity(base * min(1.0, (up - 0.6) * 2.5))
+            f = QFont("Segoe UI", 12)
+            f.setItalic(True)
+            f.setWeight(QFont.Weight.DemiBold)
+            p.setFont(f)
+            p.setPen(QColor(120, 112, 104))
+            p.drawText(at.head(R.FACE_X - 96, -150), "shh...")
+            p.setOpacity(base)
+        p.setPen(Qt.PenStyle.NoPen)
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -1056,6 +1084,7 @@ class EffectLayer:
             "climb_arms": ClimbArms,
             "dream": Dream,
             "crack": Crack,
+            "shh": Shh,
             "keyboard": Keyboard,
             "rps_rock": RpsRock,
             "rps_paper": RpsPaper,

@@ -170,6 +170,11 @@ class SettingsWindow(QDialog):
         tidy_box.toggled.connect(lambda on: s.set("tidy_offers", on))
         form.addRow("Desktop:", tidy_box)
 
+        mm = QCheckBox("Meeting mode: go quiet while I'm on a call (another app using the mic)")
+        mm.setChecked(bool(s.get("meeting_mode")))
+        mm.toggled.connect(lambda on: s.set("meeting_mode", on))
+        form.addRow("Calls:", mm)
+
         gn = QCheckBox("Git nag: remind me if I haven't committed in 2 hours")
         gn.setChecked(bool(s.get("git_nag")))
         gn.toggled.connect(lambda on: s.set("git_nag", on))

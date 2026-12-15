@@ -21,6 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "voice_id": None,         # a SAPI voice id; None = Windows' default voice
     "walk_around": True,      # stage 13: wanders and plays along the floor
     "time_of_day": True,      # v2: morning hello, lunch reminder, late-night nagging
+    "meeting_mode": True,     # v2: goes quiet while another app uses the microphone (a call)
     "git_nag": True,          # v2: remind me to commit (repos you're working in, read-only git)
     "morning_briefing": True, # v2: after good morning, what's on today
     "music_dance": True,      # v2: dances while music plays (watches the Windows media session)

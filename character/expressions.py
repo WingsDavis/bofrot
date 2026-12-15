@@ -85,6 +85,8 @@ _LIST = [
     # v2: typing race: eyes down on the keys, tongue-out concentration, a keyboard to hammer.
     Expression("typing", face="squint", mouth="o", body={"head_dy": 4, "look_y": 0.6},
                effects=("keyboard",)),
+    # v2: meeting mode: finger to his lips, eyes soft.
+    Expression("shh", face="squint", mouth="o", body={"head_dy": 2}, effects=("shh",)),
     Expression("tired", face="tired",
                body={"head_dy": 5, "squash": -0.05, "head_tilt": 6},
                effects=("sweat",), breath=1.5),

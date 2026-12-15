@@ -613,6 +613,14 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "meeting_start": {
+        "chill": ["Shh... you're on a call in {app}. I'll be quiet!", "Ooh, a call! I'll be super quiet."],
+        "sass": ["A call in {app}? Fine. Not a peep from me.", "Shh. I'm a very serious robot now."],
+    },
+    "meeting_over": {
+        "chill": ["Call's over! That was {minutes} minutes. How did it go?", "Done! {minutes} minutes of talking. Water break?"],
+        "sass": ["{minutes} minutes. Could've been an email.", "Finally! {minutes} minutes of me being silent. A record."],
+    },
     "git_nag": {
         "chill": ["Psst! No commit in {repo} for {hours} hours, and {files}. Maybe save your work?",
                   "{files} in {repo} and nothing committed for {hours} hours. Commit time?"],

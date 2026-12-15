@@ -215,6 +215,8 @@ class BofrotApp:
         self.media = Media()                             # v2: music control, dancing to music
         self.media.answered.connect(self._media_answer)
         self._dance = DanceTimer()
+        from features.meeting import MeetingWatch
+        self.meeting = MeetingWatch()                    # v2: quiet while you're on a call
         from features.gitnag import CHECK_S, GitNag
         self.gitnag = GitNag()                           # v2: "you haven't committed in 2 hours"
         self.gitnag.nag.connect(self._git_nag)
@@ -315,6 +317,8 @@ class BofrotApp:
         """
         if not text:
             return
+        if getattr(self, "meeting", None) is not None and self.meeting.active:
+            speak = False                                # on a call: the bubble only, never out loud
         if not self.pet.isVisible():
             self.toggle_visible()
         self.life.before_talking()
@@ -675,7 +679,7 @@ class BofrotApp:
     def _free_to_react(self) -> bool:
         """For the PC reactions that can wait: on, visible, awake, not focusing, not busy."""
         return bool(self.settings.get("pc_reactions") and self.pet.isVisible() and self.life.state == "awake"
-                    and not self.features.pomodoro.focusing and not self.life.busy()
+                    and not self.quiet and not self.life.busy()
                     and user_idle_seconds() < 60)
 
     def leave_note(self, gone: float) -> None:
@@ -715,13 +719,13 @@ class BofrotApp:
                 self.say(pick("download_start", mode, name=name), "excited", hold=2.5)
         else:
             a.effects.drop("box", a.now())
-            if self.pet.isVisible() and self.life.state == "awake" and not self.features.pomodoro.focusing:
+            if self.pet.isVisible() and self.life.state == "awake" and not self.quiet:
                 self.say(pick("download_done", mode, name=name), "happy", hold=3.0)
                 a.hop(28)
 
     def _bin_emptied(self, count: int) -> None:
         """You emptied the Recycle Bin: he waves the files goodbye (v2)."""
-        if not self.pet.isVisible() or self.life.state != "awake" or self.features.pomodoro.focusing:
+        if not self.pet.isVisible() or self.life.state != "awake" or self.quiet:
             return
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
         files = "1 file" if count == 1 else f"{count} files"
@@ -740,7 +744,7 @@ class BofrotApp:
     def _usb_in(self, drive: str, label: str) -> None:
         """A USB stick went in: "Ooh, what's this?" (v2)."""
         if (not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.state == "sulking"
-                or self.features.pomodoro.focusing):
+                or self.quiet):
             return
         if self.life.state == "asleep":
             self.life.wake(startled=True)
@@ -759,7 +763,7 @@ class BofrotApp:
     def _net_event(self, event: str) -> None:
         """Wi-Fi dropped: his antenna droops and he hunts for a signal. Back: relief (v2)."""
         if (not self.settings.get("pc_reactions") or not self.pet.isVisible() or self.life.state != "awake"
-                or self.features.pomodoro.focusing or (event == "lost" and self.life.busy())):
+                or self.quiet or (event == "lost" and self.life.busy())):
             return
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
         if event == "lost":
@@ -804,6 +808,7 @@ class BofrotApp:
         self.animator.pose.bars = tuple(bars)
 
     def _check_stats(self) -> None:
+        self._check_meeting()
         self._check_music()
         gone = self.away_watch.update(user_idle_seconds())
         if gone and self.settings.get("away_notes"):
@@ -861,7 +866,7 @@ class BofrotApp:
                 (plug == "unplugged" and self.settings.get("unplugged_mode"))
                 or (plug == "plugged" and (self.settings.get("unplugged_mode") or self.settings.get("pc_reactions")))):
             self._plug_event(plug, name, mode, s.battery.percent if s.battery else 100)
-        elif cpu == "hot" and not self.features.pomodoro.focusing:
+        elif cpu == "hot" and not self.quiet:
             now = time.monotonic()
             if now - self._hot_said_at > HOT_LINE_GAP and not self.life.busy() and self.life.state == "awake":
                 self._hot_said_at = now
@@ -882,6 +887,8 @@ class BofrotApp:
         pomo = self.features.pomodoro
         if not self.pet.isVisible():
             nudges.done(kind, now)                         # hidden: skip this one
+        elif self.meeting.active:
+            nudges.postpone(kind, now, 5)                  # on a call: try again after it
         elif pomo.focusing:
             # He sits quietly during focus: save it for the break.
             nudges.postpone(kind, now, pomo.remaining(now) / 60 + 0.5)
@@ -962,7 +969,7 @@ class BofrotApp:
         """In the evening, once: he writes today's entry and holds it up for you."""
         if not self.settings.get("diary") or not self.diary.due() or not self.pet.isVisible():
             return
-        if (self.features.pomodoro.focusing or user_idle_seconds() > 60 or self.life.state != "awake"
+        if (self.quiet or user_idle_seconds() > 60 or self.life.state != "awake"
                 or self.life.busy() or self.bubble.isVisible() or self.chat.isVisible()):
             return
         self.diary.write(self.settings.get("mode"), self.memory.name or "friend")
@@ -994,9 +1001,51 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- meeting mode (v2) -------------------------------------------------------
+    @property
+    def quiet(self) -> bool:
+        """Focusing or on a call: no unasked-for talking, nudges, wandering or chaos."""
+        meeting = getattr(self, "meeting", None)         # made partway through start-up
+        return self.features.pomodoro.focusing or (meeting is not None and meeting.active)
+
+    def _check_meeting(self) -> None:
+        from features.meeting import mic_users
+        if not self.settings.get("meeting_mode"):
+            if self.meeting.active:
+                self.meeting.active = False
+                self._meeting_over(0)
+            return
+        event = self.meeting.update(mic_users(), time.monotonic())
+        if event == "start":
+            self._meeting_started()
+        elif event == "end":
+            self._meeting_over(self.meeting.minutes(time.monotonic()))
+
+    def _meeting_started(self) -> None:
+        self.walker.stop()
+        self.peeker.cancel()
+        self.friend.cancel()
+        self._off_wall()
+        self.voice.end_conversation()
+        self.voice.stop()
+        self.life.refresh_base()
+        if self.pet.isVisible() and self.life.state == "awake":
+            mode, name = self.settings.get("mode"), self.memory.name or "friend"
+            self.animator.express("shh", hold=3.5)
+            self.say(pick("meeting_start", mode, name=name, app=self.meeting.app), "shh", hold=3.0,
+                     speak=False, lead="shh", lead_ms=900)
+
+    def _meeting_over(self, minutes: int) -> None:
+        self.life.refresh_base()
+        if minutes >= 3 and self.pet.isVisible() and self.life.state == "awake":
+            mode, name = self.settings.get("mode"), self.memory.name or "friend"
+            self.say(pick("meeting_over", mode, name=name, minutes=str(minutes)), "happy", hold=3.5)
+            self.animator.hop(24)
+            self.diary.note("calls")
+
     # ----- git nag (v2) ------------------------------------------------------------
     def _git_nag(self, repo: str, changed: int, hours: float) -> None:
-        if (not self.pet.isVisible() or self.life.state != "awake" or self.features.pomodoro.focusing
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.quiet
                 or self.playing or self._stepped_aside):
             return
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
@@ -1035,7 +1084,7 @@ class BofrotApp:
         if not self._dance.update(bool(playing), time.monotonic()):
             return
         if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy() or self.playing
-                or self.features.pomodoro.focusing or self.climber.off_floor or self.percher.active
+                or self.quiet or self.climber.off_floor or self.percher.active
                 or self.friend.active or self._stepped_aside):
             return
         dur = groove(self.animator)
@@ -1049,7 +1098,7 @@ class BofrotApp:
         if not self.friend.due(time.time()):
             return
         if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy() or self.playing
-                or self.features.pomodoro.focusing or user_idle_seconds() > 60 or self.climber.off_floor
+                or self.quiet or user_idle_seconds() > 60 or self.climber.off_floor
                 or self.percher.active or self._stepped_aside):
             return
         self.friend.visit()
@@ -1185,7 +1234,7 @@ class BofrotApp:
         turned = self.weather.update(reading)
         if not turned or not self.pet.isVisible() or self.life.state != "awake" or self.life.busy():
             return
-        if self.features.pomodoro.focusing or user_idle_seconds() > 60:
+        if self.quiet or user_idle_seconds() > 60:
             return
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
         temp = f"{round(self.weather.temp)}°C"
@@ -1225,7 +1274,7 @@ class BofrotApp:
         if due is None:
             return
         if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy()
-                or self.features.pomodoro.focusing or user_idle_seconds() > 60):
+                or self.quiet or user_idle_seconds() > 60):
             return
         self.settings.set("age_celebrated", self.age.celebrate(due))
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
@@ -1242,7 +1291,7 @@ class BofrotApp:
             return
         if self.settings.get("birthday_partied") == today.year:
             return
-        if (not self.pet.isVisible() or self.life.busy() or self.features.pomodoro.focusing
+        if (not self.pet.isVisible() or self.life.busy() or self.quiet
                 or user_idle_seconds() > 60):
             return
         if self.life.state == "asleep":
@@ -1279,7 +1328,7 @@ class BofrotApp:
         if time.time() - last < 7 * 24 * 3600:
             return
         if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy()
-                or self.features.pomodoro.focusing or user_idle_seconds() > 60):
+                or self.quiet or user_idle_seconds() > 60):
             return
         self.settings.set("tidy_offered_at", time.time())
         if len(tidy.loose_files(self.tidy_folder)) >= tidy.MESSY:
@@ -1495,7 +1544,7 @@ class BofrotApp:
 
     def _react_to_app(self, kind: str) -> None:
         if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy()
-                or self.features.pomodoro.focusing or user_idle_seconds() > 60):
+                or self.quiet or user_idle_seconds() > 60):
             self.window_watch.not_now()                     # busy: try again in a moment
             return
         mode, name = self.settings.get("mode"), self.memory.name or "friend"
@@ -1511,7 +1560,7 @@ class BofrotApp:
         PC (idle under a minute), he's free, and you're not in a focus session."""
         if not self.settings.get("time_of_day") or not self.pet.isVisible():
             return
-        if (self.features.pomodoro.focusing or user_idle_seconds() > 60 or self.life.state != "awake"
+        if (self.quiet or user_idle_seconds() > 60 or self.life.state != "awake"
                 or self.life.busy()):
             return
         now = datetime.now()

@@ -82,7 +82,7 @@ class Life(QObject):
         if self.busy():
             self._next_antic = max(self._next_antic, now + 20)  # not straight after
             return
-        focusing = self.app.features.pomodoro.focusing
+        focusing = self.app.quiet                           # focusing, or on a call (v2)
         if idle >= SLEEP_AFTER and not focusing:
             self.sleep()
             return
@@ -153,8 +153,8 @@ class Life(QObject):
             return "tired"                                   # battery low: he looks drained
         if power == "hot":
             return "hot"                                     # fanning himself, sweating
-        if self.app.features.pomodoro.focusing:
-            return "chill"                                   # sits quietly while you focus
+        if self.app.features.pomodoro.focusing or getattr(getattr(self.app, "meeting", None), "active", False):
+            return "chill"                                   # sits quietly while you focus or are on a call
         percher = getattr(self.app, "percher", None)        # made after Life
         if percher is not None and percher.perched:
             return "chill"                                   # sitting on your window's title bar
@@ -308,7 +308,7 @@ class Life(QObject):
     def _hover_wave(self) -> None:
         now = time.monotonic()
         if (self.state != "awake" or self.busy() or now - self._last_wave < HOVER_WAVE_GAP
-                or self.app.features.pomodoro.focusing):
+                or self.app.quiet):
             return
         self._last_wave = now
         self.a.express("happy", hold=1.8)                     # the waving pose

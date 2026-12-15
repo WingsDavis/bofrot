@@ -165,6 +165,9 @@ class VoiceController(QObject):
     def _woke(self) -> None:
         if self.busy or not self.app.pet.isVisible():
             return
+        meeting = getattr(self.app, "meeting", None)
+        if meeting is not None and meeting.active:
+            return                                       # on a call: "hey Bofrot" was probably meant for someone else
         self._from_chat = False
         self._follow_up = False
         self.stop()

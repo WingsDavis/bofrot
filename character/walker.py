@@ -105,7 +105,7 @@ class Walker(QObject):
         return (not app.pet.isVisible() or bubble or chat
                 or app.card.isVisible() or app.ai_pending or app._alerting
                 or app.voice.in_conversation or app.voice.busy or self.a._dragging
-                or app.life.state != "awake" or app.features.pomodoro.focusing or app.chaos.active
+                or app.life.state != "awake" or app.quiet or app.chaos.active
                 or app.percher.active or app.peeker.active or app.climber.off_floor
                 or app.thrower.active or app.playing or app.friend.active)
 

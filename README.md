@@ -225,6 +225,13 @@ but haven't committed for 2 hours, he nudges you. He finds repos in the usual pl
 Documents, `source\repos`, `projects`...) and only reads them (`git status` and `git log`,
 every 10 minutes, in the background). Toggle "Git nag" in Settings.
 
+**Meeting mode** (v2): when another app is using your microphone for a while (Zoom, Teams,
+Meet in a browser, Discord...) he puts a finger to his lips ("shh...") and goes quiet until
+the call ends: nothing out loud, no nudges (they wait), no wandering, no chaos, and "hey
+Bofrot" is ignored. Typed questions still get a (silent) answer. Afterwards he asks how it
+went. He reads which apps are using the mic the same way Windows' privacy settings do; his
+own listening doesn't count. Toggle "Meeting mode" in Settings.
+
 Lists like tasks, notes, reminders and countdowns appear on a small card beside him. It
 hides itself after a few seconds; click it to close it sooner.
 
