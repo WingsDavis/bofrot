@@ -41,6 +41,9 @@ _HABIT_UNDO = re.compile(r"^(?:undo|i didn'?t (?:actually )?(?:do )?)\s*(.+?)(?:
 _HABIT_DONE = re.compile(r"^(?:i |just )?(?:did|done|finished|completed|went to|went|had|read|prayed|ran|worked out|"
                          r"meditated|studied|practised|practiced|drank|exercised)\b(.*?)(?: today| just now| this morning|"
                          r" this evening| tonight)?[.!]*$|^(.+?) (?:done|complete|finished)(?: today)?[.!]*$", re.I)
+_FOCUS_SCORE = re.compile(r"^(?:(?:my |the |what(?:'s| is) my )?(?:weekly )?focus (?:score|report)|weekly (?:focus )?report"
+                          r"|how (?:did i do|focused was i|productive was i) (?:this|last) week|how was my week"
+                          r"|(?:give me |show me )?my week(?:ly)? (?:in )?(?:review|report|score))[?!.]*$", re.I)
 _BRIEF = re.compile(r"^(?:(?:give me |do )?(?:my |the |a )?(?:morning |daily )?briefing|brief me|what(?:'s| is) on "
                     r"(?:for )?today|what(?:'s| is) (?:on )?my (?:day|schedule)(?: like)?(?: today)?|what do i have "
                     r"(?:on )?today|how(?:'s| does) my day look(?: like)?|plan for today|what(?:'s| is) the plan(?: today)?)[?!.]*$", re.I)
@@ -125,6 +128,7 @@ class CommandHandler:
             (lambda t: bool(_HABIT_DEL.match(t)), self._habit_del),
             (lambda t: self._habit_done_match(t) is not None, self._habit_done),
             (lambda t: self._habit_undo_match(t) is not None, self._habit_undo),
+            (lambda t: bool(_FOCUS_SCORE.match(t)), self._focus_score),
             (lambda t: bool(_BRIEF.match(t)), self._briefing),
             (lambda t: bool(_CITY_SET.match(t)), self._city_set),
             (lambda t: bool(_WEATHER_ASK.match(t)), self._weather_ask),
@@ -392,6 +396,27 @@ class CommandHandler:
         h = self._habit_undo_match(t)
         self.features.habits.undo(h, self._clock().date())
         return self._reply("habit_undone", None, habit=h["name"])
+
+    def focus_report(self, end=None) -> Reply:
+        """The focus score for the 7 days ending `end` (default today) (v2)."""
+        from features import focusreport as Fr
+        end = end or self._clock().date()
+        w = Fr.week(self.features.pomodoro.history, end)
+        if not w.sessions and not w.prev_minutes:
+            return self._reply("focus_week_none", "thinking")
+        diff = w.minutes - w.prev_minutes
+        trend = "up" if diff > 10 else "down" if diff < -10 else "same"
+        reply = self._reply(f"focus_week_{w.grade.lower()}", {"A": "celebrating", "B": "happy", "C": "content",
+                                                               "D": "thinking", "F": "grumpy"}[w.grade],
+                            score=str(w.score), time=Fr.hm(w.minutes), sessions=str(w.sessions), days=str(w.days))
+        extra = self._reply(f"focus_trend_{trend}", None, diff=Fr.hm(abs(diff))).text if w.prev_minutes else ""
+        if extra:
+            reply.text = f"{reply.text} {extra}"
+        reply.card = Fr.card(w)
+        return reply
+
+    def _focus_score(self, t: str, raw: str) -> Reply:
+        return self.focus_report()
 
     def briefing(self, morning: bool = False) -> Reply:
         """What's on today (v2). `morning`: the automatic one, after good morning."""

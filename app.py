@@ -875,6 +875,7 @@ class BofrotApp:
     # ----- nudges -------------------------------------------------------------
     def _check_nudges(self) -> None:
         self._check_birthday()
+        self._check_focus_report()
         self._check_habits()
         self._check_friend()
         self._check_age()
@@ -1002,6 +1003,28 @@ class BofrotApp:
         self.card.show_card(card)
 
     # ----- perching (v2) -------------------------------------------------------
+    # ----- weekly focus score (v2) ------------------------------------------------
+    def _check_focus_report(self) -> None:
+        """Mondays (or the first day you're around after): last week's focus score, once a week."""
+        from datetime import timedelta
+        from features import focusreport as Fr
+        if not self.settings.get("focus_report"):
+            return
+        today = datetime.now().date()
+        monday = today - timedelta(days=today.weekday())
+        week_id = monday.isoformat()
+        if self.settings.get("focus_report_week") == week_id:
+            return
+        last_sunday = monday - timedelta(days=1)
+        if not Fr.worth_reporting(self.features.pomodoro.history, last_sunday):
+            self.settings.set("focus_report_week", week_id)          # nothing to report this week
+            return
+        if (not self.pet.isVisible() or self.life.state != "awake" or self.life.busy() or self.quiet
+                or self.playing or user_idle_seconds() > 60 or datetime.now().hour < 8):
+            return
+        self.settings.set("focus_report_week", week_id)
+        self.act(self.commands.focus_report(end=last_sunday))
+
     # ----- habits (v2) ------------------------------------------------------------
     def _check_habits(self) -> None:
         """In the evening, a nudge for a habit you've kept up but haven't done today (once a day)."""

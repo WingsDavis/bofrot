@@ -16,6 +16,7 @@ FOCUS_MIN = 25
 BREAK_MIN = 5
 LONG_BREAK_MIN = 15
 ROUNDS = 4                     # focus sessions before the long break
+HISTORY_DAYS = 60              # v2: days of focus history kept (for the weekly score)
 
 IDLE, FOCUS, BREAK, LONG_BREAK = "idle", "focus", "break", "long_break"
 
@@ -38,6 +39,7 @@ class Pomodoro:
         self.total = 0
         self._today = date.today().isoformat()
         self._done_today = 0
+        self.history: dict[str, list[float]] = {}  # v2: "YYYY-MM-DD" -> [sessions, focus minutes], 60 days
         if autosave:
             self._load()
 
@@ -125,6 +127,7 @@ class Pomodoro:
             if self._today != today:
                 self._today, self._done_today = today, 0
             self._done_today += 1
+            self._log(today, self.length / 60)
             if self.round >= ROUNDS:
                 self._begin(LONG_BREAK, LONG_BREAK_MIN, now)
                 return FOCUS_DONE_LONG
@@ -136,10 +139,20 @@ class Pomodoro:
         self.stop()                                   # the long break is over
         return CYCLE_DONE
 
+    def _log(self, day: str, minutes: float) -> None:
+        sessions, total = self.history.get(day, [0, 0.0])
+        self.history[day] = [int(sessions) + 1, round(float(total) + minutes, 1)]
+        for old in sorted(self.history)[:-HISTORY_DAYS]:
+            del self.history[old]
+
     def _load(self) -> None:
         d = load_json(FILE, {})
         if not isinstance(d, dict):
             return
+        hist = d.get("history")
+        if isinstance(hist, dict):
+            self.history = {k: [int(v[0]), float(v[1])] for k, v in hist.items()
+                            if isinstance(v, list) and len(v) == 2}
         try:
             self.total = int(d.get("total", 0))
             self._today = str(d.get("today", self._today))
@@ -168,7 +181,7 @@ class Pomodoro:
             "ends": self.ends.isoformat(timespec="seconds") if self.ends else None,
             "paused_left": self.paused_left, "length": self.length, "round": self.round,
             "focus_min": self.focus_min, "total": self.total,
-            "today": self._today, "done_today": self._done_today,
+            "today": self._today, "done_today": self._done_today, "history": self.history,
         })
 
 

@@ -68,7 +68,9 @@ class Commands(unittest.TestCase):
         h.handle("track gym")
         g = f.habits.find("gym")
         g["days"] = [(TODAY - timedelta(days=i)).isoformat() for i in (1, 2, 3)]
-        self.assertIn("4 days in a row", h.handle("did gym").text)
+        text = h.handle("did gym").text                       # either streak line: both say 4 and gym
+        self.assertIn("4", text)
+        self.assertIn("gym", text)
 
     def test_other_commands_unharmed(self):
         h, f = handler()

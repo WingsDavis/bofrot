@@ -182,6 +182,7 @@ window.
 | `track gym`, `track reading`, `new habit: prayer` | starts tracking a habit |
 | `I went to the gym`, `I read today`, `gym done`, `I didn't do reading` | ticks (or unticks) today, with streaks |
 | `show my habits`, `stop tracking gym` | the last 7 days as stars; stops tracking one. In the evening he reminds you about habits you've been keeping up |
+| `focus score`, `how did I do this week?` | your focus week: time, sessions, days, best day, the change from the week before and a score out of 100 (cheered in chill mode, roasted in sass mode). Also on Mondays if you use focus sessions |
 | `brief me`, `what's on today?` | today's reminders, tasks, countdowns coming up, the weather (also said after good morning; toggle in Settings) |
 | `open downloads / documents / desktop / pictures / recycle bin` | opens the folder |
 | `open calculator / notepad / task manager / settings / terminal` | opens the Windows tool |

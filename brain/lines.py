@@ -613,6 +613,42 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "focus_week_none": {
+        "chill": ["No focus sessions this week yet. Say \"start pomodoro\" and let's do one!"],
+        "sass": ["Focus score: nothing. Zero sessions. Want to change that? \"start pomodoro\"."],
+    },
+    "focus_week_a": {
+        "chill": ["Your focus score this week: {score}! {time} of focus across {days} days. Superstar!"],
+        "sass": ["{score} out of 100. {time} of focus. Fine, you're a machine. Respect."],
+    },
+    "focus_week_b": {
+        "chill": ["Focus score: {score}! {time} over {sessions} sessions. Great week!"],
+        "sass": ["Focus score: {score}. {time} of focus. Solid. Don't let it go to your head."],
+    },
+    "focus_week_c": {
+        "chill": ["Focus score: {score}. {time} of focus this week. Nice! A bit more next week?"],
+        "sass": ["Focus score: {score}. {time}. Average. Perfectly, beautifully average."],
+    },
+    "focus_week_d": {
+        "chill": ["Focus score: {score}. {time} of focus. Every session counts! Let's try for more."],
+        "sass": ["Focus score: {score}. {time} of focus all week. My screensaver works harder."],
+    },
+    "focus_week_f": {
+        "chill": ["Focus score: {score}. Just {time} this week. That's okay, a fresh week starts now!"],
+        "sass": ["{score} out of 100. {time}. I've seen houseplants with more focus."],
+    },
+    "focus_trend_up": {
+        "chill": ["That's {diff} more than the week before!"],
+        "sass": ["{diff} more than last week. Character development."],
+    },
+    "focus_trend_down": {
+        "chill": ["{diff} less than the week before, but you've got this."],
+        "sass": ["{diff} less than last week. We're going backwards."],
+    },
+    "focus_trend_same": {
+        "chill": ["About the same as the week before. Steady!"],
+        "sass": ["Same as last week. Consistent, I'll give you that."],
+    },
     "habit_added": {
         "chill": ["Tracking {habit}! Tell me when you've done it, like \"I did {habit}\".", "New habit: {habit}! You've got this."],
         "sass": ["{habit}. Tracked. I'll be watching.", "Fine, {habit}. Don't let me down."],

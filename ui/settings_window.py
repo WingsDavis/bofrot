@@ -180,6 +180,11 @@ class SettingsWindow(QDialog):
         gn.toggled.connect(lambda on: s.set("git_nag", on))
         form.addRow("Coding:", gn)
 
+        fs = QCheckBox("Weekly focus score on Mondays (roasted in sass mode)")
+        fs.setChecked(bool(s.get("focus_report")))
+        fs.toggled.connect(lambda on: s.set("focus_report", on))
+        form.addRow("Focus:", fs)
+
         mb = QCheckBox("Morning briefing: after good morning, tell me what's on today")
         mb.setChecked(bool(s.get("morning_briefing")))
         mb.toggled.connect(lambda on: s.set("morning_briefing", on))
