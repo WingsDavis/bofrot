@@ -314,3 +314,39 @@ class DownloadWatch:
             self.active = False
             return "done"
         return None
+
+
+# ----- away from the PC ------------------------------------------------------------------------------
+
+AWAY_NOTE = 20 * 60.0         # s away before he leaves you a note
+
+
+class AwayWatch:
+    """Notices you coming back after a long time away (idle, locked or asleep):
+    returns how many seconds you were gone."""
+
+    def __init__(self, clock=time.time, away: float = AWAY_NOTE) -> None:
+        self._clock = clock
+        self._away = away
+        self._last_input: float | None = None
+
+    def update(self, idle_seconds: float) -> float | None:
+        now = self._clock()
+        last_input = now - idle_seconds
+        before, self._last_input = self._last_input, last_input
+        if before is None or idle_seconds > 5:
+            return None
+        gone = last_input - before                    # the gap between your last two touches
+        return gone if gone >= self._away else None
+
+
+def away_text(seconds: float) -> str:
+    m = int(seconds // 60)
+    if m < 60:
+        return f"{m} minutes"
+    h, m = divmod(m, 60)
+    if h >= 24:
+        d = h // 24
+        return "a whole day" if d == 1 else f"{d} days"
+    hs = "an hour" if h == 1 else f"{h} hours"
+    return f"{hs} and {m} minutes" if 10 <= m <= 50 else hs

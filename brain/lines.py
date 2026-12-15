@@ -613,6 +613,12 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    "sticky_away": {
+        "chill": ["You left me for {time}. I missed you!", "Welcome back! You were gone {time}. I kept your seat warm.",
+                  "{time} without you! I counted the pixels. All of them."],
+        "sass": ["You left me for {time}. I counted every second.", "Oh, you're back. {time}. Not that I noticed.",
+                 "{time}?! I had to entertain myself. It was tragic."],
+    },
     "download_start": {
         "chill": ["Ooh, a download! I'll carry it for you.", "Special delivery coming in! I've got it."],
         "sass": ["A download? Fine, I'll be the delivery robot.", "Heavy box. You owe me a bofrot."],

@@ -21,6 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "voice_id": None,         # a SAPI voice id; None = Windows' default voice
     "walk_around": True,      # stage 13: wanders and plays along the floor
     "time_of_day": True,      # v2: morning hello, lunch reminder, late-night nagging
+    "away_notes": True,       # v2: leaves a sticky note when you come back after a long time away
     "pc_reactions": True,     # v2: reacts to the PC (waking up, Wi-Fi, USB, downloads, volume...)
     "streaks_on": True,       # v2: focus sessions and tasks level him up and unlock tricks
     "streaks": {},            # v2: XP, streak, best streak

@@ -151,6 +151,11 @@ class SettingsWindow(QDialog):
         pc.setChecked(bool(s.get("pc_reactions")))
         pc.toggled.connect(lambda on: s.set("pc_reactions", on))
         form.addRow("My PC:", pc)
+
+        notes = QCheckBox("Leave me a sticky note when I come back after a while")
+        notes.setChecked(bool(s.get("away_notes")))
+        notes.toggled.connect(lambda on: s.set("away_notes", on))
+        form.addRow("Notes:", notes)
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 

@@ -165,6 +165,8 @@ class BofrotApp:
         self.usb_watch = pcwatch.UsbWatch()               # v2: a USB drive goes in
         self.volume_watch = pcwatch.VolumeWatch()         # v2: the volume is very loud
         self.download_watch = pcwatch.DownloadWatch()     # v2: big downloads
+        self.away_watch = pcwatch.AwayWatch()             # v2: a sticky note when you come back
+        self._note = None
         self._downloads_dir = pcwatch.downloads_folder()
         self._disk_checked = time.monotonic() - 270       # first look about 30 s after starting
         self.cpu_watch = CpuWatch(STATS_MS / 1000)
@@ -573,6 +575,31 @@ class BofrotApp:
                     and not self.features.pomodoro.focusing and not self.life.busy()
                     and user_idle_seconds() < 60)
 
+    def leave_note(self, gone: float) -> None:
+        """You were away a long time: a sticky note stuck beside him (v2)."""
+        from ui.sticky import StickyNote
+        if not self.pet.isVisible() or self.chaos.hiding:
+            return
+        if self._note is not None:
+            self._note.close()
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        text = pick("sticky_away", mode, name=name, time=pcwatch.away_text(gone))
+        note = StickyNote(text, tilt=-5.0 if self.pet.anchor().x() > 300 else 4.0)
+        a, s = self.pet.anchor(), self.pet.scale
+        screen = self.pet.screen().availableGeometry()
+        side = -1 if a.x() + 90 * s + note.width() > screen.right() else 1
+        x = a.x() + side * round(80 * s) - (note.width() if side < 0 else 0)
+        y = a.y() - round(R.CHAR_HEIGHT * s * 0.55) - note.height() // 2
+        note.move(max(screen.left(), min(x, screen.right() - note.width())),
+                  max(screen.top(), min(y, screen.bottom() - note.height())))
+        note.peeled.connect(lambda: setattr(self, "_note", None) if self._note is note else None)
+        self._note = note
+        note.show()
+        if self.life.state == "asleep":
+            self.life.wake(startled=False)
+        self.animator.express("happy", hold=2.0)
+        self.animator.hop(26)
+
     def _download_event(self, event: str) -> None:
         """A big download: he carries a little box until it's done (v2)."""
         a = self.animator
@@ -664,6 +691,9 @@ class BofrotApp:
         self.animator.pose.bars = tuple(bars)
 
     def _check_stats(self) -> None:
+        gone = self.away_watch.update(user_idle_seconds())
+        if gone and self.settings.get("away_notes"):
+            QTimer.singleShot(1500, lambda: self.leave_note(gone))
         if self.sleep_watch.update() == "woke":
             QTimer.singleShot(2500, self._woke_up)        # give Windows a moment to settle
         net = self.net_watch.update(pcwatch.online())
@@ -1118,6 +1148,8 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        if self._note is not None:
+            self._note.close()
         self.diary.flush()
         self.chaos.cancel()
         self._off_perch()

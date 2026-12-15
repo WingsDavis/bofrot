@@ -345,6 +345,12 @@ When he's peckish he drops hints; when he's hungry he asks for food and his mood
 sours until you feed him. "Are you hungry?" tells you his hunger, and so does the menu
 item. Switch it off in **Settings > General > Hunger**.
 
+### Living on your desktop
+
+- **Sticky notes:** come back after 20 minutes or more away (idle, locked or asleep) and
+  he's left you a sticky note ("You left me for 3 hours. I missed you!"). Click it to peel
+  it off. Switch off in **Settings > General > Notes**.
+
 ### Reacting to your PC
 
 He notices what your PC is doing:

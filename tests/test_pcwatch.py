@@ -110,15 +110,41 @@ class Downloads(unittest.TestCase):
         self.assertEqual(W.downloading(None), 0)
 
 
+class Away(unittest.TestCase):
+    def test_coming_back(self):
+        t = [10_000.0]
+        w = W.AwayWatch(clock=lambda: t[0], away=1200)
+        self.assertIsNone(w.update(1.0))
+        t[0] += 600
+        self.assertIsNone(w.update(599.0))                 # still away
+        t[0] += 3000
+        self.assertEqual(round(w.update(1.0)), 3598)       # back after an hour
+        t[0] += 5
+        self.assertIsNone(w.update(1.0))
+
+    def test_short_break(self):
+        t = [0.0]
+        w = W.AwayWatch(clock=lambda: t[0], away=1200)
+        w.update(0.0)
+        t[0] += 300
+        self.assertIsNone(w.update(0.5))
+
+    def test_text(self):
+        self.assertEqual(W.away_text(25 * 60), "25 minutes")
+        self.assertEqual(W.away_text(3 * 3600 + 120), "3 hours")
+        self.assertEqual(W.away_text(3600 + 30 * 60), "an hour and 30 minutes")
+        self.assertEqual(W.away_text(30 * 3600), "a whole day")
+
+
 class Lines(unittest.TestCase):
     KEYS = ["woke_morning", "woke_up", "wifi_lost", "wifi_back", "disk_low", "usb_in", "too_loud",
-            "download_start", "download_done"]
+            "download_start", "download_done", "sticky_away"]
 
     def test_lines(self):
         from brain.lines import pick
         for key in self.KEYS:
             for mode in ("chill", "sass"):
-                self.assertTrue(pick(key, mode, name="Sam", drive="E:", label="USB", percent="80", free="2.5 GB"), key)
+                self.assertTrue(pick(key, mode, name="Sam", drive="E:", label="USB", percent="80", free="2.5 GB", time="3 hours"), key)
 
 
 if __name__ == "__main__":
