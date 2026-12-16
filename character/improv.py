@@ -263,7 +263,7 @@ STYLES: dict[str, tuple[dict[str, float], tuple[str, ...]]] = {
     "sly": ({"sneak": 5, "look": 4, "crouch": 3, "wait": 3, "lean": 2, "double take": 1, "wiggle": 1},
             ("smug", "shh", "smug")),
     "restless": ({"stomp": 4, "look": 3, "sway": 2, "bounce": 2, "stretch": 2, "lean": 2, "shake": 1},
-                 ("grumpy", "tired", "content")),
+                 ("grumpy", "content")),
     "lazy": ({"stretch": 4, "droop": 4, "sway": 2, "look up": 2, "wait": 3, "tilt": 2}, ("tired", "content")),
     "jumpy": ({"flinch": 4, "double take": 4, "look": 3, "shiver": 3, "crouch": 2, "wait": 1},
               ("surprised", "content")),

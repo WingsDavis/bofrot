@@ -466,5 +466,24 @@
         "ry": 18.0
       }
     ]
+  },
+  "sitting": {
+    "size": [
+      243,
+      271
+    ],
+    "feet": [
+      132.7782894736842,
+      266.0
+    ],
+    "sheet": "Cute AI Buddy Pose Sticker Sheet.png",
+    "height": 262.0,
+    "visor": {
+      "cx": 140.56304743017682,
+      "cy": 137.4627334324905,
+      "hw": 76.0,
+      "hh": 50.5
+    },
+    "faceless": true
   }
 }

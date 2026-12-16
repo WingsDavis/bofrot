@@ -214,10 +214,10 @@ class BofrotRenderer:
         base = p.transform()
         body_t = self.body_transform(pose)
         head_t = self.head_transform(pose, body_t)
-        if not pose.sprite:
+        if not pose.sprite or S.META[pose.sprite].get("faceless"):
             p.setTransform(head_t * base)
             faces.paint_face(p, pose)
-            if pose.glow > 0.01:
+            if not pose.sprite and pose.glow > 0.01:
                 self._paint_glow(p, pose)
         p.setTransform(base)
         if effects:
