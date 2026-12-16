@@ -9,6 +9,7 @@ Every so often (more often when he's happy) he gets up and does something:
   hi         walk over to under your mouse pointer and wave
   zoomies    run to one side, turn, run back, hop (only when he's very happy)
   moonwalk   glide backwards, looking pleased with himself
+  wander     most of the time: an outing he makes up as he goes
 
 The "floor" is the line he's standing on: normally the bottom of the screen
 (above the taskbar). If you've put him somewhere else he walks along there.
@@ -23,12 +24,12 @@ from __future__ import annotations
 import math
 import random
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from PySide6.QtCore import QObject, QPoint, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication
 
-from character import antics
+from character import antics, improv
 
 if TYPE_CHECKING:
     from app import BofrotApp
@@ -50,6 +51,7 @@ WEIGHTS = {
     "low":    {"stroll": 3, "edge": 1},
     "grumpy": {"stroll": 1},
 }
+MAKE_IT_UP = 0.65                   # how often he invents an outing instead of doing a known one
 MOOD_SPEED = {"great": 1.15, "good": 1.0, "okay": 0.95, "low": 0.75, "grumpy": 0.7}
 
 
@@ -79,6 +81,7 @@ class Walker(QObject):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
         self.next_at = time.monotonic() + self.rng.uniform(25, 50)
+        self.frozen: Callable[[], bool] | None = None      # while this is true he stands still (sneaking)
         self._chatty = False                  # asked to go: his reply bubble may come along
 
     # ----- state ---------------------------------------------------------------------
@@ -95,7 +98,8 @@ class Walker(QObject):
 
     def schedule(self, level: str) -> None:
         lo, hi = GAPS.get(level, GAPS["okay"])
-        self.next_at = time.monotonic() + self.rng.uniform(lo, hi)
+        # Not clockwork: sometimes twice in a row, sometimes not for ages.
+        self.next_at = time.monotonic() + self.rng.uniform(lo, hi) * self.rng.lognormvariate(0, .55)
 
     def _interrupted(self) -> bool:
         app = self.app
@@ -130,6 +134,9 @@ class Walker(QObject):
             self.stop()
         self._chatty = chatty
         level = self.app.life.mood.level
+        self.frozen = None
+        if routine is None and self.rng.random() < MAKE_IT_UP:
+            routine = "wander"                             # no plan: he makes one up
         routine = routine or pick(level, self.rng, self._last_routine)
         self._last_routine = routine
         self.routine = routine
@@ -143,14 +150,15 @@ class Walker(QObject):
         self._next_step()
         return routine
 
-    def go_to(self, x: float, then=None) -> None:
+    def go_to(self, x: float, then=None, speed: float = 1.25) -> None:
         """Walk to `x` on his floor (whether or not wandering is on), then call `then`."""
         if self.walking:
             self.stop(face_front=False)
         lo, hi = self._limits()
         self._chatty = False
+        self.frozen = None
         self.routine = "go_to"
-        self.steps = [("walk", min(hi, max(lo, x)), 1.25, False), ("face", 1)]
+        self.steps = [("walk", min(hi, max(lo, x)), speed, False), ("face", 1)]
         if then is not None:
             self.steps.append(("call", then))
         self.current = None
@@ -164,6 +172,7 @@ class Walker(QObject):
         """Stop where he is (something needs him)."""
         if not self.walking:
             return
+        self.frozen = None
         self._timer.stop()
         self.steps, self.current, self.routine = [], None, ""
         self.a.end_walk()
@@ -173,6 +182,7 @@ class Walker(QObject):
         self.schedule(self.app.life.mood.level)
 
     def _finish(self) -> None:
+        self.frozen = None
         self._timer.stop()
         self.steps, self.current, self.routine = [], None, ""
         self.a.end_walk()
@@ -195,6 +205,49 @@ class Walker(QObject):
             if abs(t - x) >= min_d:
                 return t
         return lo if x - lo > hi - x else hi
+
+    def _plan_wander(self, speed: float) -> list[tuple]:
+        """Made up on the spot: bits of walking, changes of mind, odd little moments."""
+        rng, (lo, hi) = self.rng, self._limits()
+        level = self.app.life.mood.level
+        traits = self.app.mind.traits
+        lively = level in ("great", "good", "okay")
+        x, plan = self._x, []
+
+        def improvise() -> None:
+            plan.append(("face", 1))
+            plan.append(("improv", improv.improvise(traits, level, rng)))
+
+        for _ in range(rng.randint(1, 4 if lively else 2)):
+            pace = speed * min(2.4, max(.5, rng.gauss(.7 + .6 * traits["energy"], .3)))
+            target = min(hi, max(lo, x + rng.choice((-1, 1)) * rng.uniform(.08, .45) * (hi - lo)))
+            if abs(target - x) < self._body() * .6:        # up against a wall: the other way then
+                target = min(hi, max(lo, x + (1 if x - lo < hi - x else -1) * rng.uniform(.15, .4) * (hi - lo)))
+            roll = rng.random()
+            if roll < .22:                                 # sets off... no, the other way
+                plan += [("walk", x + (target - x) * rng.uniform(.2, .5), pace, False),
+                         ("pause", rng.uniform(.3, 1.0))]
+                target = min(hi, max(lo, x - (target - x) * rng.uniform(.4, 1)))
+                plan.append(("walk", target, pace * rng.uniform(.8, 1.4), False))
+            elif roll < .38 and lively:                    # hops part of the way
+                d = 1 if target > x else -1
+                for _hop in range(rng.randint(1, 4)):
+                    x = min(hi, max(lo, x + d * self._body() * rng.uniform(.35, .7)))
+                    plan.append(("hop", x))
+                target = x
+            elif roll < .5 and lively and traits["mischief"] > .4:    # a dash, then strolls off innocently
+                plan += [("walk", x + (target - x) * .7, 2.3 * speed, False), ("pause", .5),
+                         ("walk", target, .6 * speed, False)]
+            elif roll < .57 and lively:
+                plan.append(("walk", target, .7 * speed, True))        # backwards, because why not
+            else:
+                plan.append(("walk", target, pace, False))
+            x = target
+            if rng.random() < .55:
+                improvise()
+            elif rng.random() < .6:
+                plan.append(("pause", rng.uniform(.2, 1.8)))
+        return plan + [("pause", .2), ("face", 1)]
 
     def _plan_stroll(self, speed: float) -> list[tuple]:
         lo, hi = self._limits()
@@ -281,6 +334,9 @@ class Walker(QObject):
             self.a.end_walk()
             took = antics.ANTICS[step[1]](self.a)
             self.current = ("pause", took)
+        elif kind == "improv":
+            self.a.end_walk()
+            self.current = ("pause", improv.perform(self.a, step[1]))
         elif kind == "trip":
             self.a.end_walk()
             self.a.squish(1.6)
@@ -305,6 +361,9 @@ class Walker(QObject):
             self._next_step()
             return
         kind, elapsed = step[0], now - self._step_start
+        if kind == "walk" and self.frozen is not None and self.frozen():
+            self.a.end_walk()
+            return
         if kind == "walk":
             _, target, speed, _back = step
             px = SPEED * speed * self.app.pet.scale * dt

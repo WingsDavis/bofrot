@@ -48,6 +48,10 @@ DEFAULTS: dict[str, Any] = {
     "hide_fullscreen": True,  # v2: steps aside while a game or video fills the screen
     "hunger_on": True,        # v2: gets hungry and asks for a bofrot
     "hunger": {},             # v2: when he was last fed
+    "free_will": True,        # v2: with an AI key, writes his own lines and has thoughts of his own
+    "free_will_used": None,   # v2: [date, background AI requests today]
+    "free_will_sees_app": False,   # v2: his thoughts may know what sort of app you're in (sent to the AI)
+    "mischief": True,         # v2: small harmless pranks
     "chaos_mode": False,      # v2: random silliness (dancing, fake errors, hide and seek)
     "unplugged_mode": True,   # v2: shouts when the charger is pulled, then saves power on battery
     "daytime": {},            # v2: which time-of-day lines have fired (so restarts don't repeat)

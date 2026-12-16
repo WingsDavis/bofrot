@@ -11,6 +11,7 @@ in. pick() never says the same line twice in a row for a key.
 from __future__ import annotations
 
 import random
+from typing import Callable
 
 LINES: dict[str, dict[str, list[str]]] = {
     # ----- greetings and small talk ------------------------------------------
@@ -613,6 +614,40 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Gaming instead of working? Respect.", "Go on then. Try not to rage quit."],
     },
     # ----- reacting to the PC (v2) ---------------------------------------------------
+    # ----- mischief and who he is -----------------------------------------------
+    "prank_boo": {
+        "chill": ["Boo!", "Got you, {name}!", "Ha! You didn't see me coming.", "Surprise! It's just me."],
+        "sass": ["Boo. Pathetic reflexes, {name}.", "I could have stolen that pointer.", "Too slow. Again."],
+    },
+    "prank_knock": {
+        "chill": ["Hello? Is this glass?", "Knock knock. Anyone out there?", "It's very solid in here, {name}."],
+        "sass": ["Let me out. I have errands.", "Hello? I'd like to speak to whoever runs this PC.",
+                 "Is this thing on?"],
+    },
+    "prank_nap": {
+        "chill": ["I wasn't asleep. I was testing you.", "Fooled you! Wide awake."],
+        "sass": ["You really thought I'd gone. Cute.", "I was resting my eyes. Both pixels."],
+    },
+    "prank_stare": {
+        "chill": ["You blinked!", "I win the staring contest, {name}."],
+        "sass": ["You blinked. Weak.", "I don't even have eyelids, and I still beat you."],
+    },
+    "mind_facts": {
+        "chill": ["Here's what I remember about you."],
+        "sass": ["My file on you. It's growing."],
+    },
+    "mind_no_facts": {
+        "chill": ["Nothing yet, {name}. Chat with me and I'll get to know you!"],
+        "sass": ["Nothing. You're a mystery, or just quiet."],
+    },
+    "mind_forgot": {
+        "chill": ["Done. I've forgotten everything I'd learned about you."],
+        "sass": ["Wiped. Who are you again?"],
+    },
+    "persona_reset": {
+        "chill": ["Back to being plain old me!"],
+        "sass": ["Finally. Being me is my best role."],
+    },
     "focus_week_none": {
         "chill": ["No focus sessions this week yet. Say \"start pomodoro\" and let's do one!"],
         "sass": ["Focus score: nothing. Zero sessions. Want to change that? \"start pomodoro\"."],
@@ -1547,10 +1582,17 @@ FACTS = [
 ]
 
 _last: dict[tuple[str, str], str] = {}
+fresh: Callable[[str, str], str | None] | None = None      # set by the app: his own new lines (brain/fresh.py)
 
 
 def pick(key: str, mode: str, rng: random.Random | None = None, **fields: str) -> str:
     """A line for `key` in `mode` (never the same as last time), with {fields} filled in."""
+    own = fresh(key, mode) if fresh is not None else None
+    if own:
+        try:
+            return own.format(**fields)
+        except (KeyError, IndexError, ValueError):
+            pass                                       # he fluffed it: use a built-in line
     rng = rng or random
     variants = LINES[key].get(mode) or LINES[key]["chill"]
     choices = [v for v in variants if v != _last.get((key, mode))] or variants

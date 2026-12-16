@@ -147,15 +147,46 @@ can't be reached, he answers with his own line instead. Quick reactions like "th
 **Get a free key...** to create one at console.groq.com, paste it, and click **Test and
 save**. He checks the key with Groq before saving it.
 
-- He replies in his own personality, in 1 to 3 short sentences, in the current chill or sass
-  mode. The AI also picks his mood for each reply, so his face matches what he says.
+- He replies as himself, in 1 to 3 short sentences. The AI also picks his mood and his moves
+  for each reply, so his face and body match what he says.
 - While he waits for the AI he shows thinking dots on his visor.
 - He remembers the last few exchanges (commands included), so follow-up questions make
-  sense. After 30 minutes of quiet he starts fresh. Nothing is saved to disk.
+  sense. After 30 minutes of quiet he starts fresh. The conversation isn't saved to disk;
+  only facts he decides to remember about you are (see below).
 - Groq retires models often, so he asks Groq which models your key can use and picks the
   best one (currently `openai/gpt-oss-120b`).
 - **Offline, no key, a rejected key, or too many requests:** he says so in his own words and
   keeps working with his built-in commands.
+
+**A mini Jarvis:** with a key you don't have to know his commands. Say what you want in your
+own words and he works out which of his commands to run, runs up to three at a time, reads
+the results and carries on from there: "I keep forgetting to eat, sort that out in half an
+hour", "put some music on and open my downloads", "what's on my plate today?". He only
+deletes, clears or cancels things (or closes himself) if your own words ask for it.
+
+**Who he is:** his personality isn't a preset.
+
+- Tell him how to be, in any words: "be a dramatic little butler from now on". Or type it in
+  **Settings > AI brain**. "Be yourself" undoes it.
+- Underneath, every Bofrot starts with his own mix of mischief, energy, curiosity, warmth,
+  cheek and courage. How you treat him nudges it: compliments make him warmer, insults make
+  him cheekier, throwing him around makes him braver.
+- He remembers lasting things you tell him (up to 60) and brings them up when they fit.
+  "What do you know about me?" shows the list; "forget that..." or "forget everything about
+  me" removes things. He won't store passwords or card numbers.
+
+**A mind of his own** (switch it off in **Settings > AI brain**):
+
+- He writes new versions of his own built-in lines in the background, so he stops repeating
+  himself and sounds like whoever you've asked him to be. Times, names and numbers are still
+  filled in on your PC.
+- Every so often something occurs to him and he says it, or just goes and does something.
+- This uses at most 60 small requests a day, and none while you're away.
+
+**What goes to the AI provider:** what you say to him, his personality, what he remembers
+about you, and the results of commands he runs for you (so your task list, if you ask about
+it). His own thoughts also include the time, his mood and how many tasks you have open. What
+kind of app you're in is only included if you tick that box; window titles never are.
 
 **Your key** is encrypted with Windows' data protection (DPAPI) before it goes in
 `settings.json`, so it only decrypts under your Windows account on this PC. It is never
@@ -276,7 +307,17 @@ His mood changes:
   match his mood.
 - **His idle antics:** a happy Bofrot fidgets more and picks the fun ones.
 
-**Idle antics:** every 2 to 5 minutes, when nothing else is going on, he does one of:
+**He makes it up:** most of what he does isn't a finished animation. He strings together
+small moves (lean, crouch, glance, spin, sneak, double take...) with his own timing, size
+and order, to suit his temperament and mood, so he practically never does the same thing
+twice. Most walks are improvised too: he changes his mind, dashes, hops, walks backwards. He
+moves while he talks, and sometimes answers a click with a gesture instead of words.
+
+**Little pranks:** now and then he sneaks up on your mouse pointer (he freezes when you move
+it), knocks on the inside of the screen, fakes a nap or has a staring contest with you. Switch
+them off in **Settings > General**. Chaos mode is the louder version.
+
+**Set pieces:** the rest of the time, when nothing else is going on, he does one of:
 looking around, stretching, waving, juggling sparks, sneezing, chasing a fly, or tapping
 his visor until it reboots.
 
@@ -484,7 +525,8 @@ While a game or a fullscreen video fills the screen, he steps aside (hides) and 
 when it's over. A maximised window doesn't count.
 
 He only reads the program name and title of the window in front, and that never leaves
-your PC (it isn't sent to the AI either). Switch either part off in **Settings > General >
+your PC. (If you tick the box in **Settings > AI brain**, the kind of app, like "writing
+code", goes along with his own thoughts. Never the title.) Switch either part off in **Settings > General >
 Apps**.
 
 ### Personality modes

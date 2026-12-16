@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import random
+import re
 import threading
 import time
 import webbrowser
@@ -11,12 +13,13 @@ from typing import Callable
 from PySide6.QtCore import QPoint, QRect, QTimer
 from PySide6.QtWidgets import QApplication
 
-from brain.ai import AIBrain
+from brain.ai import AIBrain, asked_for
 from brain.ai_worker import AIWorker
 from brain.commands import CommandHandler, Reply
 from brain.secrets import unprotect
 from brain.lines import pick
 from character import rig as R
+from character import improv
 from character.animator import Animator
 from data.memory import Memory
 from data.settings import Settings
@@ -58,6 +61,7 @@ ALERT_HOPS = 18            # ...for about half a minute, then waits quietly
 NUDGE_CHECK_MS = 30_000    # how often to see whether a water/stretch nudge is due
 STATS_MS = 5000            # system stats sample period
 HOT_LINE_GAP = 30 * 60     # s between "your CPU is hot" lines
+MAX_AI_STEPS = 3           # rounds of commands the AI may run for one message
 AWAY_SECONDS = 300         # no mouse or keyboard for this long: you're away, nudges wait
 
 
@@ -70,6 +74,7 @@ class BofrotApp:
                                       lambda cfg: self.settings.set("nudges", cfg))
         self.commands = CommandHandler(self.memory, lambda: self.settings.get("mode"),
                                        features=self.features)
+        self.mind = self.commands.mind                     # his personality and what he knows about you
         # The AI brain: unrecognised messages go here when there's a key.
         self.ai = AIWorker(AIBrain(self.settings.get("ai_provider")),
                            lambda: unprotect(self.settings.get("ai_key") or ""))
@@ -78,7 +83,9 @@ class BofrotApp:
         self.commands.ai_ready = lambda: self.ai.ready
         self._ai_rid: int | None = None
         self._ai_fallback = None           # chit-chat: his own line if the AI fails
-        self._ai_question = ""
+        self._ai_question = self._ai_asked = ""
+        self._ai_steps: list[tuple[str, str]] = []         # commands he ran for this answer, and their results
+        self._ai_held: list[Reply] = []                    # what those commands still have to show or do
         self._ai_dialog = None
         self._settings_win = None
 
@@ -223,6 +230,8 @@ class BofrotApp:
         self._gitnag_timer = QTimer(self.pet)
         self._gitnag_timer.timeout.connect(lambda: self.settings.get("git_nag") and self.gitnag.check())
         self._gitnag_timer.start(CHECK_S * 1000)
+        from character.spirit import Spirit
+        self.spirit = Spirit(self)                       # thoughts, pranks and lines of his own
         from features.friend import Friend
         self.friend = Friend(self)                       # v2: Pip drops by now and then
         from features.games.catch import CatchGame
@@ -339,6 +348,8 @@ class BofrotApp:
         self._follow()
         self.bubble.say(text, sticky)
         self.animator.express("talking")
+        if random.random() < 0.35 and not (self.quiet or self._alerting or self.animator.player.busy):
+            self.gesture()                 # people move when they talk
         if speak and self.voice.speak(text, sid):
             self.bubble.pin(True)          # stay up while he's still speaking
         elif self.voice.speaking_sid is not None:
@@ -411,25 +422,128 @@ class BofrotApp:
         if self.bubble.isVisible():
             self.bubble.dismiss()
         self.animator.express("thinking")
-        self._ai_question = said
-        self._ai_rid = self.ai.ask(question, self.settings.get("mode"), self.memory.name)
+        self._ai_question, self._ai_asked = said, question
+        self._ai_steps, self._ai_held = [], []
+        self._send_question()
 
-    def _ai_answered(self, rid: int, text: str, mood: str) -> None:
+    def _send_question(self) -> None:
+        self.ai.brain.context = self.mind.context()
+        self._ai_rid = self.ai.ask(self._ai_asked, self.settings.get("mode"), self.memory.name,
+                                   list(self._ai_steps))
+
+    def _ai_answered(self, rid: int, answer) -> None:
         if rid != self._ai_rid:
             return
         self._ai_rid = None
-        self.ai.brain.remember(self._ai_question, text)
-        expression = mood if mood and mood != "neutral" else None
-        self.say(text, expression, hold=4.0)
-        if mood == "celebrating":
-            self.animator.hop(30)
+        self._take_in(answer)
+        if answer.do and len(self._ai_steps) < MAX_AI_STEPS:
+            results, tell = self._run_for_ai(answer.do)
+            if tell:                                       # he needs to see what came back before he answers
+                said = " ".join([answer.text, *(f"[do: {d}]" for d in answer.do)]).strip()
+                self._ai_steps.append((said, results))
+                self._send_question()
+                return
+        self._finish_answer(answer.text, answer.mood, answer.act)
+
+    def _take_in(self, answer) -> None:
+        """What he learned from you, and who you'd like him to be."""
+        for fact in answer.learn:
+            self.mind.learn(fact)
+        for about in answer.forget:
+            self.mind.forget(about)
+        if answer.persona is not None:
+            self.mind.become(answer.persona)
+            self.spirit.persona_changed()
+
+    def _run_for_ai(self, wanted: list[str]) -> tuple[str, bool]:
+        """Run the commands he picked. Returns (results for him, whether he needs to see them)."""
+        said = self._ai_question
+        if len(said.split()) <= 4 and self.ai.brain.history():               # "yes", "cancel that": about what came before
+            said = " ".join([*self.ai.brain.history()[-1], said])
+        results, tell = [], False
+        for command in wanted:
+            if not asked_for(command, said):
+                results.append(f"{command}: NOT done. The user hasn't asked for that; check with them first.")
+                tell = True
+                continue
+            reply = self.commands.run(command)
+            if reply is None:
+                results.append(f"{command}: that isn't one of your commands, so nothing happened.")
+                tell = True
+                continue
+            if reply.mood:
+                self.life.mood_event(reply.mood)
+            if reply.reminders_changed:                    # straight away, whatever he says next
+                self._schedule_reminders()
+            if reply.pomodoro_changed:
+                self._refresh_pomodoro()
+            self._ai_held.append(reply)
+            if reply.url or reply.launch or (reply.action and reply.action != "stats"):
+                results.append(f"{command}: OK, happening now.")
+                continue
+            rows = [f"{'(done) ' if done else ''}{text}" for text, done in reply.card.items] if reply.card else []
+            results.append(" | ".join([f"{command}: {reply.text}", *rows]))
+            tell = True
+        return ("(Results, only you can see them:\n" + "\n".join(results)
+                + "\nNow answer the user in your own words. Keep any times, names and numbers exactly right. If there "
+                  "is a list, it's shown next to you, so don't read it all out.)"), tell
+
+    def _finish_answer(self, text: str, mood: str | None, moves: str) -> None:
+        held, self._ai_held = self._ai_held, []
+        if held and not text:
+            text = " ".join(r.text for r in held if r.text)
+        self.ai.brain.remember(self._ai_question, text or "(you answered with a gesture)")
+        if not held:
+            self.express_answer(text, mood, moves)
+            if not text:
+                self.voice.end_conversation()              # he isn't speaking, so nothing would end it
+            self.voice.ai_answered(self._say_id)
+            return
+        main = (next((r for r in held if r.url or r.launch), None) or next((r for r in held if r.action), None)
+                or next((r for r in held if r.card), held[0]))
+        main.text = text or main.text
+        main.card = main.card or next((r.card for r in held if r.card), None)
+        main.expression = mood if mood and mood != "neutral" else main.expression
+        main.reminders_changed = main.pomodoro_changed = False          # already done
+        self.act(main)
+        if not main.action and main.card is None:
+            self.gesture(moves)
         self.voice.ai_answered(self._say_id)
+        later = [r for r in held if r is not main and (r.url or r.launch or r.action)]
+        for i, r in enumerate(later):
+            if r.action and r.action.startswith("music:"):
+                self.media.send(r.action[6:])
+            else:
+                QTimer.singleShot(5000 * (i + 1), lambda r=r: self.act(r))
+
+    def express_answer(self, text: str, mood: str | None, moves: str = "") -> None:
+        """Say something of his own, with the moves and the face that go with it."""
+        expression = mood if mood and mood != "neutral" else None
+        if not text:
+            self.animator.express(expression or self.animator.base_expression, hold=3.0 if expression else None)
+            improv.perform(self.animator, improv.parse(moves))
+            return
+        self.say(text, expression, hold=4.0)
+        if moves:
+            self.gesture(moves)
+        elif mood == "celebrating":
+            self.animator.hop(30)
+
+    def gesture(self, moves: str = "") -> None:
+        """Move while he talks: the moves given, or a little something he makes up."""
+        if self.percher.active or self.climber.active or self.walker.walking or self.animator._dragging:
+            return
+        steps = improv.parse(moves) if moves else improv.improvise(self.mind.traits, self.life.mood.level)[:2]
+        improv.perform(self.animator, steps, faces=False)  # his mouth is busy
 
     def _ai_failed(self, rid: int, kind: str) -> None:
         if rid != self._ai_rid:
             return
         self._ai_rid = None
         fallback, self._ai_fallback = self._ai_fallback, None
+        if self._ai_held:                                  # it's done, he just can't put it in his own words
+            self._finish_answer("", None, "")
+            return
         if fallback is not None and kind in ("offline", "rate", "server"):
             self.act(fallback)                              # his own line will do
             if fallback.text:
@@ -482,6 +596,8 @@ class BofrotApp:
             if reply.action in ("voice:off", "voice:stop"):
                 self.say(reply.text, reply.expression, speak=False)
                 return
+        if reply.action == "persona:changed":
+            self.spirit.persona_changed()
         if reply.action and reply.action.startswith("mode:"):
             self.set_mode(reply.action.split(":", 1)[1])
         if reply.action == "feed:give":
@@ -1690,7 +1806,12 @@ class BofrotApp:
         if self.features.pomodoro.focusing:
             self.say(self.commands.focus.click_text())    # he stays seated, but answers
             return
-        self.say(pick("click", self.settings.get("mode")), lead="surprised")
+        if random.random() < 0.35:                         # sometimes he just reacts, no words
+            improv.perform(self.animator, improv.improvise(
+                self.mind.traits, self.life.mood.level, style=random.choice(("playful", "jumpy", "sly", "curious"))))
+            return
+        self.say(pick("click", self.settings.get("mode")), random.choice((None, "happy", "smug", "content")),
+                 hold=2.0, lead=random.choice(("surprised", "happy", "confused", None)))
 
     def open_chat(self) -> None:
         if self.catch.active:

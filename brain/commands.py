@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Callable
 
 from brain.lines import FACTS, JOKES, pick, pick_from
+from brain.mind import Mind
 from brain.focus import Focus
 from brain.voice_cmds import VoiceCommands
 from brain.productivity import HELP, Productivity
@@ -84,6 +85,24 @@ MOOD_EVENTS = {"compliment": "compliment", "love": "compliment", "thanks": "than
                "insult": "insult", "todo_done": "task", "todo_all_done": "all_tasks"}
 
 
+_KNOW = re.compile(r"^(?:what|everything) (?:do |have )?you (?:know|remember|learned|learnt) about me$"
+                   r"|^what(?:'s| is) in your memory$|^show (?:me )?your memory$")
+_FORGET_ALL = re.compile(r"^(?:forget|delete|erase|clear) (?:everything|all|all that|what)(?: that)?(?: you)?"
+                         r"(?: know| remember| learned)? about me$|^(?:clear|wipe|erase) your memory$")
+_SELF = re.compile(r"^(?:just )?be yourself(?: again)?$|^(?:go )?back to (?:normal|yourself|your old self)$"
+                   r"|^act normal(?: again)?$|^reset your personality$")
+LOOSE_WORDS = 4                # rules that match a word anywhere only win in messages this short (with an AI key)
+
+
+def _loose(handler):
+    """Mark a rule that matches a word anywhere ("date", "coin"). In a longer message it's
+    probably about something else, so the AI gets it when there's a key."""
+    def run(t: str, raw: str):
+        return handler(t, raw)
+    run.loose = True
+    return run
+
+
 def _chat(handler):
     """Mark a chit-chat rule: with an AI key, the AI answers it instead (the
     built-in line is kept as a backup for when the AI can't be reached)."""
@@ -113,8 +132,12 @@ class CommandHandler:
         self.age_days: Callable[[], int] = lambda: 0                         # set by the app (v2)
         self.locate_city: Callable[[str], None] = lambda city: None          # set by the app (v2)
         self.weather_now: Callable[[], dict | None] = lambda: None           # set by the app (v2)
+        self.mind = Mind(memory)                                             # who he is, what he knows about you
         self._unknowns = 0
         self._commands: list[tuple[Callable[[str], bool], Callable[[str, str], Reply | None]]] = [
+            (lambda t: bool(_KNOW.match(t)), self._mind_show),
+            (lambda t: bool(_FORGET_ALL.match(t)), self._mind_wipe),
+            (lambda t: bool(_SELF.match(t)), self._be_yourself),
             (lambda t: bool(_BDAY_TODAY.match(t)), self._bday_today),
             (lambda t: bool(_BDAY_SET.match(t)), self._bday_set),
             (lambda t: bool(_BDAY_ASK.search(t)), self._bday_ask),
@@ -151,15 +174,15 @@ class CommandHandler:
             (lambda t: re.match(r"(?:bye|goodbye|good bye|bye bye|quit|exit|see (?:you|ya)|later|good ?night)\b", t)
              is not None, self._bye),
             (lambda t: re.search(r"\b(?:what time|the time|time is it|current time)\b|^time$", t) is not None,
-             lambda t, raw: self._reply("time", None, time=self._now().strftime("%I:%M %p").lstrip("0"))),
+             _loose(lambda t, raw: self._reply("time", None, time=self._now().strftime("%I:%M %p").lstrip("0")))),
             (lambda t: re.search(r"\bwhat day\b|\bwhich day\b|^day$|\bday is it\b|\bday of the week\b", t) is not None,
-             lambda t, raw: self._reply("day", None, day=self._now().strftime("%A"))),
+             _loose(lambda t, raw: self._reply("day", None, day=self._now().strftime("%A")))),
             (lambda t: re.search(r"\bdate\b|\bwhat'?s today\b|\bwhat is today\b", t) is not None,
-             lambda t, raw: self._reply("date", None, date=self._date_text())),
+             _loose(lambda t, raw: self._reply("date", None, date=self._date_text()))),
             (lambda t: re.search(r"\bjoke\b|make me laugh|something funny", t) is not None, _chat(self._joke)),
             (lambda t: re.search(r"\bfacts?\b|tell me something", t) is not None, _chat(self._fact)),
-            (lambda t: re.search(r"\bcoin\b|heads or tails", t) is not None, self._coin),
-            (lambda t: re.search(r"\broll\b|\bdice\b|\bdie\b", t) is not None, self._dice),
+            (lambda t: re.search(r"\bcoin\b|heads or tails", t) is not None, _loose(self._coin)),
+            (lambda t: re.search(r"\broll\b|\bdice\b|\bdie\b", t) is not None, _loose(self._dice)),
             (lambda t: re.search(r"how are you|how'?s it going|how do you do|you good|how have you been", t)
              is not None, _chat(lambda t, raw: self._reply("how_are_you", "happy"))),
             (lambda t: re.search(r"who are you|what are you|what'?s your name|what is your name", t) is not None,
@@ -182,7 +205,7 @@ class CommandHandler:
             (lambda t: re.search(_FEEL + r"(?:happy|great|good|awesome|amazing|excited|well|fantastic|wonderful)\b", t)
              is not None, _chat(self._user_happy)),
             (lambda t: re.search(r"\b(?:thanks|thank you|thank u|thx|ty|cheers)\b", t) is not None,
-             lambda t, raw: self._reply("thanks", "love")),
+             _loose(lambda t, raw: self._reply("thanks", "love"))),
             (lambda t: re.search(r"\bmotivat|\bencourage me\b|\bpep talk\b|\bcheer me up\b"
                                  r"|\bi can'?t do (?:this|it)\b|\bi give up\b", t) is not None, _chat(self._motivate)),
             (lambda t: re.search(r"\broast\b", t) is not None,
@@ -201,7 +224,7 @@ class CommandHandler:
             (lambda t: re.fullmatch(r"(?:lol|lmao|rofl|haha\w*|hehe\w*|xd|:d|that'?s funny)", t) is not None,
              lambda t, raw: self._reply("laugh", "happy")),
             (lambda t: re.search(r"\bsorry\b|\bmy bad\b|\bapologi[sz]e", t) is not None,
-             lambda t, raw: self._reply("sorry", "love" if self.mode == "chill" else "smug")),
+             _loose(lambda t, raw: self._reply("sorry", "love" if self.mode == "chill" else "smug"))),
             (lambda t: re.fullmatch(r"(?:(?:i'?m |im |i am )?(?:ok|okay|fine|alright)(?: thanks| thank you)?|k|kk|"
                                     r"cool|nice|great|sure|yes|yeah|yep|yup|no|nope|nah|good|awesome|wow|oh|hmm+|"
                                     r"ah|i see)", t) is not None,
@@ -227,6 +250,9 @@ class CommandHandler:
         for test, run in self._commands:
             if test(t):
                 reply = run(t, raw)
+                if reply is not None and getattr(run, "loose", False) and len(t.split()) > LOOSE_WORDS \
+                        and self.ai_ready():
+                    return Reply("", "thinking", ai_query=_norm(text), mood=reply.mood, fallback=reply)
                 if reply is not None and getattr(run, "chatty", False) and self.ai_ready():
                     # Chit-chat: a real answer beats a canned line. Keep the mood
                     # effect, and the canned line in case the AI is unreachable.
@@ -242,6 +268,36 @@ class CommandHandler:
         if self._unknowns % 3 == 1:                    # now and then, say how to get smarter
             return self._reply("unknown_ai_hint", "confused")
         return self._reply("unknown", "confused")
+
+    def run(self, text: str) -> Reply | None:
+        """Run a command the AI chose. Only real commands: no chit-chat, and None if it isn't one."""
+        raw = _norm(text)
+        t = raw.lower()
+        for test, run in self._commands:
+            if t and not getattr(run, "chatty", False) and test(t):
+                reply = run(t, raw)
+                if reply is not None:
+                    return None if reply.ai_query else reply
+        return self.productivity.calculator(t, raw) if t else None
+
+    # ----- who he is, and what he knows about you --------------------------------------------
+    def _mind_show(self, t: str, raw: str) -> Reply:
+        if not self.mind.facts:
+            return self._reply("mind_no_facts", "content")
+        reply = self._reply("mind_facts", "smug" if self.mode == "sass" else "happy")
+        reply.card = Card("What I know about you", [(f, False) for f in self.mind.facts[-12:]],
+                          'Say "forget that ..." or "forget everything about me"')
+        return reply
+
+    def _mind_wipe(self, t: str, raw: str) -> Reply:
+        self.mind.forget_all()
+        return self._reply("mind_forgot", "dizzy")
+
+    def _be_yourself(self, t: str, raw: str) -> Reply:
+        self.mind.become("")
+        reply = self._reply("persona_reset", "happy")
+        reply.action = "persona:changed"
+        return reply
 
     def _to_ai(self, question: str) -> Reply:
         if not self.ai_ready():

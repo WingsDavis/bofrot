@@ -20,7 +20,7 @@ from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QCursor
 
 from brain.lines import pick
-from character import antics
+from character import antics, improv
 from features.idle import user_idle_seconds
 from features.mood import Mood
 
@@ -35,6 +35,7 @@ DIZZY_SPEED = 4000             # design units/s (smoothed) while dragged
 HOVER_WAVE_MS = 1200
 HOVER_WAVE_GAP = 30.0          # s between hover waves
 SAVE_EVERY = 5 * 60
+MAKE_IT_UP = 0.75              # how often a fidget is improvised instead of one of the set pieces
 
 RESTING_FACE = {"great": "content", "good": "neutral", "okay": "neutral", "low": "glum", "grumpy": "grumpy"}
 LINE_FACE = {"great": "happy", "good": "content", "okay": None, "low": "glum", "grumpy": "grumpy"}
@@ -166,6 +167,7 @@ class Life(QObject):
     def mood_event(self, kind: str) -> None:
         """Something that moves his mood: "task", "pomodoro", "compliment", ..."""
         self.mood.event(kind)
+        self.app.mind.event(kind)                            # how you treat him shapes who he becomes
         self._apply_mood()
         diary = getattr(self.app, "diary", None)
         if diary is not None:
@@ -240,17 +242,27 @@ class Life(QObject):
 
     # ----- antics ------------------------------------------------------------------------------
     def do_antic(self, name: str | None = None) -> str:
+        if name is None and self.rng.random() < MAKE_IT_UP:
+            took = improv.perform(self.a, improv.improvise(self.app.mind.traits, self.mood.level, self.rng))
+            self._plan_antic(took)
+            return "improv"
         name = name or antics.pick(self.mood.level, self.rng, self._last_antic, veteran=self.app.veteran)
         self._last_antic = name
         if name == "sneeze":
             took = antics.sneeze(self.a)
         else:
             took = antics.ANTICS[name](self.a)
+        self._plan_antic(took)
+        return name
+
+    def _plan_antic(self, took: float) -> None:
         lo, hi = self.mood.antic_gap
         if self.app.power_saving:
             lo, hi = lo * 2, hi * 2                          # on battery: fewer antics
-        self._next_antic = time.monotonic() + took + self.rng.uniform(lo, hi)
-        return name
+        else:
+            scale = 1.1 - .7 * self.app.mind["energy"]       # a livelier Bofrot fidgets more
+            lo, hi = lo * scale, hi * scale
+        self._next_antic = time.monotonic() + took + self.rng.uniform(lo, hi) * self.rng.lognormvariate(0, .5)
 
     # ----- pokes, drags, hovering --------------------------------------------------------------------
     def clicked(self) -> bool:
@@ -264,6 +276,7 @@ class Life(QObject):
             self.unsulk()
             return True
         kind = self.mood.click()
+        self.app.mind.event("click")
         self._apply_mood()
         mode = self.app.settings.get("mode")
         if kind == "annoyed":

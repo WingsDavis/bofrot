@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 from brain.reply import Reply
@@ -78,7 +78,7 @@ class SettingsWindow(QDialog):
         mode.addItem("Sass: cheeky, with playful roasts", "sass")
         mode.setCurrentIndex(max(0, mode.findData(s.get("mode"))))
         mode.currentIndexChanged.connect(lambda _i: self.app.switch_mode(mode.currentData()))
-        form.addRow("Personality:", mode)
+        form.addRow("Tone:", mode)
 
         sounds = QCheckBox("Ding for reminders, timers and warnings")
         sounds.setChecked(bool(s.get("sounds")))
@@ -108,6 +108,11 @@ class SettingsWindow(QDialog):
             self.app._apply_power_saving()
         unplug.toggled.connect(toggle_unplug)
         form.addRow("Unplugged:", unplug)
+
+        pranks = QCheckBox("Little pranks: sneaks up on the pointer, knocks on the glass, fakes a nap")
+        pranks.setChecked(bool(s.get("mischief")))
+        pranks.toggled.connect(lambda on: s.set("mischief", on))
+        form.addRow("", pranks)
 
         chaos = QCheckBox("Chaos mode: random silliness (dancing, fake errors, hide and seek)")
         chaos.setChecked(bool(s.get("chaos_mode")))
@@ -336,5 +341,45 @@ class SettingsWindow(QDialog):
         row.addWidget(setup)
         row.addStretch(1)
         lay.addLayout(row)
+
+        s, mind = self.app.settings, self.app.mind
+        lay.addSpacing(8)
+        lay.addWidget(QLabel("Who he is, in your words:"))
+        persona = QLineEdit(mind.persona)
+        persona.setPlaceholderText("e.g. a dramatic little butler who thinks he runs the place")
+        persona.setMaxLength(400)
+
+        def become() -> None:
+            if persona.text().strip() != mind.persona:
+                mind.become(persona.text())
+                self.app.spirit.persona_changed()
+        persona.editingFinished.connect(become)
+        lay.addWidget(persona)
+        lay.addWidget(_note("Or just tell him: \"talk like a pirate from now on\". Leave it empty and he's himself."))
+
+        free = QCheckBox("Let him think for himself: his own lines, thoughts and ideas")
+        free.setChecked(bool(s.get("free_will")))
+        free.toggled.connect(lambda on: s.set("free_will", on))
+        lay.addWidget(free)
+        sees = QCheckBox("...and let those thoughts know what kind of app I'm in (sent to the AI)")
+        sees.setChecked(bool(s.get("free_will_sees_app")))
+        sees.toggled.connect(lambda on: s.set("free_will_sees_app", on))
+        lay.addWidget(sees)
+
+        facts = QPushButton("Forget what he knows about me")
+        knows = QLabel()
+
+        def count() -> None:
+            n = len(mind.facts)
+            knows.setText(f"He remembers {n} thing{'s' if n != 1 else ''} about you." if n
+                          else "He hasn't learned anything about you yet.")
+            facts.setEnabled(n > 0)
+        facts.clicked.connect(lambda: (mind.forget_all(), count()))
+        count()
+        lay.addWidget(knows)
+        row2 = QHBoxLayout()
+        row2.addWidget(facts)
+        row2.addStretch(1)
+        lay.addLayout(row2)
         lay.addStretch(1)
         return w

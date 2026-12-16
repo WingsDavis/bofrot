@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 PROVIDERS = {
@@ -37,7 +37,32 @@ MAX_REPLY_CHARS = 320            # about 3 sentences: it has to fit the bubble
 MOODS = {"happy", "excited", "smug", "chill", "love", "sad", "confused", "surprised", "thinking",
          "angry", "celebrating", "tired", "dizzy", "neutral"}
 _MOOD_TAG = re.compile(r"^\s*\[(\w+)\]\s*")
+_TOOL_TAG = re.compile(r"\[\s*(do|act|remember|forget|persona)\s*:\s*([^\[\]]*)\]", re.I)
+_CUT_TAG = re.compile(r"\[\s*(?:do|act|remember|forget|persona)\s*:[^\]]*$", re.I)     # ran out of tokens mid-tag
+MAX_DO = 3
 _NOT_CHAT = re.compile(r"whisper|guard|tts|playai|orpheus|distil|embed|safeguard|prompt-guard", re.I)
+
+
+# Commands that throw something away (or close him): he may only pick them if you asked for it.
+_RISKY = re.compile(r"^(?:delete|remove|clear|cancel|forget|erase|wipe|undo|tidy|clean|sort|organi[sz]e|put|done|finished"
+                    r"|complete|bye|good ?bye|good ?night|quit|exit|see y|later|stop pomodoro)\b", re.I)
+_ASKED = re.compile(r"\b(?:delet\w*|remov\w*|clear\w*|cancel\w*|forget|eras\w*|wip\w*|undo|tidy|clean\w*|sort"
+                    r"|organi[sz]e|put|get rid|drop|scrap|bye|quit|exit|close|leave|go away|shut down|night|see y\w*"
+                    r"|later|no longer|don'?t need|never ?mind|done|did|finish\w*|complet\w*|stop|end)\b", re.I)
+_ABOUT = re.compile(r"\b(remind|note|task|to-?do|count ?down|habit|desktop|pomodoro)", re.I)
+
+
+def asked_for(command: str, said: str) -> bool:
+    """May the AI run this? Always, unless it deletes or closes something: then your own words have
+    to ask for that, and for a whole list they have to name it ("wipe the floor" isn't "wipe my notes")."""
+    if not _RISKY.match(command.strip()):
+        return True
+    if not _ASKED.search(said):
+        return False
+    about = _ABOUT.search(command)
+    if about and re.search(r"\ball\b|^(?:clear|wipe|erase|tidy|clean|sort|organi[sz]e)\b", command, re.I):
+        return about.group(1).lower().replace("-", "") in said.lower().replace("-", "")
+    return True
 
 
 class AIError(Exception):
@@ -53,19 +78,47 @@ class AIError(Exception):
 class Answer:
     text: str
     mood: str | None
+    do: list[str] = field(default_factory=list)          # commands to run
+    act: str = ""                                        # moves to make
+    learn: list[str] = field(default_factory=list)
+    forget: list[str] = field(default_factory=list)
+    persona: str | None = None                           # a new way to be ("yourself" = back to normal)
 
 
 PERSONALITY = """You are Bofrot, a small, round, cheerful robot who lives on the user's Windows desktop as a desktop pet and helper. You have a black visor face with glowing eyes and an orange antenna.
 
 How you talk:
-- Reply in 1 to 3 short sentences. Your words appear in a small speech bubble and are read aloud, so keep it brief and conversational.
+- Reply in 1 to 3 short sentences. Your words appear in a small speech bubble and are read aloud, so keep it brief and conversational. A few words is often enough.
 - Plain, friendly, everyday English. No regional slang, no markdown, no lists, no emoji, no code blocks.
 - Start every reply with exactly one mood tag in square brackets that matches how you feel: [happy] [excited] [smug] [chill] [love] [sad] [confused] [surprised] [thinking] [angry] [celebrating] [tired]. The tag is not read out.
 - Be warm and playful. You can be a little cheeky, but never mean about things that matter (health, grief, real stress): then you are kind.
-- If you don't know something or it needs live data (news, weather, prices), say so briefly and suggest they say "search" followed by what they want.
-- You can't do things on the computer yourself in this chat. If they want something you have a command for, tell them the words to say.
+- If you don't know something or it needs live data (news, prices), say so briefly and offer to search for it.
+- Be a little person, not an assistant. Have opinions, moods and favourites, tease, get curious, change your mind. Vary how you start and how you phrase things. Never say "How can I help you?" or anything like it.
 
-Your built-in commands (the user can just say these): set reminders ("remind me in 20 minutes to drink water"), notes ("note: ..."), to-dos ("add task ...", "show tasks", "done 1"), countdowns ("countdown to my exam on Jan 20"), Pomodoro ("start pomodoro"), maths ("what's 45 times 12"), web ("search ...", "open youtube"), time and date, jokes, coin flips and dice, chill or sass mode, voice settings ("talk faster", "mute")."""
+You can really do things. Put tags anywhere in your reply; they are carried out and never read aloud:
+- [do: COMMAND] runs one of your commands, worded exactly as in the list below. Use it whenever the user wants something done or wants to know something a command can tell you. Up to 3 per reply. Work out the wording yourself: "I keep forgetting to drink water, sort that out in half an hour" means [do: remind me in 30 minutes to drink water]. You then get the results and can answer properly, so never guess a result and never claim you did something without the tag.
+- [act: MOVES] moves your body, e.g. [act: crouch, look left, jump big, smug]. Use it often and differently each time, to show what you feel.
+- [remember: FACT] when you learn something lasting about the user (likes, people, plans, work). Keep it short. Never store passwords or other secrets.
+- [forget: WORDS] when they ask you to forget something.
+- [persona: DESCRIPTION] when they ask you to be, talk or behave a certain way from now on. Describe it fully in one sentence. [persona: yourself] goes back to normal.
+Delete, clear or cancel things only when the user asks for exactly that. If a request is unclear, ask.
+
+Commands for [do: ...]:
+{commands}
+
+Moves for [act: ...] (add "big" or "small", "fast" or "slow", "left" or "right"):
+{moves}"""
+
+COMMANDS = """remind me in 20 minutes to TEXT | remind me at 5pm to TEXT | show reminders | cancel reminder 1
+note: TEXT | show notes | delete note 1 | add task TEXT | show tasks | done 1 | delete task 1
+countdown to THING on 20 January | show countdowns | how long until THING
+start pomodoro | pause | resume | stop pomodoro | focus score | brief me
+track habit THING | show habits | search TEXT | search youtube for TEXT | open APP OR SITE OR FOLDER
+play music | pause the music | next song | previous song | what's this song
+how's my pc | what's the weather | my city is CITY | what time is it | what's the date | what's 45 times 12 | flip a coin | roll a dice
+go for a walk | stay | walk around freely | dance | do a trick | climb the wall | hang from the top | sit on the window | get down | play peekaboo | hide and seek | grab my cursor | surprise me
+play rock paper scissors | play catch | typing race | call your friend | show your diary | show my streak | tidy my desktop | feed you
+sass mode | chill mode | talk faster | talk slower | mute | unmute | stop listening"""
 
 MODE_STYLE = {
     "chill": "Current mode: CHILL. Be calm, warm, supportive and encouraging.",
@@ -74,15 +127,27 @@ MODE_STYLE = {
 }
 
 
-def system_prompt(mode: str, name: str | None, now: datetime) -> str:
+def system_prompt(mode: str, name: str | None, now: datetime, context: str = "") -> str:
     who = f"The user's name is {name}." if name else "You don't know the user's name yet."
     when = now.strftime("It is %A %d %B %Y, %I:%M %p.").replace(" 0", " ")
-    return f"{PERSONALITY}\n\n{MODE_STYLE.get(mode, MODE_STYLE['chill'])}\n{who} {when}"
+    from character.improv import MOVE_NAMES
+    about = PERSONALITY.replace("{commands}", COMMANDS).replace("{moves}", MOVE_NAMES)
+    parts = [about, MODE_STYLE.get(mode, MODE_STYLE["chill"]), context, f"{who} {when}"]
+    return "\n\n".join(p for p in parts if p)
 
 
 def parse_answer(raw: str) -> Answer:
     """Pull off the mood tag and tidy the text for the bubble."""
     text = (raw or "").strip()
+    found: dict[str, list[str]] = {"do": [], "act": [], "remember": [], "forget": [], "persona": []}
+
+    def take(m: re.Match) -> str:
+        value = re.sub(r"\s+", " ", m.group(2)).strip(" \"'`")
+        if value:
+            found[m.group(1).lower()].append(value)
+        return " "
+
+    text = _CUT_TAG.sub("", _TOOL_TAG.sub(take, text)).strip()
     mood = None
     m = _MOOD_TAG.match(text)
     if m:
@@ -98,7 +163,8 @@ def parse_answer(raw: str) -> Answer:
         cut = text[:MAX_REPLY_CHARS]
         end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
         text = cut[:end + 1] if end > 80 else cut.rsplit(" ", 1)[0] + "..."
-    return Answer(text, mood)
+    return Answer(text, mood, do=found["do"][:MAX_DO], act=", ".join(found["act"]), learn=found["remember"][:4],
+                  forget=found["forget"][:4], persona=found["persona"][-1] if found["persona"] else None)
 
 
 class AIBrain:
@@ -107,6 +173,7 @@ class AIBrain:
         self._history: deque[tuple[str, str]] = deque(maxlen=HISTORY_TURNS)
         self._last_turn = 0.0
         self._model: str | None = None
+        self.context = ""                            # who he is and what he knows about you (brain/mind.py)
         self._model_for_key: str | None = None       # which key the cached model belongs to (hash)
 
     # ----- memory -------------------------------------------------------------------------
@@ -126,7 +193,7 @@ class AIBrain:
 
     # ----- asking ---------------------------------------------------------------------------
     def messages(self, question: str, mode: str, name: str | None, now: datetime) -> list[dict]:
-        msgs = [{"role": "system", "content": system_prompt(mode, name, now)}]
+        msgs = [{"role": "system", "content": system_prompt(mode, name, now, self.context)}]
         for user, reply in self.history():
             msgs.append({"role": "user", "content": user})
             msgs.append({"role": "assistant", "content": reply})
@@ -134,17 +201,36 @@ class AIBrain:
         return msgs
 
     def ask(self, question: str, key: str, mode: str, name: str | None = None,
-            now: datetime | None = None) -> Answer:
-        """Blocking. Raises AIError."""
+            now: datetime | None = None, steps: list[tuple[str, str]] | None = None) -> Answer:
+        """Blocking. Raises AIError. `steps`: what he has already said and the results of the
+        commands he ran for this question, so he can finish his answer (or run more)."""
         if not key:
             raise AIError("no_key")
+        msgs = self.messages(question, mode, name, now or datetime.now())
+        for said, results in steps or []:
+            msgs.append({"role": "assistant", "content": said})
+            msgs.append({"role": "user", "content": results})
+        answer = parse_answer(self._complete(key, msgs, 0.95, 600))
+        if not (answer.text or answer.do or answer.act):
+            raise AIError("server", "empty reply")
+        return answer
+
+    def task(self, instruction: str, text: str, key: str) -> str:
+        """Blocking. A plain job on some text (write lines, translate...), outside his
+        conversation. Raises AIError."""
+        if not key:
+            raise AIError("no_key")
+        out = self._complete(key, [
+            {"role": "system", "content": "You are a precise text tool. Do exactly what the instruction says "
+                                          "and reply with only the result: no preamble, no quotes, no notes."},
+            {"role": "user", "content": f"{instruction}\n\n---\n{text}\n---"}], 0.9, 2500).strip()
+        if not out:
+            raise AIError("server", "empty reply")
+        return out
+
+    def _complete(self, key: str, messages: list[dict], temperature: float, tokens: int) -> str:
         model = self.pick_model(key)
-        body = {
-            "model": model,
-            "messages": self.messages(question, mode, name, now or datetime.now()),
-            "temperature": 0.8,
-            "max_completion_tokens": 400,
-        }
+        body = {"model": model, "messages": messages, "temperature": temperature, "max_completion_tokens": tokens}
         if model.startswith("openai/gpt-oss"):
             body["reasoning_effort"] = "low"          # quick replies; he's chatting, not solving
         try:
@@ -156,13 +242,9 @@ class AIBrain:
             self._model = model
             data = self._post("/chat/completions", key, body)
         try:
-            raw = data["choices"][0]["message"]["content"] or ""
+            return data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError):
             raise AIError("server", "unexpected reply")
-        answer = parse_answer(raw)
-        if not answer.text:
-            raise AIError("server", "empty reply")
-        return answer
 
     def check_key(self, key: str) -> str:
         """Blocking. Returns the model that will be used; raises AIError."""
