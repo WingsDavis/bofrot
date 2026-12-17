@@ -45,21 +45,20 @@ Difficulty: 🟢 easy · 🟡 medium · 🔴 hard
 - 🟢 Laptop wakes from sleep → good-morning stretch
 
 ## Productivity and smart features
-- 🟡 Clipboard helper: offers to summarise, translate or save copied text
+- 🟡 ✅ Clipboard helper: offers to summarise, translate or save copied text
 - 🔴 Screenshot buddy: "what's on my screen?", and the AI explains errors it sees
 - 🟢 Music control (play/pause/next) and he dances while music plays
 - 🟢 Morning briefing: reads out tasks, reminders and countdowns
-- 🟡 Focus guard: during Pomodoro, blocks distracting sites/apps and shakes his head
+- 🟡 ✅ Focus guard: during Pomodoro, nags about distracting sites/apps and shakes his head
 - 🟢 Quick launcher: "open VS Code", "open Downloads"
-- 🟡 Study helper: quizzes you from your notes as flashcards
 - 🟢 Git nag: reminds you if you haven't committed in 2 hours
 - 🟡 Meeting mode: detects Zoom/Teams/Meet and goes quiet ("shh" pose)
 - 🟡 Weekly focus score report, roasted in sass mode
-- 🟢 Read-aloud: reads highlighted text
-- 🟡 Translator: "translate this to French"
+- 🟢 ✅ Read-aloud: reads highlighted text
+- 🟡 ✅ Translator: "translate this to French"
 - 🔴 Email peek: "You have 3 new emails" and holds up an envelope (needs Gmail/Outlook auth)
 - 🔴 Calendar awareness: "Your class starts in 10 minutes. Move!"
-- 🟡 Code buddy: spots Python errors and offers to explain them
+- 🟡 ✅ Code buddy: spots Python errors and offers to explain them
 - 🟢 Habit tracker: gym, reading, prayer times, anything
 
 ## Chaos mode (optional toggle)

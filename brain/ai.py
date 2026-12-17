@@ -52,9 +52,20 @@ _ASKED = re.compile(r"\b(?:delet\w*|remov\w*|clear\w*|cancel\w*|forget|eras\w*|w
 _ABOUT = re.compile(r"\b(remind|note|task|to-?do|count ?down|habit|desktop|pomodoro)", re.I)
 
 
+# Commands that send the text on your screen to the AI, or change what he watches: only if you brought it up.
+_LOOKS = ((re.compile(r"^(?:translate|summari[sz]e|explain|read|save)\b.*\bthis\b", re.I),
+           re.compile(r"\b(?:translat\w*|summar\w*|sum|gist|explain\w*|mean\w*|error\w*|bug\w*|wrong|fix\w*|read\w*"
+                      r"|save\w*|keep|this|highlight\w*|select\w*|cop(?:y|ied))\b", re.I)),
+          (re.compile(r"clipboard|code buddy|guard|^(?:block|allow|nag me)\b", re.I),
+           re.compile(r"clipboard|cop(?:y|ied)|code|error|guard|distract|focus|block|allow|nag", re.I)))
+
+
 def asked_for(command: str, said: str) -> bool:
     """May the AI run this? Always, unless it deletes or closes something: then your own words have
     to ask for that, and for a whole list they have to name it ("wipe the floor" isn't "wipe my notes")."""
+    for looks, about in _LOOKS:
+        if looks.search(command.strip()) and not about.search(said):
+            return False
     if not _RISKY.match(command.strip()):
         return True
     if not _ASKED.search(said):
@@ -118,6 +129,8 @@ play music | pause the music | next song | previous song | what's this song
 how's my pc | what's the weather | my city is CITY | what time is it | what's the date | what's 45 times 12 | flip a coin | roll a dice
 go for a walk | walk across the screen | steal something | hide behind an icon | where is the NAME icon | move the NAME icon to the top right | put my icons back | stay | walk around freely | dance | do a trick | climb the wall | hang from the top | sit on the window | get down | play peekaboo | hide and seek | grab my cursor | surprise me
 play rock paper scissors | play catch | typing race | call your friend | show your diary | show my streak | tidy my desktop | feed you
+read this | translate this to LANGUAGE | translate TEXT to LANGUAGE | summarise this | explain this | save this | show my clips ("this" is the text highlighted on their screen)
+focus guard on | focus guard off | nag me about APP OR SITE | allow APP OR SITE during focus | clipboard helper on | clipboard helper off | code buddy on | code buddy off
 sass mode | chill mode | talk faster | talk slower | mute | unmute | stop listening"""
 
 MODE_STYLE = {
@@ -215,7 +228,7 @@ class AIBrain:
             raise AIError("server", "empty reply")
         return answer
 
-    def task(self, instruction: str, text: str, key: str) -> str:
+    def task(self, instruction: str, text: str, key: str, temperature: float = 0.9, tokens: int = 2500) -> str:
         """Blocking. A plain job on some text (write lines, translate...), outside his
         conversation. Raises AIError."""
         if not key:
@@ -223,7 +236,7 @@ class AIBrain:
         out = self._complete(key, [
             {"role": "system", "content": "You are a precise text tool. Do exactly what the instruction says "
                                           "and reply with only the result: no preamble, no quotes, no notes."},
-            {"role": "user", "content": f"{instruction}\n\n---\n{text}\n---"}], 0.9, 2500).strip()
+            {"role": "user", "content": f"{instruction}\n\n---\n{text}\n---"}], temperature, tokens).strip()
         if not out:
             raise AIError("server", "empty reply")
         return out

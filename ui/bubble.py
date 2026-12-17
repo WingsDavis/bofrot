@@ -70,6 +70,11 @@ class SpeechBubble(QWidget):
     def typing(self) -> bool:
         return self.isVisible() and self._shown < len(self._text)
 
+    @property
+    def closing(self) -> bool:
+        """You just clicked it away (it's fading out)."""
+        return self._fade.state() == QPropertyAnimation.State.Running
+
     def say(self, text: str, sticky: bool = False) -> None:
         """Show `text`, typed out. Sticky bubbles stay until clicked."""
         self._fade.stop()

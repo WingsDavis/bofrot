@@ -235,6 +235,10 @@ class BofrotApp:
         from character.thief import Thief
         self.thief = Thief(self)                         # v2: steals your desktop icons (and gives them back)
         QTimer.singleShot(5000, self.thief.put_back)     # anything left out of place last time
+        from features.textbuddy import TextBuddy
+        self.text = TextBuddy(self)                      # v2: reads, translates, explains what you highlight
+        from features.focusguard import FocusGuard
+        self.guard = FocusGuard()                        # v2: nags when you drift off while focusing
         from features.friend import Friend
         self.friend = Friend(self)                       # v2: Pip drops by now and then
         from features.games.catch import CatchGame
@@ -417,15 +421,19 @@ class BofrotApp:
     def ai_pending(self) -> bool:
         return self._ai_rid is not None
 
-    # ----- AI brain -------------------------------------------------------------
-    def _ask_ai(self, question: str, said: str) -> None:
-        """Think (dots on his visor) while the AI answers on a background thread."""
+    def hush(self) -> None:
+        """Whatever he was saying or showing is over."""
         self.card.hide()
         self.voice.stop()
-        self._say_id += 1                        # whatever he was saying is over
+        self._say_id += 1
         self._after_talk = (None, 0.0, None, 0)
         if self.bubble.isVisible():
             self.bubble.dismiss()
+
+    # ----- AI brain -------------------------------------------------------------
+    def _ask_ai(self, question: str, said: str) -> None:
+        """Think (dots on his visor) while the AI answers on a background thread."""
+        self.hush()
         self.animator.express("thinking")
         self._ai_question, self._ai_asked = said, question
         self._ai_steps, self._ai_held = [], []
@@ -615,6 +623,18 @@ class BofrotApp:
                 return
         if reply.action == "persona:changed":
             self.spirit.persona_changed()
+        if reply.action and reply.action.startswith("text:"):
+            self.text.asked(reply.action[5:])
+            return
+        if reply.action and reply.action.startswith("set:"):
+            _, key, value = reply.action.split(":", 2)
+            self.settings.set(key, {"on": True, "off": False}.get(value, value))
+        if reply.action and reply.action.startswith("guard:"):
+            _, how, what = reply.action.split(":", 2)
+            extra, fine = (set(self.settings.get(k) or []) - {what} for k in ("guard_extra", "guard_allowed"))
+            (fine if how == "allow" else extra).add(what)
+            self.settings.set("guard_extra", sorted(extra), save=False)
+            self.settings.set("guard_allowed", sorted(fine))
         if reply.action and reply.action.startswith("mode:"):
             self.set_mode(reply.action.split(":", 1)[1])
         if reply.action == "feed:give":
@@ -781,6 +801,8 @@ class BofrotApp:
     def _pomo_event(self, event: str) -> None:
         """A phase ended: he celebrates a finished session, and calls you back after a break."""
         text = self.commands.focus.event_text(event)
+        if event in (P.FOCUS_DONE, P.FOCUS_DONE_LONG):
+            text = f"{text} {self._guard_report()}".strip()
         self._refresh_pomodoro()
         if self.settings.get("sounds"):
             sound.ding()
@@ -1699,8 +1721,9 @@ class BofrotApp:
                 self.window_watch.update(time.monotonic(), None)
             return
         exe, title, full = info
+        drifting = self._guard(exe, title)
         # Something fills the whole screen (a game, a fullscreen video): step aside.
-        if full and self.settings.get("hide_fullscreen") and not self._snack:
+        if full and self.settings.get("hide_fullscreen") and not self._snack and not drifting:
             if self.pet.isVisible() and not self.chaos.hiding:
                 self._off_perch()
                 self.peeker.cancel()
@@ -1718,6 +1741,39 @@ class BofrotApp:
         kind = self.window_watch.update(time.monotonic(), winwatch.classify(exe, title, full))
         if kind and not self._stepped_aside:
             self._react_to_app(kind)
+
+    # ----- focus guard (v2) ------------------------------------------------------
+    def _guard(self, exe: str, title: str) -> str | None:
+        """Focusing, but on something distracting? He nags. Returns what it is."""
+        from features.focusguard import distraction
+        pomo = self.features.pomodoro
+        if not (self.settings.get("focus_guard") and pomo.focusing) or self.meeting.active:
+            self.guard.update(time.monotonic(), None)
+            return None
+        if self.chat.isVisible() or self.ai_pending or self._alerting or self.voice.busy:
+            return self.guard.what                         # you're talking to him: the nagging can wait
+        what = distraction(exe, title, self.settings.get("guard_extra") or [], self.settings.get("guard_allowed") or [])
+        event = self.guard.update(time.monotonic(), what)
+        mode, name = self.settings.get("mode"), self.memory.name or "friend"
+        if event == "back":
+            self.say(pick("guard_back", mode, name=name), "happy", hold=2.5)
+        elif event == "nag":
+            level = min(3, self.guard.level)
+            self._step_back()                              # out he comes, even over a fullscreen video
+            left = P.minutes_text(pomo.remaining(datetime.now()))
+            self.say(pick(f"guard_nag_{level}", mode, name=name, what=what, left=left),
+                     ("glum", "grumpy", "angry")[level - 1], hold=3.5)
+            self.gesture(("shake", "shake big", "stomp, shake big")[level - 1])
+        return what
+
+    def _guard_report(self) -> str:
+        """One line on how the session went, if you drifted off."""
+        drifts = self.guard.drifts
+        self.guard.reset()
+        if not drifts:
+            return ""
+        times = {1: "once", 2: "twice"}.get(drifts, f"{drifts} times")
+        return pick("guard_drifts", self.settings.get("mode"), name=self.memory.name or "friend", times=times)
 
     def _step_back(self) -> None:
         if self._stepped_aside:
@@ -1869,10 +1925,13 @@ class BofrotApp:
             if self.badge.below:
                 chat_feet = QPoint(a.x(), a.y() + self.badge.height())   # chat box goes under the timer
         self.chat.follow(chat_feet, round(85 * s), round(R.CHAR_HEIGHT * s))
+        self.text.offer.follow(a, round(85 * s * g),
+                               [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
         self.card.follow(a, round(85 * s * g),
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.text.close()
         self.thief.cancel()
         self.thief.put_back()
         self.media.stop()

@@ -677,6 +677,122 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["I haven't got any of your icons right now!"],
         "sass": ["I've got nothing of yours. Search me."],
     },
+    "text_secret": {
+        "chill": ["That looks private, like a password or a key. I'm leaving it alone."],
+        "sass": ["That looks like a password. I saw nothing."],
+    },
+    "text_nothing": {
+        "chill": ["I can't see any highlighted text. Highlight some and ask me again?"],
+        "sass": ["Nothing's highlighted. I'm good, but I'm not that good."],
+    },
+    "text_needs_key": {
+        "chill": ["I need an AI key for that one. Right-click me and choose AI brain."],
+        "sass": ["No AI key, no magic. Right-click me and choose AI brain."],
+    },
+    "text_muted": {
+        "chill": ["I'm muted right now. Say \"unmute\" and I'll read it to you."],
+        "sass": ["Read it out loud? You muted me. Say \"unmute\" first."],
+    },
+    "text_on_call": {
+        "chill": ["You're on a call, so ask me again after."],
+        "sass": ["In the middle of your call? Bold. Ask me after."],
+    },
+    "text_translated": {
+        "chill": ["Here it is in {lang}.", "All done! That's it in {lang}."],
+        "sass": ["{lang}. Nailed it.", "Ta-da. {lang}, freshly made."],
+    },
+    "text_language": {
+        "chill": ["Got it. I'll translate to {lang} unless you say otherwise."],
+        "sass": ["{lang} it is. Look at us, so worldly."],
+    },
+    "text_summarised": {
+        "chill": ["Here's the short version.", "I read it so you don't have to."],
+        "sass": ["It could have been three lines. Here they are.", "Short version. You're welcome."],
+    },
+    "text_explained": {
+        "chill": ["Here's what it means.", "Let me put that in plain words."],
+        "sass": ["Allow me to turn that into normal.", "Here. The human version."],
+    },
+    "text_saved": {
+        "chill": ["Saved it with your clips.", "Tucked away safely."],
+        "sass": ["Saved. Try to actually read it one day.", "Filed under things you'll forget."],
+    },
+    "text_not_saved": {
+        "chill": ["I couldn't save that, sorry. The file might be open somewhere."],
+        "sass": ["The file won't let me in. Is it open somewhere?"],
+    },
+    "text_clips": {
+        "chill": ["Here's everything you saved."],
+        "sass": ["Your collection. Very tasteful."],
+    },
+    "text_no_clips": {
+        "chill": ["Nothing saved yet. Highlight something and say \"save this\"."],
+        "sass": ["Empty. Highlight something and say \"save this\"."],
+    },
+    "clip_offer": {
+        "chill": ["That's a long one. Want a hand?", "Ooh, reading material. Can I help?"],
+        "sass": ["You're not going to read all that, are you?", "Wow, an essay. Need rescuing?"],
+    },
+    "code_spotted": {
+        "chill": ["Oh no, {error} on line {line}. Want me to explain?"],
+        "sass": ["{error}, line {line}. Want to know what you did?"],
+    },
+    "code_explained": {
+        "chill": ["Found it. Here's what went wrong.", "Not so scary. Have a look."],
+        "sass": ["Mystery solved. It was you.", "Here's what Python was complaining about."],
+    },
+    "clipboard_helper_on": {
+        "chill": ["I'll offer a hand when you copy something long. It stays on this PC unless you say yes."],
+        "sass": ["Watching your clipboard. It stays on this PC unless you say otherwise."],
+    },
+    "clipboard_helper_off": {
+        "chill": ["Okay, I won't offer to help with what you copy."],
+        "sass": ["Fine. Copy in peace."],
+    },
+    "code_buddy_on": {
+        "chill": ["Copy a Python error and I'll offer to explain it."],
+        "sass": ["Copy your errors and I'll explain them. I expect to be busy."],
+    },
+    "code_buddy_off": {
+        "chill": ["Okay, I'll leave your errors alone."],
+        "sass": ["You're on your own with those bugs."],
+    },
+    "focus_guard_on": {
+        "chill": ["I'll keep an eye on you while you focus."],
+        "sass": ["Guard duty. Nobody gets past me. Especially you."],
+    },
+    "focus_guard_off": {
+        "chill": ["Okay, no more guarding. I trust you."],
+        "sass": ["Guard's off. This will end well."],
+    },
+    "guard_allow": {
+        "chill": ["Okay, {what} is fine while you focus."],
+        "sass": ["{what} gets a pass. I'm watching it, though."],
+    },
+    "guard_block": {
+        "chill": ["Got it. I'll nag you about {what} while you focus."],
+        "sass": ["{what} is on my list now."],
+    },
+    "guard_nag_1": {
+        "chill": ["Psst. {what}? We're focusing.", "Is {what} part of the plan?"],
+        "sass": ["{what}? Really?", "Ah yes, {what}. Very productive."],
+    },
+    "guard_nag_2": {
+        "chill": ["Still on {what}... {left} left. You can do it.", "Come on, back to it. Only {left} left."],
+        "sass": ["Still {what}. I'm not angry, just disappointed.", "{left} left, and you're spending it on {what}."],
+    },
+    "guard_nag_3": {
+        "chill": ["Do you need a break? Say \"pause\" and I'll stop the clock."],
+        "sass": ["Say \"pause\" or close {what}. Those are the options."],
+    },
+    "guard_back": {
+        "chill": ["There you go. Back to it!", "Nice, welcome back."],
+        "sass": ["Look who's back.", "Good choice. I was about to make a scene."],
+    },
+    "guard_drifts": {
+        "chill": ["You drifted off {times}, but you came back."],
+        "sass": ["You wandered off {times}. I counted."],
+    },
     "steal_ask": {
         "chill": ["Steal? Me? Watch this.", "Keep a lookout, {name}."],
         "sass": ["Finally, a worthy job.", "You didn't see anything, {name}."],

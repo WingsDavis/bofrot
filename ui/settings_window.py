@@ -10,12 +10,14 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 from brain.reply import Reply
+from brain.text_cmds import LANGUAGES
 from brain.secrets import mask, unprotect
 from data.settings import SIZES
 from features import startup
+from features.focusguard import tidy_name
 from features.nudges import KINDS, MAX_MINUTES, MIN_MINUTES
 
 if TYPE_CHECKING:
@@ -27,6 +29,15 @@ def _note(text: str) -> QLabel:
     label.setWordWrap(True)
     label.setStyleSheet("color: #666;")
     return label
+
+
+def _scrolling(page: QWidget) -> QScrollArea:
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QScrollArea.Shape.NoFrame)
+    area.setWidget(page)
+    area.setMinimumWidth(page.minimumSizeHint().width() + area.verticalScrollBar().sizeHint().width())
+    return area
 
 
 class SettingsWindow(QDialog):
@@ -43,9 +54,10 @@ class SettingsWindow(QDialog):
         title.setFont(f)
 
         tabs = QTabWidget()
-        tabs.addTab(self._general(), "General")
+        tabs.addTab(_scrolling(self._general()), "General")      # taller than a small laptop screen
         tabs.addTab(self._nudges(), "Breaks")
         tabs.addTab(self._voice(), "Voice")
+        tabs.addTab(self._helpers(), "Helpers")
         tabs.addTab(self._brain(), "AI brain")
 
         close = QPushButton("Close")
@@ -59,6 +71,9 @@ class SettingsWindow(QDialog):
         lay.addWidget(title)
         lay.addWidget(tabs)
         lay.addLayout(buttons)
+        room = self.screen().availableGeometry()
+        wide = max(620, tabs.widget(0).widget().minimumSizeHint().width() + 70)
+        self.resize(min(wide, room.width() - 40), min(600, room.height() - 60))
 
     # ----- tabs -------------------------------------------------------------------
     def _general(self) -> QWidget:
@@ -113,7 +128,7 @@ class SettingsWindow(QDialog):
         pranks.setChecked(bool(s.get("mischief")))
         pranks.toggled.connect(lambda on: s.set("mischief", on))
         form.addRow("", pranks)
-        moves = QCheckBox("...and let him really move desktop icons (he puts them back; files are never touched)")
+        moves = QCheckBox("...and really move desktop icons (he puts them back)")
         moves.setChecked(bool(s.get("move_icons")))
         moves.toggled.connect(lambda on: s.set("move_icons", on))
         form.addRow("", moves)
@@ -327,6 +342,40 @@ class SettingsWindow(QDialog):
         convo.toggled.connect(lambda on: voice.do(Reply("", None, "convo:on" if on else "convo:off")))
         form.addRow("Conversation:", convo)
         form.addRow("", _note("Hold Ctrl+Space to talk to him any time."))
+        return w
+
+    def _helpers(self) -> QWidget:
+        s = self.app.settings
+        w = QWidget()
+        form = QFormLayout(w)
+
+        def box(label: str, text: str, key: str) -> None:
+            b = QCheckBox(text)
+            b.setChecked(bool(s.get(key)))
+            b.toggled.connect(lambda on: s.set(key, on))
+            form.addRow(label, b)
+
+        box("Focus guard:", "Nag me if I drift off during a focus session", "focus_guard")
+        for key, label, hint in (("guard_extra", "Also nag about:", "e.g. whatsapp, discord"),
+                                 ("guard_allowed", "These are fine:", "e.g. youtube")):
+            line = QLineEdit(", ".join(s.get(key) or []))
+            line.setPlaceholderText(hint)
+            line.editingFinished.connect(lambda k=key, e=line: s.set(
+                k, sorted({tidy_name(p) for p in e.text().split(",") if p.strip()})))
+            form.addRow(label, line)
+        form.addRow("", _note("He never closes or blocks anything. It only works while \"React to the app I'm "
+                              "using\" is on (General tab)."))
+        box("Clipboard:", "Offer to help when I copy a long text", "clipboard_helper")
+        box("Code buddy:", "Offer to explain Python errors I copy", "code_buddy")
+        form.addRow("", _note("These two look at what you copy, so they're off until you switch them on. Nothing is "
+                              "sent to the AI until you click, and passwords and keys are left alone."))
+        lang = QComboBox()
+        lang.addItems([x.title() for x in LANGUAGES])
+        lang.setCurrentText(str(s.get("translate_to") or "English"))
+        lang.currentTextChanged.connect(lambda t: s.set("translate_to", t))
+        form.addRow("Translate to:", lang)
+        form.addRow("", _note("Highlight text in any app, then tell him: read this, translate this to French, "
+                              "summarise this, explain this, or save this."))
         return w
 
     def _brain(self) -> QWidget:

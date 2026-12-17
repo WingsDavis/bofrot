@@ -72,7 +72,7 @@ class AIWorker(QObject):
         threading.Thread(target=run, name="bofrot-thought", daemon=True).start()
         return rid
 
-    def task(self, instruction: str, text: str) -> int:
+    def task(self, instruction: str, text: str, temperature: float = 0.9, tokens: int = 2500) -> int:
         """A text job on a background thread."""
         self._latest_task += 1
         rid = self._latest_task
@@ -80,7 +80,7 @@ class AIWorker(QObject):
 
         def run() -> None:
             try:
-                out = self.brain.task(instruction, text, key)
+                out = self.brain.task(instruction, text, key, temperature, tokens)
             except AIError as e:
                 self.task_failed.emit(rid, e.kind)
                 return

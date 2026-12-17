@@ -241,6 +241,38 @@ but stays seated, and nudges wait for the break. When a session ends he dings an
 celebrates, with a cheer in chill mode or a roast in sass mode, and he calls you back when
 the break is over. A running timer survives a restart.
 
+**Focus guard** (v2): drift off to YouTube, Instagram, Reddit, a game and so on during a focus
+session, and after about 10 seconds he shakes his head and nags, a bit harder each time, then
+welcomes you back. He never closes or blocks anything. Say `allow youtube during focus` or
+`whatsapp is distracting` to change what counts, and `focus guard off` to stop it. It uses the same
+window name and title as window awareness, so it only works while that's on.
+
+### Highlighted text
+
+Highlight text in any app, then tell him (or right-click him > **Highlighted text**):
+
+| Try | He... |
+|---|---|
+| `read this` | reads it out loud; say `stop` or click his bubble to stop him |
+| `translate this to French`, `translate good morning to Spanish` | translates it (`always translate to French` sets the default) |
+| `summarise this` | gives you the short version |
+| `explain this`, `explain this error` | puts it in plain words |
+| `save this`, `show my clips` | keeps it in `Saved clips.txt` |
+
+With nothing highlighted, he uses what you last copied. He copies with Ctrl+Insert and then puts
+your clipboard back. Translating, summarising and explaining need an AI key and send that text to
+your AI provider. Common Python errors are explained without one.
+
+Two helpers watch what you copy, so both are **off until you switch them on** (**Settings >
+Helpers**, or say so):
+
+- **Clipboard helper** (`clipboard helper on`): copy a long text and he holds out buttons to
+  summarise, translate, read or save it.
+- **Code buddy** (`code buddy on`): copy a Python error and he offers to explain it.
+
+Nothing is sent to the AI until you click. Passwords and keys he recognises are left alone, and your
+Windows user name is taken out of file paths in errors before they're sent.
+
 ### Nudges
 
 Every hour he reminds you to drink water, and every hour (half an hour later) to stretch.
@@ -331,8 +363,7 @@ something off your desktop and runs off with it on his head (click him to catch 
 - Windows has to let icons move: right-click the desktop > **View** and untick **Auto arrange
   icons**. With it on he only pretends. You can also switch moving off in **Settings > General**.
 
-The pranks have their own switch there too. Switch
-them off in **Settings > General**. Chaos mode is the louder version.
+The pranks have their own switch there too. Chaos mode is the louder version.
 
 **Set pieces:** the rest of the time, when nothing else is going on, he does one of:
 looking around, stretching, waving, juggling sparks, sneezing, chasing a fly, or tapping
@@ -602,7 +633,7 @@ Add the clip to `CLIPS` in `build_anim.py` first (speed, loop, trim). The idle c
 
 Settings, memory and everything he keeps for you are JSON files in `%APPDATA%\Bofrot\`:
 `settings.json`, `memory.json`, `reminders.json`, `notes.json`, `todos.json`,
-`countdowns.json`, `pomodoro.json`. Each is written atomically, so a crash can't leave half a file.
+`countdowns.json`, `pomodoro.json`. Text you save is in `Saved clips.txt`. Each JSON file is written atomically, so a crash can't leave half a file.
 
 ## Tests
 

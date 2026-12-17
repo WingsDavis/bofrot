@@ -29,6 +29,10 @@ class BofrotMenu(QMenu):
         self.feed_action = self.addAction("Feed him a bofrot", app.feed)
         self.addAction("Read his diary", app.show_diary)
         self.addAction("Tidy my desktop…", app.offer_tidy)
+        text = self.addMenu("Highlighted text")
+        for label, what in (("Read it out loud", "read"), ("Translate it", "translate"), ("Sum it up", "summarise"),
+                            ("Explain it", "explain"), ("Save it", "save"), ("My saved clips", "clips")):
+            text.addAction(label, lambda w=what: app.text.asked(w))
         games = self.addMenu("Play a game")
         games.addAction("Rock, paper, scissors", lambda: app.start_game("rps"))
         games.addAction("Catch Bofrot", lambda: app.start_game("catch"))

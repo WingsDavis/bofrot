@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import unittest
 from datetime import datetime
 
@@ -117,9 +118,10 @@ class Tools(unittest.TestCase):
 
     def test_every_command_he_is_told_about_exists(self):
         h = self.handler()
-        fill = {"TEXT": "stretch", "THING": "exam", "CITY": "Leeds", "APP OR SITE OR FOLDER": "youtube"}
+        fill = {"TEXT": "stretch", "THING": "exam", "CITY": "Leeds", "APP OR SITE OR FOLDER": "youtube",
+                "APP OR SITE": "youtube", "LANGUAGE": "French"}
         for line in A.COMMANDS.splitlines():
-            for command in line.split(" | "):
+            for command in re.sub(r" \(.*\)$", "", line).split(" | "):
                 for k, v in fill.items():
                     command = command.replace(k, v)
                 self.assertIsNotNone(h.run(command), command)

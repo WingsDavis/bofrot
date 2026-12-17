@@ -54,6 +54,12 @@ DEFAULTS: dict[str, Any] = {
     "mischief": True,         # v2: small harmless pranks
     "move_icons": True,       # v2: may really move desktop icons when he "steals" them (always puts them back)
     "borrowed_icons": {},     # v2: icons he has moved: {path: [home x, home y, now x, now y]}
+    "focus_guard": True,      # v2: nags if you drift off in a focus session (uses window_aware's readings)
+    "guard_extra": [],        # v2: apps and sites you said are distracting
+    "guard_allowed": [],      # v2: ones you said are fine
+    "clipboard_helper": False,  # v2: offers help with long text you copy (looks at the clipboard)
+    "code_buddy": False,      # v2: offers to explain Python errors you copy (looks at the clipboard)
+    "translate_to": "English",  # v2: for "translate this" without a language
     "chaos_mode": False,      # v2: random silliness (dancing, fake errors, hide and seek)
     "unplugged_mode": True,   # v2: shouts when the charger is pulled, then saves power on battery
     "daytime": {},            # v2: which time-of-day lines have fired (so restarts don't repeat)
