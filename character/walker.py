@@ -82,6 +82,7 @@ class Walker(QObject):
         self._timer.timeout.connect(self._tick)
         self.next_at = time.monotonic() + self.rng.uniform(25, 50)
         self.frozen: Callable[[], bool] | None = None      # while this is true he stands still (sneaking)
+        self._asked = False                   # you asked for this: fine even during a call or focus time
         self._chatty = False                  # asked to go: his reply bubble may come along
 
     # ----- state ---------------------------------------------------------------------
@@ -96,6 +97,11 @@ class Walker(QObject):
                 and not self.app.percher.active and not self.app.peeker.active
                 and not self.app.climber.active)
 
+    @property
+    def on_errand(self) -> bool:
+        """Doing something you asked for."""
+        return self.walking and self._asked
+
     def schedule(self, level: str) -> None:
         lo, hi = GAPS.get(level, GAPS["okay"])
         # Not clockwork: sometimes twice in a row, sometimes not for ages.
@@ -109,7 +115,7 @@ class Walker(QObject):
         return (not app.pet.isVisible() or bubble or chat
                 or app.card.isVisible() or app.ai_pending or app._alerting
                 or app.voice.in_conversation or app.voice.busy or self.a._dragging
-                or app.life.state != "awake" or app.quiet or app.chaos.active
+                or app.life.state != "awake" or (app.quiet and not self._asked) or app.chaos.active
                 or app.percher.active or app.peeker.active or app.climber.off_floor
                 or app.thrower.active or app.playing or app.friend.active)
 
@@ -132,7 +138,7 @@ class Walker(QObject):
         `chatty`: you asked him to, so the bubble with his answer can come along."""
         if self.walking:
             self.stop()
-        self._chatty = chatty
+        self._chatty = self._asked = chatty
         level = self.app.life.mood.level
         self.frozen = None
         if routine is None and self.rng.random() < MAKE_IT_UP:
@@ -155,7 +161,7 @@ class Walker(QObject):
         if self.walking:
             self.stop(face_front=False)
         lo, hi = self._limits()
-        self._chatty = False
+        self._chatty = self._asked = False
         self.frozen = None
         self.routine = "go_to"
         self.steps = [("walk", min(hi, max(lo, x)), speed, False), ("face", 1)]
@@ -168,11 +174,11 @@ class Walker(QObject):
         self._timer.start(TICK_MS)
         self._next_step()
 
-    def run(self, steps: list[tuple], routine: str) -> None:
+    def run(self, steps: list[tuple], routine: str, asked: bool = True) -> None:
         """Act out a list of steps someone else planned (his bubble can come along)."""
         if self.walking:
             self.stop(face_front=False)
-        self._chatty, self.frozen = True, None
+        self._chatty, self._asked, self.frozen = True, asked, None
         self.routine, self.steps, self.current = routine, list(steps), None
         self._x = float(self.app.pet.anchor().x())
         self._last = time.monotonic()

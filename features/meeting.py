@@ -4,7 +4,8 @@ and no chaos until the call ends.
 
 Windows keeps track of which apps are using the mic (Settings > Privacy > Microphone
 shows the same thing); this reads that, from the registry, every few seconds.
-Bofrot's own listening (python.exe / Bofrot.exe) doesn't count.
+Bofrot's own listening (python.exe / Bofrot.exe, and the Windows speech engine he
+uses for the wake word) doesn't count.
 """
 from __future__ import annotations
 
@@ -12,7 +13,8 @@ import winreg
 from pathlib import PureWindowsPath
 
 BASE = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
-OURSELVES = ("python.exe", "pythonw.exe", "bofrot.exe")
+# SpeechRuntime is Windows' speech engine: it holds the mic while he listens for "hey Bofrot".
+OURSELVES = ("python.exe", "pythonw.exe", "bofrot.exe", "speechruntime.exe", "speechruntime")
 START_AFTER_S = 8.0          # mic in use this long: a call (not a quick voice note)
 END_AFTER_S = 20.0           # released this long: the call's over (survives a brief re-join)
 FRIENDLY = {"zoom": "Zoom", "teams": "Teams", "chrome": "your browser", "msedge": "your browser",

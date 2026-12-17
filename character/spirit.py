@@ -281,7 +281,7 @@ class Spirit(QObject):
             self.a.hop(22)
 
     def _steal(self) -> None:
-        self.app.thief.start()
+        self.app.thief.start(asked=False)
 
     def _stare(self) -> None:
         """Closer... closer..."""

@@ -48,5 +48,14 @@ class Watch(unittest.TestCase):
                 self.assertTrue(pick(key, mode, name="Sam", app="Zoom", minutes="25"))
 
 
+
+class OwnEars(unittest.TestCase):
+    def test_his_own_wake_word_is_not_a_call(self):
+        from features.meeting import is_ourselves
+        for app in (r"C:#Windows#System32#Speech_OneCore#Common#SpeechRuntime.exe", "C:#x#pythonw.exe"):
+            self.assertTrue(is_ourselves(app), app)
+        self.assertFalse(is_ourselves("C:#Program Files#Zoom#bin#Zoom.exe"))
+
+
 if __name__ == "__main__":
     unittest.main()

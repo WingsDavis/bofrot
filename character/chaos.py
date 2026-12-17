@@ -103,6 +103,7 @@ class Chaos:
         self.hiding = False
         self._home: QPoint | None = None
         self._hide_serial = 0
+        self._asked = False
         self._cover = None                                # the icon he's hiding behind
         self._error: FakeError | None = None
         self._last: str | None = None
@@ -129,6 +130,7 @@ class Chaos:
 
     # ----- starting ----------------------------------------------------------------------
     def start(self, event: str | None = None) -> str:
+        self._asked = event is not None
         if event is None:
             weights = dict(EVENTS)
             if self._last in weights:
@@ -272,7 +274,7 @@ class Chaos:
             self.a.hop(26)
 
     def _steal(self) -> None:
-        if not self.app.thief.start():
+        if not self.app.thief.start(asked=self._asked):
             self._dance()
 
     def _sneeze(self) -> None:

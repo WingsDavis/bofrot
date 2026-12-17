@@ -1205,7 +1205,8 @@ class BofrotApp:
             self._meeting_over(self.meeting.minutes(time.monotonic()))
 
     def _meeting_started(self) -> None:
-        self.walker.stop()
+        if not self.walker.on_errand:
+            self.walker.stop()
         self.peeker.cancel()
         self.friend.cancel()
         self._off_wall()

@@ -248,7 +248,8 @@ class Thief:
                              ("call", here)], "point")
 
     # ----- the job ------------------------------------------------------------------------------
-    def start(self, icon: D.Icon | None = None, to: tuple[float, float] | None = None) -> bool:
+    def start(self, icon: D.Icon | None = None, to: tuple[float, float] | None = None,
+              asked: bool = True) -> bool:
         """Steal something (he picks), or carry `icon` to `to` and leave it there."""
         app, rng = self.app, self.rng
         if self.active or app.percher.active or app.climber.active or app.peeker.active or app.friend.active:
@@ -301,7 +302,7 @@ class Thief:
         steps += [("walk", far, 1.1 if self.keep else rng.uniform(1.9, 2.4), False), ("face", 1)]
         steps += [] if self.keep else [("improv", show_off)]
         steps += [("call", self._leave_it if self.real else self.give_back), ("pause", FLY_S + .5)]
-        walker.run(steps, "steal")
+        walker.run(steps, "steal", asked)
         self._timer.start(WATCH_MS)
         return True
 
