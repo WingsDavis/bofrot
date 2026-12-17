@@ -232,6 +232,9 @@ class BofrotApp:
         self._gitnag_timer.start(CHECK_S * 1000)
         from character.spirit import Spirit
         self.spirit = Spirit(self)                       # thoughts, pranks and lines of his own
+        from character.thief import Thief
+        self.thief = Thief(self)                         # v2: steals your desktop icons (and gives them back)
+        QTimer.singleShot(5000, self.thief.put_back)     # anything left out of place last time
         from features.friend import Friend
         self.friend = Friend(self)                       # v2: Pip drops by now and then
         from features.games.catch import CatchGame
@@ -263,6 +266,7 @@ class BofrotApp:
         self.peeker.cancel()
         self.climber.cancel()
         self.thrower.cancel()                            # caught him mid-air
+        self.thief.cancel()
         self.catch.stop()
         self.friend.cancel()
         self.animator.set_dragging(True)
@@ -281,6 +285,7 @@ class BofrotApp:
         self._stepped_aside = False
         if self.pet.isVisible():
             self.chaos.cancel()
+            self.thief.cancel()
             self.peeker.cancel()
             self._off_wall()
             self._off_perch()
@@ -585,6 +590,18 @@ class BofrotApp:
         self.say(self.commands._reply("ai_key_saved", None).text, "excited", hold=3.0)
         self.animator.hop(34)
 
+    def show(self, commands: list[str]) -> None:
+        """Do these one after another, each once he's free (python main.py --do "dance" "steal something")."""
+        if not commands:
+            return
+        if self.life.state != "awake":
+            self.life.wake(startled=False)
+        if self.walker.walking or self.life.busy():
+            QTimer.singleShot(500, lambda: self.show(commands))
+            return
+        self.handle_text(commands[0])
+        QTimer.singleShot(2500, lambda: self.show(commands[1:]))
+
     def _typed_text(self, text: str) -> None:
         self.voice.end_conversation()          # switched to the keyboard
         self.handle_text(text)
@@ -629,6 +646,12 @@ class BofrotApp:
             self.voice.end_conversation()
             self.media.send(reply.action[6:])
             self.say(reply.text, reply.expression, hold=2.0)
+            return
+        if reply.action and reply.action.startswith("icon:"):
+            self.voice.end_conversation()
+            what = reply.action[5:]
+            self.say(reply.text, reply.expression, hold=1.0)
+            QTimer.singleShot(900, lambda: self.thief.asked(what))
             return
         if reply.action == "friend:call":
             self.voice.end_conversation()
@@ -685,10 +708,10 @@ class BofrotApp:
             self.settings.set("walk_around", what != "stay")
             if what == "stay":
                 self.walker.stop()
-            elif what == "go":
+            elif what in ("go", "tour"):
                 self.voice.end_conversation()            # off he goes; no follow-up listening
                 self.say(reply.text, reply.expression, hold=2.5)
-                self.walker.start(chatty=True)
+                self.walker.start("tour" if what == "tour" else None, chatty=True)
                 return
         if reply.hop:
             self.animator.hop(30)
@@ -1793,6 +1816,10 @@ class BofrotApp:
     def _clicked(self) -> None:
         if self.catch.active:
             return                                       # the catch game already counted it
+        if self.thief.carrying:
+            self.walker.stop()
+            self.thief.caught()                          # red-handed
+            return
         if self.chaos.hiding:
             self.chaos.found()                           # hide and seek: you found him!
             return
@@ -1845,6 +1872,8 @@ class BofrotApp:
                          [w.frameGeometry() for w in (self.bubble, self.badge) if w.isVisible()])
 
     def _on_quit(self) -> None:
+        self.thief.cancel()
+        self.thief.put_back()
         self.media.stop()
         self.friend.cancel()
         self.catch.stop()

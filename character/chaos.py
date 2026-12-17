@@ -8,6 +8,7 @@ Every few minutes, when he's free, he does one of:
   sneeze        a big sneeze, then a full-body shake
   hide          hide and seek: he shrinks, hides somewhere on screen, and you click
                 him to find him (he gives up and comes back after a while)
+  steal         pretends to steal something off your desktop (character/thief.py)
 
 Nothing here touches your files or other windows: the error box is his own
 little window and closes by itself. Hide and seek can also be started any
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
     from app import BofrotApp
 
 GAP = (3 * 60, 7 * 60)            # s between chaos events
-EVENTS = {"dance": 3, "doze": 2, "fake_error": 2, "sneeze": 2, "hide": 2, "grab_cursor": 2}
+EVENTS = {"dance": 3, "doze": 2, "fake_error": 2, "sneeze": 2, "hide": 2, "grab_cursor": 2, "steal": 2}
 GRAB_REACH = 450                  # px: the pointer has to be this close for him to grab it
 HIDE_GROW = 0.55                  # how small he gets while hiding
 HIDE_GIVE_UP = 75.0               # s before he gives up and comes back
@@ -102,6 +103,7 @@ class Chaos:
         self.hiding = False
         self._home: QPoint | None = None
         self._hide_serial = 0
+        self._cover = None                                # the icon he's hiding behind
         self._error: FakeError | None = None
         self._last: str | None = None
         self._grab: dict | None = None                    # grabbing your mouse pointer
@@ -269,6 +271,10 @@ class Chaos:
             self.app.say(self._line("chaos_cursor_laugh"), "celebrating", hold=2.5)
             self.a.hop(26)
 
+    def _steal(self) -> None:
+        if not self.app.thief.start():
+            self._dance()
+
     def _sneeze(self) -> None:
         a = self.a
         took = antics.sneeze(a)
@@ -308,8 +314,14 @@ class Chaos:
                       round(self.rng.uniform(area.top() + size * 1.3, area.bottom() - 2)))
         self.a.set_grow(HIDE_GROW)
         self.a.grow.x = self.a.grow.v = 0.0               # small at once, no wobble
+        behind = self.app.thief.hiding_place(225 * pet.scale * HIDE_GROW)
+        if behind is not None:                            # v2: behind one of your real icons
+            spot, self._cover = behind
         pet.move_anchor_to(spot)
         pet.show()
+        if self._cover is not None:
+            self._cover.show()
+            self._cover.raise_()
         self.a.start()
         self.a.express("smug", hold=HIDE_GIVE_UP)
         QTimer.singleShot(int(HIDE_GIVE_UP * 1000), lambda: self._give_up(serial))
@@ -326,7 +338,14 @@ class Chaos:
         if self.hiding and serial == self._hide_serial:
             self._come_back("chaos_hide_give_up", "smug")
 
+    def _uncover(self) -> None:
+        if self._cover is not None:
+            self._cover.close()
+            self._cover.deleteLater()
+            self._cover = None
+
     def _come_back(self, line: str, expression: str) -> None:
+        self._uncover()
         self.hiding = False
         self._hide_serial += 1
         pet = self.app.pet
@@ -352,6 +371,7 @@ class Chaos:
         if self._error is not None:
             self._error.close()
             self._error = None
+        self._uncover()
         if self.hiding:
             self.hiding = False
             self._hide_serial += 1

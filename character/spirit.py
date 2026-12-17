@@ -3,7 +3,8 @@
   thoughts  with an AI key, now and then he thinks for himself: says something
             that has just occurred to him, or goes and does something
   pranks    small, harmless mischief: creeping up on your pointer (he freezes
-            when you move it), knocking on the glass, a fake nap, a staring match
+            when you move it), knocking on the glass, a fake nap, a staring match,
+            pretending to steal a desktop icon
   lines     keeps his stock of freshly written lines topped up (brain/fresh.py)
 
 None of it happens while you're focusing, on a call, away or talking to him, and
@@ -212,7 +213,7 @@ class Spirit(QObject):
 
     # ----- mischief ---------------------------------------------------------------------------------
     def prank(self, name: str | None = None) -> str:
-        options = {"creep": 4, "knock": 2, "nap": 2, "stare": 2, "wordless": 3}
+        options = {"creep": 4, "knock": 2, "nap": 2, "stare": 2, "wordless": 3, "steal": 3}
         options.pop(self._last_prank, None)
         name = name or self.rng.choices(list(options), list(options.values()))[0]
         self._last_prank = name
@@ -278,6 +279,9 @@ class Spirit(QObject):
         else:
             self.a.express("smug", hold=1.5)
             self.a.hop(22)
+
+    def _steal(self) -> None:
+        self.app.thief.start()
 
     def _stare(self) -> None:
         """Closer... closer..."""

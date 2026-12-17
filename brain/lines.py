@@ -632,6 +632,59 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["You blinked!", "I win the staring contest, {name}."],
         "sass": ["You blinked. Weak.", "I don't even have eyelids, and I still beat you."],
     },
+    "thief_got": {
+        "chill": ["Ooh, {file}! Mine now.", "I'm just borrowing {file}. Forever.", "Finders keepers! Hello, {file}."],
+        "sass": ["{file}? Never heard of it.", "You weren't using {file} anyway.", "{file} belongs to me now. Bye!"],
+    },
+    "thief_back": {
+        "chill": ["Okay, okay. {file} goes back.", "I was only joking. Here's {file}!"],
+        "sass": ["{file} is boring. Have it back.", "Fine. {file} clashes with my antenna anyway."],
+    },
+    "thief_caught": {
+        "chill": ["Ah! You caught me. Take {file}!", "{file}? I was dusting it!"],
+        "sass": ["{file} was like this when I found it.", "I want a lawyer. Take {file}."],
+    },
+    "icon_ok": {
+        "chill": ["On it!", "Leave it to me."],
+        "sass": ["Fine, I'll do the heavy lifting.", "Stand back. Professional at work."],
+    },
+    "icon_here": {
+        "chill": ["{file} is right up here! Column {column}, row {row}.", "Found {file}: column {column}, row {row}."],
+        "sass": ["{file}. Column {column}, row {row}. You're welcome.",
+                 "Column {column}, row {row}: {file}. It was there all along."],
+    },
+    "icon_missing": {
+        "chill": ["I can't see {file} on your desktop."],
+        "sass": ["{file}? Not on this desktop."],
+    },
+    "icon_moved": {
+        "chill": ["Phew. {file} lives here now!", "There! {file}, delivered."],
+        "sass": ["{file}, delivered. No tip?", "Done. My back hurts. {file} is heavy."],
+    },
+    "icon_left": {
+        "chill": ["I think {file} looks better here.", "I redecorated! {file} likes the view."],
+        "sass": ["{file} lives here now. Deal with it.", "Feng shui, {name}. {file} needed this."],
+    },
+    "icon_auto": {
+        "chill": ['Windows keeps snapping my work back! Right-click the desktop, choose View, and untick "Auto arrange icons".'],
+        "sass": ['Windows undoes everything I move. Right-click the desktop, View, untick "Auto arrange icons". Then we talk.'],
+    },
+    "icon_back": {
+        "chill": ["All back where it was!"],
+        "sass": ["Back where it was. Boring, but fine."],
+    },
+    "icon_nothing": {
+        "chill": ["I haven't got any of your icons right now!"],
+        "sass": ["I've got nothing of yours. Search me."],
+    },
+    "steal_ask": {
+        "chill": ["Steal? Me? Watch this.", "Keep a lookout, {name}."],
+        "sass": ["Finally, a worthy job.", "You didn't see anything, {name}."],
+    },
+    "walk_tour": {
+        "chill": ["Off I go! The whole screen.", "Grand tour time!"],
+        "sass": ["Inspecting my property.", "Make way, coming through."],
+    },
     "mind_facts": {
         "chill": ["Here's what I remember about you."],
         "sass": ["My file on you. It's growing."],

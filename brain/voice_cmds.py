@@ -60,7 +60,8 @@ _CHAOS_OFF = re.compile(r"^(?:(?:turn |switch )?off chaos(?: mode)?|chaos(?: mod
 _CHAOS_GO = re.compile(r"^(?:do something (?:chaotic|silly|random|funny)|surprise me|cause (?:some )?chaos"
                        r"|be silly|do something weird)(?: please)?$")
 _HIDE = re.compile(r"^(?:(?:let'?s |wanna |want to |do you want to )?play hide and (?:go )?seek|hide and (?:go )?seek"
-                   r"|go hide|hide from me)(?: please)?[?!.]*$")
+                   r"|go hide|hide from me|hide behind (?:my |an? |one of my |the )?(?:icons?|folders?|files?|shortcuts?))"
+                   r"(?: please)?[?!.]*$")
 _DANCE = re.compile(r"^(?:dance|do a (?:little )?dance|dance for me|show me your moves|bust a move|can you dance)"
                     r"(?: please)?[?!.]*$")
 _FEED = re.compile(r"^(?:feed (?:you|bofrot|him)|(?:here'?s|have|want) (?:a |some )?(?:bofrot|snack|treat|food)"
@@ -104,6 +105,20 @@ _HANG = re.compile(r"^(?:hang (?:from|off|on) (?:the )?(?:top|ceiling|screen)|go
 _PEEK = re.compile(r"^(?:peekaboo|peek-?a-?boo|play peekaboo|hide behind (?:the |my |this )?window|peek(?: out)?)"
                    r"(?: please)?[?!.]*$")
 _GRAB = re.compile(r"^(?:grab|steal|take|catch) (?:my |the )?(?:cursor|pointer|mouse)(?: please)?[?!.]*$")
+_STEAL = re.compile(r"^(?:(?:can you |go |go and )?steal (?:something|stuff|things|an icon|my icons?|icons?|a file|my files?"
+                    r"|from (?:me|my desktop)|something (?:from|off) (?:me|my desktop))|be a thief|rob me)(?: please)?[?!.]*$")
+_ICON_KIND = r"(?:desktop )?(?:icon|folder|file|shortcut)"
+_ICON_FIND = re.compile(rf"^(?:where(?:'s| is)|find|point (?:to|at)|show me) (?:my |the )?(?P<name>.+?) {_ICON_KIND}"
+                        r"(?: on (?:my |the )?desktop)?(?: please)?[?!.]*$|^where(?:'s| is) (?:my |the )?(?P<name2>.+?) "
+                        r"on (?:my |the )?desktop[?!.]*$", re.I)
+_ICON_MOVE = re.compile(rf"^(?:can you )?(?:move|put|drag|carry|take) (?:my |the )?(?P<name>.+?)(?: {_ICON_KIND})? "
+                        r"(?:to|in|into|on|at) the (?P<where>(?:top|bottom|middle|centre|center|left|right)"
+                        r"(?:[ -](?:left|right|middle|centre|center))?)(?: corner| side| edge)?"
+                        r"(?: of (?:my |the )?(?:screen|desktop))?(?: please)?[?!.]*$", re.I)
+_ICON_BACK = re.compile(r"^(?:put|give|move) (?:me )?(?:my |the |that |it|them|everything)?(?:icons?|folders?|shortcuts?)?"
+                        r" ?back(?: where (?:it|they) (?:was|were|belongs?|goes?|go))?(?: please)?[?!.]*$", re.I)
+_TOUR = re.compile(r"^(?:go |can you )?(?:walk|run|go) (?:across|over|all over|all the way across|around) (?:the |my )?"
+                   r"(?:whole |entire )?screen(?: please)?[?!.]*$|^(?:do |go on )?(?:a |the )?(?:grand )?tour$")
 _TRICK = re.compile(r"^(?:(?:can you |could you |will you )?(?:do|show me|perform) (?:a |another |some |your )?tricks?"
                     r"|tricks?|another (?:one|trick))(?: please)?[?!.]*$")
 _STREAK = re.compile(r"^(?:what(?:'s| is) (?:my|your) (?:streak|level|xp)|(?:my |your )?(?:streak|level|xp)"
@@ -157,6 +172,11 @@ class VoiceCommands:
             (lambda t: _HANG.match(t) is not None, lambda t, raw: self._walk("climb_ask", "climb:top", "excited")),
             (lambda t: _PEEK.match(t) is not None, lambda t, raw: self._walk("peek_ask", "peek:go", "smug")),
             (lambda t: _GRAB.match(t) is not None, lambda t, raw: self._walk("chaos_grab_ask", "chaos:grab_cursor", "smug")),
+            (lambda t: _STEAL.match(t) is not None, lambda t, raw: self._walk("steal_ask", "chaos:steal", "smug")),
+            (lambda t: _ICON_BACK.match(t) is not None, lambda t, raw: self._walk("icon_ok", "icon:back", "content")),
+            (lambda t: _ICON_MOVE.match(t) is not None, self._icon_move),
+            (lambda t: _ICON_FIND.match(t) is not None, self._icon_find),
+            (lambda t: _TOUR.match(t) is not None, lambda t, raw: self._walk("walk_tour", "walk:tour", "excited")),
             (lambda t: _TRICK.match(t) is not None, lambda t, raw: self._walk("trick_ask", "trick:any", "excited")),
             (lambda t: _STREAK.match(t) is not None, lambda t, raw: self._walk("streak_ask", "streak:show", "happy")),
             (lambda t: _DIARY.match(t) is not None, lambda t, raw: self._walk("diary_show", "diary:show", "content")),
@@ -170,6 +190,14 @@ class VoiceCommands:
     def _act(self, key: str, action: str, expression: str | None = None) -> Reply:
         # No text yet: the app does the action, then picks the line (it knows the voice's name).
         return Reply("", expression, action, line=key)
+
+    def _icon_find(self, t: str, raw: str) -> Reply:
+        m = _ICON_FIND.match(raw)
+        return self._walk("icon_ok", f"icon:find:{m.group('name') or m.group('name2')}", "thinking")
+
+    def _icon_move(self, t: str, raw: str) -> Reply:
+        m = _ICON_MOVE.match(raw)
+        return self._walk("icon_ok", f"icon:move:{m.group('where').lower()}:{m.group('name')}", "excited")
 
     def _dream(self, t: str, raw: str) -> Reply:
         from character.effects import Dream

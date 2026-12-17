@@ -314,7 +314,24 @@ twice. Most walks are improvised too: he changes his mind, dashes, hops, walks b
 moves while he talks, and sometimes answers a click with a gesture instead of words.
 
 **Little pranks:** now and then he sneaks up on your mouse pointer (he freezes when you move
-it), knocks on the inside of the screen, fakes a nap or has a staring contest with you. Switch
+it), knocks on the inside of the screen, fakes a nap, has a staring contest with you, or "steals"
+something off your desktop and runs off with it on his head (click him to catch him).
+
+**Your desktop icons:** he knows where your icons and folders are.
+
+- **Stealing:** he picks an icon you can see, carries it across the screen, leaves it
+  somewhere else for a bit, then puts it back exactly where it was.
+- **Hiding:** in hide and seek he hides behind a real icon or folder, peeking over the top
+  ("hide behind my folders").
+- **Useful too:** "where's the essay folder?", "move the Chrome icon to the top right", "put my
+  icons back".
+- He only changes where an icon sits, like dragging it with the mouse. Files and folders are
+  never opened, renamed, moved or deleted. If he's closed halfway through, he puts things back
+  when he quits or next starts. Icon names stay on your PC.
+- Windows has to let icons move: right-click the desktop > **View** and untick **Auto arrange
+  icons**. With it on he only pretends. You can also switch moving off in **Settings > General**.
+
+The pranks have their own switch there too. Switch
 them off in **Settings > General**. Chaos mode is the louder version.
 
 **Set pieces:** the rest of the time, when nothing else is going on, he does one of:

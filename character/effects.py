@@ -1052,6 +1052,25 @@ class Shh(Effect):
         p.setPen(Qt.PenStyle.NoPen)
 
 
+class Loot(Effect):
+    """v2: something he "stole", balanced on his head. `image` is set by character/thief.py."""
+    loop = True
+    sticky = True                                # survives changes of expression
+    image = None
+    SIZE = 62
+
+    def paint(self, p: QPainter, t: float, at: Anchors) -> None:
+        if Loot.image is None:
+            return
+        spot, s = at.head(-12, -192), self.SIZE
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        p.translate(spot)
+        p.rotate(7 * math.sin(t * 5.3) + 3 * math.sin(t * 8.1))       # only just balancing
+        p.drawPixmap(QRectF(-s / 2, -s, s, s), Loot.image, QRectF(Loot.image.rect()))
+        p.restore()
+
+
 class EffectLayer:
     def __init__(self, antenna_tip: Callable[[], tuple[float, float]]) -> None:
         self._effects: list[Effect] = []
@@ -1091,6 +1110,7 @@ class EffectLayer:
             "rps_scissors": RpsScissors,
             "frost": Frost,
             "salute": Salute,
+            "loot": Loot,
         }
 
     def set(self, names: tuple[str, ...], now: float) -> None:

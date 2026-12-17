@@ -52,6 +52,8 @@ DEFAULTS: dict[str, Any] = {
     "free_will_used": None,   # v2: [date, background AI requests today]
     "free_will_sees_app": False,   # v2: his thoughts may know what sort of app you're in (sent to the AI)
     "mischief": True,         # v2: small harmless pranks
+    "move_icons": True,       # v2: may really move desktop icons when he "steals" them (always puts them back)
+    "borrowed_icons": {},     # v2: icons he has moved: {path: [home x, home y, now x, now y]}
     "chaos_mode": False,      # v2: random silliness (dancing, fake errors, hide and seek)
     "unplugged_mode": True,   # v2: shouts when the charger is pulled, then saves power on battery
     "daytime": {},            # v2: which time-of-day lines have fired (so restarts don't repeat)

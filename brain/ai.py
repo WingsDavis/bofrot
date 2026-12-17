@@ -116,7 +116,7 @@ start pomodoro | pause | resume | stop pomodoro | focus score | brief me
 track habit THING | show habits | search TEXT | search youtube for TEXT | open APP OR SITE OR FOLDER
 play music | pause the music | next song | previous song | what's this song
 how's my pc | what's the weather | my city is CITY | what time is it | what's the date | what's 45 times 12 | flip a coin | roll a dice
-go for a walk | stay | walk around freely | dance | do a trick | climb the wall | hang from the top | sit on the window | get down | play peekaboo | hide and seek | grab my cursor | surprise me
+go for a walk | walk across the screen | steal something | hide behind an icon | where is the NAME icon | move the NAME icon to the top right | put my icons back | stay | walk around freely | dance | do a trick | climb the wall | hang from the top | sit on the window | get down | play peekaboo | hide and seek | grab my cursor | surprise me
 play rock paper scissors | play catch | typing race | call your friend | show your diary | show my streak | tidy my desktop | feed you
 sass mode | chill mode | talk faster | talk slower | mute | unmute | stop listening"""
 

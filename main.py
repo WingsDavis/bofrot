@@ -7,7 +7,7 @@ import sys
 # numpy only does small audio jobs here: one maths thread saves memory.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-from PySide6.QtCore import QLockFile
+from PySide6.QtCore import QLockFile, QTimer
 from PySide6.QtWidgets import QApplication
 
 from data.storage import app_dir
@@ -26,6 +26,8 @@ def main() -> int:
 
     from app import BofrotApp
     bofrot = BofrotApp(qapp)  # noqa: F841  (kept alive for the event loop)
+    if "--do" in sys.argv:                 # python main.py --do "walk across the screen" "steal something"
+        QTimer.singleShot(4000, lambda: bofrot.show(sys.argv[sys.argv.index("--do") + 1:]))
     code = qapp.exec()
     lock.unlock()
     return code

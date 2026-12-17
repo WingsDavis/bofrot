@@ -168,6 +168,18 @@ class Walker(QObject):
         self._timer.start(TICK_MS)
         self._next_step()
 
+    def run(self, steps: list[tuple], routine: str) -> None:
+        """Act out a list of steps someone else planned (his bubble can come along)."""
+        if self.walking:
+            self.stop(face_front=False)
+        self._chatty, self.frozen = True, None
+        self.routine, self.steps, self.current = routine, list(steps), None
+        self._x = float(self.app.pet.anchor().x())
+        self._last = time.monotonic()
+        self.a.interrupt()
+        self._timer.start(TICK_MS)
+        self._next_step()
+
     def stop(self, face_front: bool = True) -> None:
         """Stop where he is (something needs him)."""
         if not self.walking:
@@ -248,6 +260,21 @@ class Walker(QObject):
             elif rng.random() < .6:
                 plan.append(("pause", rng.uniform(.2, 1.8)))
         return plan + [("pause", .2), ("face", 1)]
+
+    def _plan_tour(self, speed: float) -> list[tuple]:
+        """The whole width of the screen and back, making the most of it."""
+        rng, (lo, hi) = self.rng, self._limits()
+        traits, level = self.app.mind.traits, self.app.life.mood.level
+        first, second = (lo, hi) if self._x - lo < hi - self._x else (hi, lo)
+        plan: list[tuple] = []
+        for start, end in ((self._x, first), (first, second), (second, rng.uniform(.3, .7) * (hi - lo) + lo)):
+            stops = rng.randint(1, 2) if abs(end - start) > (hi - lo) * .5 else 0
+            for i in range(stops):
+                at = start + (end - start) * (i + rng.uniform(.4, .7)) / stops
+                plan += [("walk", at, speed * rng.uniform(1.0, 2.0), False), ("face", 1),
+                         ("improv", improv.improvise(traits, level, rng))]
+            plan += [("walk", end, speed * rng.uniform(1.0, 1.8), False), ("face", 1), ("pause", .3)]
+        return plan + [("improv", improv.improvise(traits, level, rng)), ("face", 1)]
 
     def _plan_stroll(self, speed: float) -> list[tuple]:
         lo, hi = self._limits()

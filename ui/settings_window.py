@@ -113,6 +113,10 @@ class SettingsWindow(QDialog):
         pranks.setChecked(bool(s.get("mischief")))
         pranks.toggled.connect(lambda on: s.set("mischief", on))
         form.addRow("", pranks)
+        moves = QCheckBox("...and let him really move desktop icons (he puts them back; files are never touched)")
+        moves.setChecked(bool(s.get("move_icons")))
+        moves.toggled.connect(lambda on: s.set("move_icons", on))
+        form.addRow("", moves)
 
         chaos = QCheckBox("Chaos mode: random silliness (dancing, fake errors, hide and seek)")
         chaos.setChecked(bool(s.get("chaos_mode")))
