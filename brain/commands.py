@@ -21,6 +21,7 @@ from brain.voice_cmds import VoiceCommands
 from brain.text_cmds import TextCommands
 from brain.productivity import HELP, Productivity
 from brain.stats_cmds import StatsCommands
+from brain.pc_cmds import PcCommands, plain, two_things
 from brain.reply import Card, Reply  # noqa: F401  (Reply is part of this module's API)
 from data.memory import Memory
 from features.stores import Features
@@ -126,6 +127,7 @@ class CommandHandler:
         self.focus = Focus(self, self.features)
         self.voice = VoiceCommands(self)
         self.text = TextCommands(self)
+        self.pc = PcCommands(self)
         self.stats = StatsCommands(self)
         self.system: Callable[[], object] = lambda: None             # set by the app: latest Snapshot
         self.voice_names: Callable[[], list[str]] = lambda: []      # set by the app
@@ -147,6 +149,7 @@ class CommandHandler:
             *self.voice.commands(),
             *self.focus.commands(),
             *self.stats.commands(),
+            *self.pc.commands(),
             *self.productivity.commands(),
             (lambda t: bool(_AGE_ASK.match(t)), self._age_ask),
             (lambda t: bool(_HABIT_SHOW.match(t)), self._habits_show),
@@ -250,7 +253,13 @@ class CommandHandler:
         ask = _ASK.match(raw)
         if ask:
             return self._to_ai(ask.group(1))
-        for test, run in self._commands:
+        if self.ai_ready() and two_things(raw):           # one job after another: he plans it himself
+            return Reply("", "thinking", ai_query=_norm(text))
+        bare = plain(raw)                                 # "could you open youtube for me please"
+        tries = [(c, t, raw) for c in self._commands]
+        if bare != raw:
+            tries += [(c, bare.lower(), bare) for c in self._commands]
+        for (test, run), t, raw in tries:
             if test(t):
                 reply = run(t, raw)
                 if reply is not None and getattr(run, "loose", False) and len(t.split()) > LOOSE_WORDS \
@@ -274,13 +283,16 @@ class CommandHandler:
 
     def run(self, text: str) -> Reply | None:
         """Run a command the AI chose. Only real commands: no chit-chat, and None if it isn't one."""
-        raw = _norm(text)
+        raw = plain(_norm(text))
         t = raw.lower()
         for test, run in self._commands:
             if t and not getattr(run, "chatty", False) and test(t):
                 reply = run(t, raw)
                 if reply is not None:
                     return None if reply.ai_query else reply
+        to = re.match(r"(?:switch to|bring up|focus on) (.+)", raw, re.I)
+        if to:                                            # not open: he should hear that, not "no such command"
+            return Reply("", "happy", "pc:front:" + to.group(1))
         return self.productivity.calculator(t, raw) if t else None
 
     # ----- who he is, and what he knows about you --------------------------------------------

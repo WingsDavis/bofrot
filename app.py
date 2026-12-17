@@ -14,6 +14,7 @@ from PySide6.QtCore import QPoint, QRect, QTimer
 from PySide6.QtWidgets import QApplication
 
 from brain.ai import AIBrain, asked_for
+from brain.pc_cmds import empty_promise
 from brain.ai_worker import AIWorker
 from brain.commands import CommandHandler, Reply
 from brain.secrets import unprotect
@@ -64,6 +65,11 @@ HOT_LINE_GAP = 30 * 60     # s between "your CPU is hot" lines
 VOICE_LATE_MS = 5000       # no sound by now: show the words anyway
 MAX_AI_STEPS = 3           # rounds of commands the AI may run for one message
 AWAY_SECONDS = 300         # no mouse or keyboard for this long: you're away, nudges wait
+
+
+NOTHING_DONE = ("(Only you can see this: nothing has happened, because there was no [do: ...] tag in that. If they asked for "
+                "something one of your commands can do, answer again with the tag. If no command can do it, say plainly "
+                "that you can't. If they weren't asking you to do anything, just give your answer again.)")
 
 
 class BofrotApp:
@@ -493,6 +499,11 @@ class BofrotApp:
             return
         self._ai_rid = None
         self._take_in(answer)
+        if (not answer.do and not self._ai_steps and not (answer.learn or answer.forget or answer.persona)
+                and empty_promise(self._ai_question, answer.text)):
+            self._ai_steps.append((answer.text or "...", NOTHING_DONE))
+            self._send_question()
+            return
         if answer.do and len(self._ai_steps) < MAX_AI_STEPS:
             results, tell = self._run_for_ai(answer.do)
             if tell:                                       # he needs to see what came back before he answers
@@ -524,6 +535,7 @@ class BofrotApp:
                 tell = True
                 continue
             reply = self.commands.run(command)
+            worked = self._do_pc(reply) if reply is not None else None
             if reply is None:
                 results.append(f"{command}: that isn't one of your commands, so nothing happened.")
                 tell = True
@@ -535,6 +547,9 @@ class BofrotApp:
             if reply.pomodoro_changed:
                 self._refresh_pomodoro()
             self._ai_held.append(reply)
+            if worked:
+                results.append(f"{command}: done.")
+                continue
             if reply.url or reply.launch or (reply.action and reply.action != "stats"):
                 results.append(f"{command}: OK, happening now.")
                 continue
@@ -658,8 +673,20 @@ class BofrotApp:
         self.voice.end_conversation()          # switched to the keyboard
         self.handle_text(text)
 
+    def _do_pc(self, reply: Reply) -> bool | None:
+        """Windows, volume and so on: done right here, so what he says about it is true. None: not one of those."""
+        if not (reply.action or "").startswith("pc:"):
+            return None
+        from features import pc
+        worked, key, fields = pc.do(reply.action[3:])
+        reply.text, reply.action = self.commands._reply(key, None, **fields).text, None
+        if not worked:
+            reply.expression = "confused"
+        return worked
+
     def act(self, reply: Reply) -> None:
         """Carry out a reply: say it, and do whatever it asks."""
+        self._do_pc(reply)
         if reply.action and reply.action.startswith(("voice:", "wake:", "convo:", "robot:")):
             self.voice.do(reply)
             if reply.action in ("voice:off", "voice:stop"):

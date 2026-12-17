@@ -18,6 +18,7 @@ import string
 from typing import Callable
 
 from brain.lines import LINES
+from brain.mind import CHARACTER_SHORT
 
 PER_KEY = 6                  # new lines asked for at a time
 LOW = 2                      # refill when fewer than this are left
@@ -114,10 +115,10 @@ class FreshLines:
         mode = self.queue[0][1]
         slots = [q for q in self.queue if q[1] == mode][:BATCH]
         self.queue = [q for q in self.queue if q not in slots]
-        tone = "cheeky and sarcastic, with playful roasts, never cruel" if mode == "sass" else "warm and relaxed"
+        tone = "sarcastic and teasing, never cruel" if mode == "sass" else "warm and relaxed"
         instruction = (
             "You write lines for Bofrot, a small robot with a mind of his own who lives on someone's PC desktop. "
-            f"{style} Unless that says otherwise he is {tone}.\n"
+            f"{CHARACTER_SHORT} {style} Unless that says otherwise he is {tone}.\n"
             "Below is JSON: each key is a moment, with lines he has used for it. For every key write "
             f"{PER_KEY} NEW lines for the same moment that tell the user the same thing. Make them surprising and "
             "different from each other and from the originals: different openings, lengths, ideas and jokes, like a "

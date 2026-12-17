@@ -24,6 +24,7 @@ from PySide6.QtGui import QCursor
 import brain.lines as L
 from brain.fresh import STARTERS, FreshLines
 from brain.lines import pick
+from brain.mind import CHARACTER_SHORT
 from character import improv
 from features.idle import user_idle_seconds
 
@@ -136,7 +137,7 @@ class Spirit(QObject):
         return self.fresh.take(key, mode) if self.thinks else None
 
     def persona_changed(self) -> None:
-        self.fresh.set_who(self.app.mind.persona)
+        self.fresh.set_who(self.app.mind.persona or CHARACTER_SHORT)     # someone new: new lines
         for key in STARTERS:
             self.fresh.want(key, self.app.settings.get("mode"))
         self._next_refill = min(self._next_refill, time.monotonic() + FIRST_LINES_S)

@@ -226,6 +226,12 @@ window.
 | `focus score`, `how did I do this week?` | your focus week: time, sessions, days, best day, the change from the week before and a score out of 100 (cheered in chill mode, roasted in sass mode). Also on Mondays if you use focus sessions |
 | `brief me`, `what's on today?` | today's reminders, tasks, countdowns coming up, the weather (also said after good morning; toggle in Settings) |
 | `open downloads / documents / desktop / pictures / recycle bin` | opens the folder |
+| `open my essay` | opens a folder, document or shortcut that's on your desktop (never a bare program or script) |
+| `close chrome`, `close this window`, `minimise word`, `switch to spotify` | handles your windows (an app with unsaved work still asks you) |
+| `minimise everything`, `bring my windows back` | clears the screen and puts it back |
+| `turn it up`, `volume 40`, `mute the pc`, `brightness 60` | sound and screen |
+| `take a screenshot`, `lock my pc` | saves it in Pictures > Screenshots, or locks the screen |
+| `make a folder called Exam notes`, `set a timer for 10 minutes` | does just that |
 | `open calculator / notepad / task manager / settings / terminal` | opens the Windows tool |
 | `open youtube / github / gmail / maps / spotify / ...`, `open example.com` | opens the site |
 
@@ -361,8 +367,10 @@ something off your desktop and runs off with it on his head (click him to catch 
 
 **Your desktop icons:** he knows where your icons and folders are.
 
-- **Stealing:** he picks an icon you can see, carries it across the screen, leaves it
-  somewhere else for a bit, then puts it back exactly where it was.
+- **Stealing:** he takes an icon for real: it's gone from its place while he carries it on his
+  head, then he puts it down somewhere new and brings it back a few minutes later. Say "steal
+  something", or name one: "steal my Essay folder". Only the icon's position changes, never the
+  file. It needs "Auto arrange icons" switched off (right-click the desktop > View).
 - **Hiding:** in hide and seek he hides behind a real icon or folder, peeking over the top
   ("hide behind my folders").
 - **Useful too:** "where's the essay folder?", "move the Chrome icon to the top right", "put my

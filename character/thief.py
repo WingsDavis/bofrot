@@ -1,7 +1,8 @@
 """v2: he knows where your desktop icons are, and can't keep his hands off them.
 
-  steal  sneaks under an icon you can see, snatches it, carries it across the screen on
-         his head, leaves it somewhere new, and puts it back where it was a bit later
+  steal  sneaks under an icon, snatches it (it's really gone from its place), carries it
+         across the screen on his head, puts it down somewhere new, and brings it back
+         where it was a few minutes later
   hide   behind a real icon or folder, peeking over the top (used by hide and seek)
   find   "where's the essay folder?": walks over and points it out
   move   "move Chrome to the top right": carries it there, for good
@@ -35,7 +36,9 @@ if TYPE_CHECKING:
 FLY_S = 0.75
 SNEAK_MAX_S = 7.0
 WATCH_MS = 150
-LEFT_FOR_S = (20, 45)        # how long a stolen icon stays in its new place
+LEFT_FOR_S = (120, 300)      # how long a stolen icon stays in its new place
+HOLD_MS = 90                 # Windows snaps a moved icon to its grid after 0.3 s: keep hold of it
+AWAY = 3000                  # this far past the right edge while it's on his head
 MAX_NAME = 24
 WHERE = {"top": 0.0, "bottom": 1.0, "left": 0.0, "right": 1.0}
 
@@ -169,6 +172,9 @@ class Thief:
         self._cell = (0, 0)                   # the same place, for Windows
         self._timer = QTimer()
         self._timer.timeout.connect(self._tick)
+        self._holding: tuple[D.Desktop, str, tuple[int, int]] | None = None
+        self._hold_timer = QTimer()
+        self._hold_timer.timeout.connect(self._hold)
         self._return = QTimer()
         self._return.setSingleShot(True)
         self._return.timeout.connect(self._bring_home)
@@ -207,7 +213,7 @@ class Thief:
 
     # ----- asked to ------------------------------------------------------------------------
     def asked(self, what: str) -> None:
-        """"find:NAME", "move:WHERE:NAME" or "back"."""
+        """"find:NAME", "steal:NAME", "move:WHERE:NAME" or "back"."""
         if what == "back":
             self._say("icon_back" if self.put_back() else "icon_nothing", "content")
             return
@@ -224,6 +230,8 @@ class Thief:
                 self._say("icon_auto", "confused", hold=6.0)
             elif kind == "move":
                 self.start(icon, place(where))
+            elif kind == "steal":
+                self.start(icon)
             else:
                 self._point_out(d, icons, icon)
         except OSError:
@@ -268,7 +276,7 @@ class Thief:
                 if self.icon is None:
                     in_sight = self._visible(d)
                     self.icon = rng.choice(in_sight or icons) if icons else None
-                    may = bool(in_sight and app.settings.get("move_icons"))
+                    may = bool(app.settings.get("move_icons"))
                 else:
                     may = True
                 if self.icon is not None:
@@ -329,7 +337,7 @@ class Thief:
         self.a.express("excited", hold=1.2)
         self.a.hop(30)
         if self.real:
-            self._move_real()                                   # it has left its place
+            self._pick_up()                                     # it has left its place
         self._launch(self._home, self._head, self._got_it)
 
     def _got_it(self) -> None:
@@ -347,7 +355,7 @@ class Thief:
         if not self.carrying:
             return
         self._let_go()
-        self._launch(self._head(), lambda: self._goal, lambda: None)
+        self._launch(self._head(), lambda: self._goal, self._put_down)
         self._say("icon_moved" if self.keep else "icon_left", "content" if self.keep else "smug")
         if not self.keep:
             self._return.start(int(self.rng.uniform(*LEFT_FOR_S) * 1000))
@@ -363,29 +371,82 @@ class Thief:
     def caught(self) -> None:
         if self.keep:                                            # he was doing you a favour
             self._let_go()
+            self._put_down()
         else:
             self.give_back(caught=True)
 
     # ----- the real icons -------------------------------------------------------------------------
-    def _move_real(self) -> None:
-        """Write down where it lives, then move it."""
-        icon, (x, y) = self.icon, self._cell
-        books = dict(self.app.settings.get("borrowed_icons") or {})
-        if not self.keep:
-            books[icon.key] = [icon.x, icon.y, x, y]
-            self.app.settings.set("borrowed_icons", books)
+    def _books(self) -> dict:
+        return dict(self.app.settings.get("borrowed_icons") or {})
+
+    @staticmethod
+    def _out_of_sight(d: D.Desktop, width: int, height: int) -> tuple[int, int] | None:
+        """Where to hold it while he carries it: past the right edge, level with an empty stretch. If he ever
+        loses his grip, Windows drops it in the cell nearest to that. Were there an icon in it, Windows
+        would push every icon after it along by one, so an empty one it must be."""
+        icons, (sx, sy) = d.icons(), d.spacing()
+        top = min((i.y for i in icons), default=0) % max(1, sy)
+        for row in reversed(range(int((height - top) // max(1, sy)))):
+            y = top + row * sy
+            if not any(i.x > width - 2.5 * sx and abs(i.y - y) < sy for i in icons):
+                return width + AWAY, y
+        return None
+
+    def _pick_up(self) -> None:
+        """Write down where it lives, then take it off the desktop for as long as he carries it."""
+        icon, books = self.icon, self._books()
+        books[icon.key] = [*(books.get(icon.key) or [icon.x, icon.y])[:2], *self._cell, "carried"]
+        self.app.settings.set("borrowed_icons", books)
         try:
             d = self.look()
-            now = d.move(icon.key, x, y) if d else None
+        except OSError:
+            d = None
+        if d is not None:
+            try:
+                k = QGuiApplication.primaryScreen().devicePixelRatio()
+                area = QGuiApplication.primaryScreen().availableGeometry()
+                away = self._out_of_sight(d, int(area.width() * k), int(area.height() * k))
+            except OSError:
+                away = None
+            if away is not None:                                 # (no safe spot: it stays put until he lands it)
+                self._holding = d, icon.key, away
+                self._hold_timer.start(HOLD_MS)
+                self._hold()
+
+    def _hold(self) -> None:
+        try:
+            if self._holding is None or self._holding[0].move(self._holding[1], *self._holding[2]) is None:
+                raise OSError("gone")                            # you deleted or renamed it meanwhile
+        except OSError:
+            self._release()
+
+    def _release(self) -> None:
+        self._hold_timer.stop()
+        self._holding = None
+
+    def _put_down(self) -> None:
+        """The icon itself lands in its new place."""
+        self._release()
+        books = self._books()
+        if not self.real or self.icon is None or self.icon.key not in books:
+            return
+        try:
+            d = self.look()
+            now = d.move(self.icon.key, *self._cell) if d else None
         except OSError:
             now = None
-        if now and not self.keep:
-            books[icon.key] = [icon.x, icon.y, *now]
-            self.app.settings.set("borrowed_icons", books)
+        if now is None:
+            return                                               # still in the books: put_back sorts it out
+        if self.keep:
+            del books[self.icon.key]                             # you wanted it there
+        else:
+            books[self.icon.key] = [*books[self.icon.key][:2], *now]
+        self.app.settings.set("borrowed_icons", books)
 
     def put_back(self) -> int:
         """Every icon he has borrowed goes home (unless you've moved it yourself since). Returns how many."""
         self._return.stop()
+        self._release()
         books = self.app.settings.get("borrowed_icons")
         if not books or not isinstance(books, dict):
             return 0
@@ -398,9 +459,12 @@ class Thief:
             sx, sy = d.spacing()
             for key, spot in books.items():
                 icon = now.get(key)
-                if icon and isinstance(spot, list) and len(spot) == 4 \
-                        and abs(icon.x - spot[2]) < sx and abs(icon.y - spot[3]) < sy:
-                    done += d.move(key, spot[0], spot[1]) is not None
+                if icon and isinstance(spot, list) and (len(spot) == 5 or (
+                        len(spot) == 4 and abs(icon.x - spot[2]) < sx and abs(icon.y - spot[3]) < sy)):
+                    home = spot[0], spot[1]
+                    if any(abs(i.x - home[0]) < sx / 2 and abs(i.y - home[1]) < sy / 2 for i in now.values() if i.key != key):
+                        continue                                 # you've put something else there: don't push it out
+                    done += d.move(key, *home) is not None
         except OSError:
             return done
         self.app.settings.set("borrowed_icons", {})
@@ -413,8 +477,20 @@ class Thief:
         if quietly or self.active or self.app.quiet or self.app.life.busy() or not self.app.pet.isVisible():
             self.put_back()
             return
+        if self.icon is not None and self._where_he_left_it():
+            self._pick_up()
         self._launch(self._goal, lambda: self._home, lambda: self.put_back())
         self._say("thief_back", "content")
+
+    def _where_he_left_it(self) -> bool:
+        spot = self._books().get(self.icon.key)
+        try:
+            d = self.look()
+            now = next((i for i in d.icons() if i.key == self.icon.key), None) if d else None
+            sx, sy = d.spacing() if d else (0, 0)
+        except OSError:
+            return False
+        return bool(now and spot and abs(now.x - spot[2]) < sx and abs(now.y - spot[3]) < sy)
 
     def cancel(self) -> None:
         """Something needs him (picked up, hidden): drop everything, no fuss."""
@@ -424,7 +500,7 @@ class Thief:
             self._fly = None
         if self.carrying:
             self._let_go()
-        if self.active:
+        if self.active or self._holding is not None:
             self.active = False
             self.put_back()
         self._timer.stop()
@@ -448,8 +524,9 @@ class Thief:
             if self.carrying and not self.keep:
                 self.give_back()
             else:
-                if self.carrying:
+                if self.carrying:                                # a favour, interrupted: finish it anyway
                     self._let_go()
+                    self._put_down()
                 self.active = False
                 self._timer.stop()
                 if not self._return.isActive():

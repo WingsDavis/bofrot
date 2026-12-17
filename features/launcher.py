@@ -121,6 +121,31 @@ def find_app(query: str, apps: dict[str, str]) -> tuple[str, str] | None:
     return None
 
 
+RUNS = {".exe", ".bat", ".cmd", ".com", ".ps1", ".msi", ".vbs", ".js", ".jse", ".wsf", ".scr", ".reg", ".hta", ".jar",
+        ".py", ".pyw"}
+
+
+def on_desktop(query: str, folders: list[Path] | None = None) -> tuple[str, str] | None:
+    """A folder, document or shortcut on your desktop: (name, path). Never a bare program or script."""
+    q = norm(query)
+    if folders is None:
+        folders = [Path(p) for p in (known_folder(FOLDERS["desktop"]), os.path.expandvars("%PUBLIC%/Desktop")) if p]
+    items = []
+    for folder in folders:
+        try:
+            items += [p for p in folder.iterdir() if p.suffix.lower() not in RUNS and not p.name.startswith((".", "~"))
+                      and p.name.lower() != "desktop.ini"]
+        except OSError:
+            continue
+    names = [(norm(re.sub(r"\s*-\s*shortcut$", "", p.name if p.is_dir() else p.stem, flags=re.I)), p) for p in items]
+    for test in (lambda n: n == q, lambda n: n.startswith(q + " "), lambda n: f" {q} " in f" {n} "):
+        hits = [p for n, p in names if q and test(n)]
+        if hits:
+            best = min(hits, key=lambda p: len(p.name))
+            return (best.name if best.is_dir() else best.stem), str(best)
+    return None
+
+
 def resolve(query: str, apps: dict[str, str] | None = None) -> tuple[str, str, str] | None:
     """What "open <query>" should start: (kind, display name, target), or None.
     kind is "folder", "tool" or "app"."""

@@ -1607,6 +1607,82 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Okay, plain voice it is.", "Switching to my normal voice."],
         "sass": ["Fine, I'll sound like everyone else.", "Plain voice. How boring."],
     },
+    "pc_louder": {
+        "chill": ["Louder it is."],
+        "sass": ["Louder. The neighbours say hi."],
+    },
+    "pc_quieter": {
+        "chill": ["Quieter, done."],
+        "sass": ["Turned down. Peace at last."],
+    },
+    "pc_volume": {
+        "chill": ["Volume's at {level}."],
+        "sass": ["{level} percent. Bold choice."],
+    },
+    "pc_mute": {
+        "chill": ["Your PC is muted."],
+        "sass": ["Muted the PC. Not me, obviously."],
+    },
+    "pc_unmute": {
+        "chill": ["Sound's back on."],
+        "sass": ["Sound's back. You missed nothing."],
+    },
+    "pc_bright": {
+        "chill": ["Screen brightness changed."],
+        "sass": ["There. Better for your eyes, allegedly."],
+    },
+    "pc_no_bright": {
+        "chill": ["I can't change the brightness on this screen, sorry."],
+        "sass": ["This screen won't let me. Use its own buttons."],
+    },
+    "pc_desktop": {
+        "chill": ["All your windows are out of the way."],
+        "sass": ["All gone. So that's what your desktop looks like."],
+    },
+    "pc_undesktop": {
+        "chill": ["Your windows are back."],
+        "sass": ["Back to the mess, then."],
+    },
+    "pc_lock": {
+        "chill": ["Locked. See you in a bit."],
+        "sass": ["Locked. Try not to forget your password."],
+    },
+    "pc_shot": {
+        "chill": ["Got it. It's in your Pictures, under Screenshots."],
+        "sass": ["Got it. Pictures, Screenshots. Very incriminating."],
+    },
+    "pc_folder": {
+        "chill": ["Made a folder called {what} on your desktop."],
+        "sass": ["{what} is on your desktop. Now actually put something in it."],
+    },
+    "pc_folder_exists": {
+        "chill": ["There's already something called {what} on your desktop."],
+        "sass": ["You already have {what} on your desktop. Be serious."],
+    },
+    "pc_no_window": {
+        "chill": ["I can't see a window for {what}."],
+        "sass": ["{what} isn't even open."],
+    },
+    "pc_close": {
+        "chill": ["Closing {what}. If it asks about saving, that's up to you."],
+        "sass": ["Bye, {what}. If it asks about saving, that's on you."],
+    },
+    "pc_front": {
+        "chill": ["Here's {what}."],
+        "sass": ["{what}, front and centre."],
+    },
+    "pc_min": {
+        "chill": ["{what} is out of the way."],
+        "sass": ["{what} is hidden. We never saw it."],
+    },
+    "pc_max": {
+        "chill": ["{what} is nice and big now."],
+        "sass": ["{what}, full size. Hard to ignore now."],
+    },
+    "pc_failed": {
+        "chill": ["That didn't work, sorry."],
+        "sass": ["Tried. Windows said no."],
+    },
     "wake_learn": {
         "chill": ["Okay, teach me! Say \"Hey Bofrot\" the way you always do."],
         "sass": ["Let's fix my ears. Say \"Hey Bofrot\", nice and normal."],

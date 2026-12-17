@@ -117,6 +117,8 @@ _ICON_MOVE = re.compile(rf"^(?:can you )?(?:move|put|drag|carry|take) (?:my |the
                         r"(?:to|in|into|on|at) the (?P<where>(?:top|bottom|middle|centre|center|left|right)"
                         r"(?:[ -](?:left|right|middle|centre|center))?)(?: corner| side| edge)?"
                         r"(?: of (?:my |the )?(?:screen|desktop))?(?: please)?[?!.]*$", re.I)
+_ICON_STEAL = re.compile(rf"^(?:go |go and )?(?:steal|nick|snatch|grab) (?:my |the )?(?P<name>.+?) {_ICON_KIND}"
+                         r"(?: (?:from|off) (?:my |the )?desktop)?(?: please)?[?!.]*$", re.I)
 _ICON_BACK = re.compile(r"^(?:put|give|move) (?:me )?(?:my |the |that |it|them|everything)?(?:icons?|folders?|shortcuts?)?"
                         r" ?back(?: where (?:it|they) (?:was|were|belongs?|goes?|go))?(?: please)?[?!.]*$", re.I)
 _TOUR = re.compile(r"^(?:go |can you )?(?:walk|run|go) (?:across|over|all over|all the way across|around) (?:the |my )?"
@@ -177,6 +179,7 @@ class VoiceCommands:
             (lambda t: _GRAB.match(t) is not None, lambda t, raw: self._walk("chaos_grab_ask", "chaos:grab_cursor", "smug")),
             (lambda t: _STEAL.match(t) is not None, lambda t, raw: self._walk("steal_ask", "chaos:steal", "smug")),
             (lambda t: _ICON_BACK.match(t) is not None, lambda t, raw: self._walk("icon_ok", "icon:back", "content")),
+            (lambda t: _ICON_STEAL.match(t) is not None and not _STEAL.match(t), self._icon_steal),
             (lambda t: _ICON_MOVE.match(t) is not None, self._icon_move),
             (lambda t: _ICON_FIND.match(t) is not None, self._icon_find),
             (lambda t: _TOUR.match(t) is not None, lambda t, raw: self._walk("walk_tour", "walk:tour", "excited")),
@@ -197,6 +200,9 @@ class VoiceCommands:
     def _icon_find(self, t: str, raw: str) -> Reply:
         m = _ICON_FIND.match(raw)
         return self._walk("icon_ok", f"icon:find:{m.group('name') or m.group('name2')}", "thinking")
+
+    def _icon_steal(self, t: str, raw: str) -> Reply:
+        return self._walk("icon_ok", f"icon:steal:{_ICON_STEAL.match(raw).group('name')}", "smug")
 
     def _icon_move(self, t: str, raw: str) -> Reply:
         m = _ICON_MOVE.match(raw)

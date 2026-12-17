@@ -400,6 +400,16 @@ class Productivity:
             reply = self._r("open_site", "happy", site=name)
             reply.url = "https://" + name
             return reply
+        try:
+            item = launcher.on_desktop(name)
+        except Exception:
+            item = None
+        if item is not None:
+            reply = self._r("launch_app", "happy", name=re.sub(r"[{}]", "", item[0]))
+            reply.launch = item[1]
+            return reply
+        if len(name.split()) > 3 and self.h.ai_ready():        # a whole sentence, not a name: he can work it out
+            return Reply("", "thinking", ai_query=raw)
         reply = self._r("open_unknown", "thinking")
         reply.url = "https://www.google.com/search?q=" + quote_plus(name)
         return reply
