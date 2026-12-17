@@ -1119,7 +1119,9 @@ class EffectLayer:
             if e.loop and not getattr(e, "sticky", False):
                 e.release(now)
         for name in names:
-            self._effects.append(self._factories[name](now))
+            e = self._factories[name](now)
+            e.sticky = False                       # part of the expression: it goes when the expression does
+            self._effects.append(e)
 
     def add(self, name: str, now: float) -> None:
         self._effects.append(self._factories[name](now))
