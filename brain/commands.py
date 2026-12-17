@@ -225,13 +225,13 @@ class CommandHandler:
              is not None, _chat(lambda t, raw: self._reply("compliment", "love"))),
             # Little reactions.
             (lambda t: re.fullmatch(r"(?:lol|lmao|rofl|haha\w*|hehe\w*|xd|:d|that'?s funny)", t) is not None,
-             lambda t, raw: self._reply("laugh", "happy")),
+             _chat(lambda t, raw: self._reply("laugh", "happy"))),
             (lambda t: re.search(r"\bsorry\b|\bmy bad\b|\bapologi[sz]e", t) is not None,
-             _loose(lambda t, raw: self._reply("sorry", "love" if self.mode == "chill" else "smug"))),
+             _chat(lambda t, raw: self._reply("sorry", "love" if self.mode == "chill" else "smug"))),
             (lambda t: re.fullmatch(r"(?:(?:i'?m |im |i am )?(?:ok|okay|fine|alright)(?: thanks| thank you)?|k|kk|"
                                     r"cool|nice|great|sure|yes|yeah|yep|yup|no|nope|nah|good|awesome|wow|oh|hmm+|"
                                     r"ah|i see)", t) is not None,
-             lambda t, raw: self._reply("ack", None)),
+             _chat(lambda t, raw: self._reply("ack", None))),
         ]
 
     # ----- entry point ------------------------------------------------------

@@ -98,25 +98,34 @@ one; clicking the bubble stops him.
 
 **Talking to him:**
 - **Hold Ctrl+Space** anywhere, speak, and let go. Or just **tap** it and speak: he
-  stops listening after your sentence (tap again to finish sooner). What he hears shows
-  up live in his bubble, then goes through the same commands as typing.
+  stops listening after your sentence (tap again to finish sooner). It goes through the
+  same commands as typing.
 - **Click the mic** in the chat box: he listens until you pause.
 - **"Hey Bofrot"** (on by default; switch it off in the right-click menu under Voice, or say
-  "stop listening"). He also accepts close mishearings like "hey bow frot" and
-  "hey bofrat". He dings, says "Yes?" out loud, and then you say what you want.
+  "stop listening"). Say it all in one breath ("Hey Bofrot, what time is it?"), or just his
+  name: he says "Yes?" and listens. Say it while he's talking to interrupt him.
+- **Does he miss his name?** Say or type "learn my voice" (or use the button in Settings >
+  Voice) and say "Hey Bofrot" three times, so he learns how you say it.
 - **Conversation mode** (on by default): after he answers something you said, he keeps
-  listening for a few seconds, so you can just reply without "Hey Bofrot" or a key. Go
+  listening for about nine seconds, so you can just reply without "Hey Bofrot" or a key. If
+  you asked him to do something, he listens again once he's done. Go
   quiet, click him or start typing and the conversation ends. Say "bye", "that's all" or
   "never mind" to end it out loud; that doesn't close him (say "quit" for that).
 - While listening he shows the listening pose, with a glowing antenna and sound waves.
+- **Voice first:** what he shows in his bubble he also says, with the words appearing as he
+  speaks. If you're talking, he waits his turn. He only stays silent when he's muted, when
+  you're on a call, or for a translation into a language his voice can't read.
 
 **How he hears you:** with a Groq key (the same one as the AI brain), he records the mic
 himself and sends just what you said to Groq's Whisper speech-to-text. It's fast and
-accurate, and nothing is saved. The mic stays open for 45 seconds after each use so
-replies start instantly, but audio is only looked at while he's listening. Without a key
+accurate, and no recording is saved (what he understood is noted in `voice.log` on your PC).
+Without a key
 he uses Windows' speech recognition, which needs **Settings > Privacy & security >
 Speech > Online speech recognition** switched on (that sends your speech to Microsoft).
-The "Hey Bofrot" wake word always uses a small offline Windows word list.
+While the wake word is on, the mic stays open and a small speech model on your PC
+(sherpa-onnx, in `assets/wake/`) listens for his name. It keeps only the last two seconds, in
+memory. Nothing is sent until he thinks he heard his name; then, with a key, those two seconds
+and what you say next go to Groq. Switch the wake word off and the mic closes.
 
 | Try | He... |
 |---|---|
@@ -125,6 +134,7 @@ The "Hey Bofrot" wake word always uses a small offline Windows word list.
 | `talk faster`, `slow down` | changes his speed |
 | `change your voice`, `use Zira`, `what voices do you have` | switches between the Windows voices installed |
 | `listen for hey Bofrot`, `stop listening` | turns the wake word on or off |
+| `learn my voice` | learns how you say "Hey Bofrot" |
 | `conversation mode off`, `keep listening` | turns conversation mode off or on |
 | `use your normal voice`, `robot voice on` | switches the cute robot voice off or on |
 
@@ -661,8 +671,9 @@ data/              JSON storage, settings, memory
 tests/             unit tests (commands, calculator, time parser, productivity, focus, voice, AI, mood,
                    stats, startup)
 voice/             text to speech (tts), cute robot filter (robot), Whisper hearing
-                   (whisper), Windows speech recognition (listener), and the glue
+                   (whisper), the wake word (wake), Windows speech recognition (listener), and the glue
                    (controller: push-to-talk, wake word, voice commands)
+assets/wake/       the wake word model (Apache 2.0, see its README.txt)
 assets/references/ character reference sheets
 assets/sprites/    Bofrot cut out of the sheets (generated)
 assets/anim/       AI-animated clips as transparent frames, plus anim.json (generated)

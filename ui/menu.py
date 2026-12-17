@@ -98,6 +98,8 @@ class BofrotMenu(QMenu):
             act.triggered.connect(lambda _=False, r=value: (app.voice.set_rate(r),
                                                             app.say("How's this speed?", "happy")))
         m.addSeparator()
+        learn = m.addAction("Teach him how you say it\u2026")
+        learn.triggered.connect(lambda: app.act(Reply("", "listening", "wake:learn", line="wake_learn")))
         wake = m.addAction("Listen for \u201cHey Bofrot\u201d")
         wake.setCheckable(True)
         wake.setChecked(bool(s.get("wake_word")))

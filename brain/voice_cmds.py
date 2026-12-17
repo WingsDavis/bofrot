@@ -3,7 +3,7 @@
 These only decide what was asked; the app carries it out through the reply's
 action, because the voices live on the speech thread:
   voice:on, voice:off, voice:stop, voice:faster, voice:slower, voice:next,
-  voice:use:<name>, voice:list, wake:on, wake:off, robot:on, robot:off,
+  voice:use:<name>, voice:list, wake:on, wake:off, wake:learn, robot:on, robot:off,
   walk:go, walk:stay, walk:free (stage 13: walking about)
   chaos:on, chaos:off, chaos:go, chaos:hide, chaos:dance (v2: chaos mode)
   feed:give (v2: feed him a bofrot); "are you hungry" is answered here
@@ -38,6 +38,8 @@ _USE = re.compile(r"^(?:use|switch to|change to|try|talk (?:like|as)|sound like)
                   r"(?:'s)?(?:\s+voice)?$")
 _LIST = re.compile(r"^(?:what|which) voices (?:do you have|are there|can you do|can you use)\??$"
                    r"|^(?:list|show)(?: me)? (?:your |the )?voices$|^voices$")
+_LEARN = re.compile(r"^(?:please )?(?:learn (?:my voice|how i (?:say|call) (?:your name|you|it|hey bofrot))"
+                    r"|(?:let me )?teach you (?:my voice|your name)|you (?:don'?t|never) hear me(?: when i call(?: you)?)?)$")
 _WAKE_ON = re.compile(r"^(?:listen for (?:hey )?bofrot|(?:turn |switch )?on (?:the )?wake word|wake word on"
                       r"|start listening(?: for me)?|always listen|listen to me all the time|hands free(?: mode)?(?: on)?)$")
 _ROBOT_ON = re.compile(r"^(?:(?:turn |switch )?on (?:the |your )?robot (?:voice|effect)|robot (?:voice|effect) on"
@@ -144,6 +146,7 @@ class VoiceCommands:
             (lambda t: _SLOWER.match(t) is not None, lambda t, raw: self._act("voice_slower", "voice:slower")),
             (lambda t: _NEXT.match(t) is not None, lambda t, raw: self._act("voice_changed", "voice:next", "happy")),
             (lambda t: _LIST.match(t) is not None, lambda t, raw: self._act("voices_show", "voice:list", "happy")),
+            (lambda t: _LEARN.match(t) is not None, lambda t, raw: self._act("wake_learn", "wake:learn", "listening")),
             (lambda t: _WAKE_ON.match(t) is not None, lambda t, raw: self._act("wake_on", "wake:on", "listening")),
             (lambda t: _WAKE_OFF.match(t) is not None, lambda t, raw: self._act("wake_off", "wake:off")),
             (lambda t: _ROBOT_ON.match(t) is not None, lambda t, raw: self._act("robot_on", "robot:on", "happy")),

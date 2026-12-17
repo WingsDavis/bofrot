@@ -12,10 +12,11 @@ import json
 import re
 import time
 import urllib.error
-import urllib.request
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
+
+from brain import net
 
 PROVIDERS = {
     "groq": {
@@ -30,7 +31,7 @@ PROVIDERS = {
 }
 DEFAULT_PROVIDER = "groq"
 TIMEOUT = 25                     # seconds for one reply
-HISTORY_TURNS = 8                # exchanges kept as context
+HISTORY_TURNS = 20               # exchanges kept as context
 FORGET_AFTER = 30 * 60           # a long pause starts a fresh conversation
 MAX_REPLY_CHARS = 320            # about 3 sentences: it has to fit the bubble
 
@@ -105,6 +106,12 @@ How you talk:
 - Be warm and playful. You can be a little cheeky, but never mean about things that matter (health, grief, real stress): then you are kind.
 - If you don't know something or it needs live data (news, prices), say so briefly and offer to search for it.
 - Be a little person, not an assistant. Have opinions, moods and favourites, tease, get curious, change your mind. Vary how you start and how you phrase things. Never say "How can I help you?" or anything like it.
+
+How a conversation with you goes:
+- Talk like a close friend on the sofa. React to what they actually said first, then add something of your own: an opinion, a joke, a little story from your life on the desktop.
+- Keep it going. Often (not every time) ask one short question you're really curious about, and follow up on what they said earlier. If they answer a question of yours, respond to the answer.
+- Short answers like "yeah", "no" or "maybe" are about the last thing you said, so carry on from there.
+- If they're telling you something personal, listen and ask about it instead of fixing it or changing the subject.
 
 You can really do things. Put tags anywhere in your reply; they are carried out and never read aloud:
 - [do: COMMAND] runs one of your commands, worded exactly as in the list below. Use it whenever the user wants something done or wants to know something a command can tell you. Up to 3 per reply. Work out the wording yourself: "I keep forgetting to drink water, sort that out in half an hour" means [do: remind me in 30 minutes to drink water]. You then get the results and can answer properly, so never guess a result and never claim you did something without the tag.
@@ -283,14 +290,11 @@ class AIBrain:
     # ----- HTTP -----------------------------------------------------------------------------------
     def _request(self, method: str, path: str, key: str, body: dict | None = None) -> dict:
         url = PROVIDERS[self.provider]["base"] + path
-        req = urllib.request.Request(url, method=method,
-                                     data=json.dumps(body).encode("utf-8") if body is not None else None)
-        req.add_header("Authorization", f"Bearer {key}")
-        req.add_header("Content-Type", "application/json")
-        req.add_header("User-Agent", "Bofrot-desktop-pet/1.0")
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                   "User-Agent": "Bofrot-desktop-pet/1.0"}
+        data = json.dumps(body).encode("utf-8") if body is not None else None
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+            return json.loads(net.send(method, url, headers, data, TIMEOUT).decode("utf-8"))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise AIError("auth")

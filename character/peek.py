@@ -138,7 +138,7 @@ class Peeker:
         self.state = "out"
         self.a.express(self.rng.choice(["surprised", "smug", "neutral", "excited"]), hold=1.4)
         if self.rng.random() < 0.35 and not self.app.bubble.isVisible():
-            self.app.say(self._line("peek_boo"), None, hold=1.2, speak=False)
+            self.app.say(self._line("peek_boo"), None, hold=1.2)
         QTimer.singleShot(int(self.rng.uniform(*LOOK) * 1000), self._duck)
 
     def _duck(self) -> None:

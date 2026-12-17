@@ -46,6 +46,7 @@ class SpeechBubble(QWidget):
         self._layout: QTextLayout | None = None
         self._text = ""
         self._shown = 0
+        self._pace = 1.0                     # typing speed for this line
         self._sticky = False
         self._side = "down"                  # which way the tail points
         self._tail_pos = 0.0                 # where the tail sits along that edge
@@ -75,8 +76,11 @@ class SpeechBubble(QWidget):
         """You just clicked it away (it's fading out)."""
         return self._fade.state() == QPropertyAnimation.State.Running
 
-    def say(self, text: str, sticky: bool = False) -> None:
-        """Show `text`, typed out. Sticky bubbles stay until clicked."""
+    def say(self, text: str, sticky: bool = False, seconds: float = 0.0) -> None:
+        """Show `text`, typed out. Sticky bubbles stay until clicked.
+        seconds: how long he takes to say it out loud, so the words keep up with his voice."""
+        natural = sum(CHAR_MS + PAUSE_MS.get(ch, 0) for ch in text) / 1000
+        self._pace = min(2.0, max(0.3, 0.92 * seconds / natural)) if seconds and natural else 1.0
         self._fade.stop()
         self._text = text
         self._shown = 0
@@ -89,20 +93,6 @@ class SpeechBubble(QWidget):
         self.raise_()
         self.typing_started.emit()
         self._typer.start(60)
-
-    def show_now(self, text: str) -> None:
-        """Show `text` at once, no typing, until replaced (what he's hearing)."""
-        self._fade.stop()
-        self._typer.stop()
-        self._hider.stop()
-        self._text, self._sticky = text, True
-        self._shown = len(text)
-        self._layout_text()
-        self._place()
-        self.setWindowOpacity(1.0)
-        self.show()
-        self.raise_()
-        self.update()
 
     def pin(self, on: bool) -> None:
         """While pinned (he's still speaking) the bubble doesn't time out."""
@@ -151,7 +141,7 @@ class SpeechBubble(QWidget):
                 self._hider.start(self._read_time_ms())
             return
         ch = self._text[self._shown - 1]
-        self._typer.start(CHAR_MS + PAUSE_MS.get(ch, 0))
+        self._typer.start(round((CHAR_MS + PAUSE_MS.get(ch, 0)) * self._pace))
 
     def _read_time_ms(self) -> int:
         return int(min(12000, max(3000, 2200 + 55 * len(self._text))))

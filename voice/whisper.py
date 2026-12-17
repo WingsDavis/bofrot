@@ -16,6 +16,10 @@ Recording:
   * Push-to-talk records until the key is released; a tap, the mic button,
     the wake word and conversation mode stop after a pause.
 
+With the wake word on, the stream stays open and its sound goes to voice/wake.py, which
+listens for his name on this PC. The last two seconds are kept in memory, so "Hey Bofrot,
+what time is it?" works in one breath.
+
 Only the recorded clip is sent, only to the provider the key belongs to, and
 nothing is saved to disk.
 """
@@ -27,13 +31,14 @@ import re
 import threading
 import time
 import urllib.error
-import urllib.request
 import uuid
 import wave
+from collections import deque
 
 import numpy as np
 from PySide6.QtCore import QObject, Signal
 
+from brain import net
 from voice.vlog import vlog
 
 RATE = 16000                 # Whisper's native rate
@@ -43,20 +48,25 @@ START_FACTOR = 3.2           # speech: this many times louder than the floor...
 MIN_SPEECH_RMS = 220.0       # ...and at least this loud (int16 RMS)
 MAX_FLOOR = 450.0            # a noisier "floor" than this is really you talking already
 START_BLOCKS = 3             # 90 ms of loudness counts as speech starting
-END_SILENCE_S = 1.0          # a pause this long after speech ends the message
+END_SILENCE_S = 0.9          # a pause this long after speech ends the message
 INITIAL_SILENCE_S = 6.0      # nobody said anything
 MAX_S = 30.0                 # hard cap on one message
 WARM_S = 45.0                # keep the mic stream open this long after use
 PRE_ROLL_S = 0.35            # kept before the detected start of speech
 MIN_SPEECH_S = 0.25          # shorter than this is a click or a cough
+RECENT_BLOCKS = 70           # 2.1 s kept in memory while listening for his name
+STALE_S = 4.0                # no sound data for this long: the mic went away, open it again
+RETRY_S = 10.0
 
 URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 MODELS = ("whisper-large-v3-turbo", "whisper-large-v3")
 TIMEOUT = 20
 # Whisper invents these on near-silence.
 _HALLUCINATIONS = re.compile(
-    r"^\W*(?:thanks? (?:you )?(?:for watching|so much)?|thank you\.?|you|bye\.?|\.+|"
-    r"subtitles? by.*|please subscribe.*|okay\.?)\W*$", re.I)
+    r"^\W*(?:thanks? (?:you )?for watching.*|you|\.*|subtitles? by.*|please subscribe.*)\W*$", re.I)
+# These too, but they're also things you really say: only dropped if the clip was faint.
+_MAYBE = re.compile(r"^\W*(?:thanks?(?: you)?(?: so much)?|bye|okay)\W*$", re.I)
+CLEAR = 2.5                  # this many times over the threshold is clearly a voice
 
 
 class SttError(Exception):
@@ -75,7 +85,12 @@ def to_wav(samples: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
-def transcribe(wav: bytes, key: str, prompt: str = "Bofrot") -> str:
+def invented(text: str, clear: bool) -> bool:
+    """Did Whisper make this up out of noise?"""
+    return bool(_HALLUCINATIONS.match(text) or (not clear and _MAYBE.match(text)))
+
+
+def transcribe(wav: bytes, key: str, prompt: str = "Hey Bofrot,", clear: bool = False) -> str:
     """Send a WAV clip to Groq Whisper; returns the text ("" if nothing was said)."""
     last: SttError | None = None
     for model in MODELS:
@@ -88,14 +103,12 @@ def transcribe(wav: bytes, key: str, prompt: str = "Bofrot") -> str:
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\n'
                      f"Content-Type: audio/wav\r\n\r\n".encode() + wav + b"\r\n")
         parts.append(f"--{boundary}--\r\n".encode())
-        req = urllib.request.Request(URL, data=b"".join(parts), method="POST")
-        req.add_header("Authorization", f"Bearer {key}")
-        req.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
-        req.add_header("User-Agent", "Bofrot")
+        headers = {"Authorization": f"Bearer {key}", "User-Agent": "Bofrot",
+                   "Content-Type": f"multipart/form-data; boundary={boundary}"}
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-                text = (json.loads(resp.read().decode("utf-8")).get("text") or "").strip()
-                return "" if _HALLUCINATIONS.match(text) else text
+            text = (json.loads(net.send("POST", URL, headers, b"".join(parts), TIMEOUT).decode("utf-8"))
+                    .get("text") or "").strip()
+            return "" if invented(text, clear) else text
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise SttError("auth")
@@ -105,16 +118,20 @@ def transcribe(wav: bytes, key: str, prompt: str = "Bofrot") -> str:
                 last = SttError("server")             # model retired: try the next one
                 continue
             raise SttError("server")
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except OSError:
             raise SttError("offline")
+        except ValueError:
+            raise SttError("server")
     raise last or SttError("server")
 
 
 class Detector:
     """Finds where speech starts and ends in a stream of 30 ms blocks."""
 
-    def __init__(self, stop_on_pause: bool) -> None:
+    def __init__(self, stop_on_pause: bool, wait_s: float = INITIAL_SILENCE_S) -> None:
         self.stop_on_pause = stop_on_pause
+        self.wait_s = wait_s                   # nobody says anything for this long: give up
+        self.lead = 0                          # blocks from before he was asked to listen
         self.levels: list[float] = []
         self.floor: float | None = None
         self.start: int | None = None          # block where speech started
@@ -133,6 +150,10 @@ class Detector:
             self.start = i - START_BLOCKS + 1
             return "started"
         return ""
+
+    def more_said(self, skip: int = 5, blocks: int = 4) -> bool:
+        """Is there talking after the lead (what was kept from before)?"""
+        return sum(1 for v in self.levels[self.lead + skip:] if v > self.threshold()) >= blocks
 
     def feed(self, block: np.ndarray) -> str:
         """Returns "", "started" or "done"."""
@@ -154,7 +175,7 @@ class Detector:
             event = self._mark(i, rms)
         seconds = (i + 1) * BLOCK / RATE
         if self.stop_on_pause:
-            if self.start is None and seconds >= INITIAL_SILENCE_S:
+            if self.start is None and seconds >= self.wait_s:
                 return "done"
             if self.start is not None and (i - self.last_loud) * BLOCK / RATE >= END_SILENCE_S:
                 return "done"
@@ -175,8 +196,9 @@ class Detector:
 
 
 class WhisperEars(QObject):
-    """Same signals as Listener for push-to-talk and one-shots; Listener keeps the wake word."""
+    """Same signals as Listener for push-to-talk and one-shots. Also feeds the mic to the wake word."""
     partial = Signal(str)
+    clip = Signal(object)                    # listen_once(raw=True): the recording (int16) or None
     heard = Signal(str)
     listening = Signal(bool)
     error = Signal(str)
@@ -193,6 +215,11 @@ class WhisperEars(QObject):
         self._stream_lock = threading.Lock()
         self._sink = None                    # gets each 30 ms block while recording
         self._last_used = 0.0
+        self._tap = None                     # gets each block while he isn't recording (the wake word)
+        self._recent: deque = deque(maxlen=RECENT_BLOCKS)
+        self._last_block = 0.0
+        self._wait_s, self._lead_blocks, self._raw = INITIAL_SILENCE_S, 0, False
+        self.detector: Detector | None = None
 
     @property
     def busy(self) -> bool:
@@ -211,8 +238,18 @@ class WhisperEars(QObject):
         else:
             self._stop.set()
 
-    def listen_once(self) -> None:
-        self._start(stop_on_pause=True)
+    def listen_once(self, wait_s: float = INITIAL_SILENCE_S, lead_blocks: int = 0, raw: bool = False) -> None:
+        """wait_s: how long to wait for you to say something. lead_blocks: start with this much of
+        what was just said. raw: don't transcribe, hand over the recording (`clip`)."""
+        self._start(True, wait_s, lead_blocks, raw)
+
+    def set_tap(self, tap) -> None:
+        """Keep the mic open and pass its sound to `tap` (None: stop)."""
+        running, self._tap = self._tap is not None, tap
+        if tap is None:
+            self._recent.clear()
+        elif not running:
+            threading.Thread(target=self._keep_open, args=(tap,), name="bofrot-mic-open", daemon=True).start()
 
     def cancel(self) -> None:
         self._cancel.set()
@@ -220,10 +257,11 @@ class WhisperEars(QObject):
 
     def prepare(self) -> None:
         """Open the mic now (in the background) because he's about to listen."""
-        if self.ready():
+        if self._stream is None:
             threading.Thread(target=self._safe_open, name="bofrot-mic", daemon=True).start()
 
     def close(self) -> None:
+        self._tap = None
         self.cancel()
         with self._stream_lock:
             self._close_stream()
@@ -237,7 +275,7 @@ class WhisperEars(QObject):
 
     def _open_stream(self) -> None:
         with self._stream_lock:
-            self._last_used = time.monotonic()
+            self._last_used = self._last_block = time.monotonic()
             if self._stream is not None:
                 return
             import sounddevice as sd
@@ -250,9 +288,27 @@ class WhisperEars(QObject):
             threading.Thread(target=self._keep_warm, name="bofrot-mic-warm", daemon=True).start()
 
     def _on_audio(self, indata, _frames, _time, _status) -> None:
-        sink = self._sink
+        self._last_block = time.monotonic()
+        sink, tap = self._sink, self._tap
         if sink is not None:
             sink(indata[:, 0].copy())
+        elif tap is not None:
+            block = indata[:, 0].copy()
+            self._recent.append(block)
+            tap(block)
+
+    def _keep_open(self, tap) -> None:
+        """For the wake word: the mic stays open, and comes back if it was unplugged or the PC slept."""
+        while self._tap is tap:
+            if self._stream is None or time.monotonic() - self._last_block > STALE_S:
+                try:
+                    with self._stream_lock:
+                        self._close_stream()
+                    self._open_stream()
+                except Exception as e:
+                    vlog(f"wake word: no mic ({type(e).__name__}), trying again soon")
+                    time.sleep(RETRY_S)
+            time.sleep(0.5)
 
     def _keep_warm(self) -> None:
         while True:
@@ -260,7 +316,7 @@ class WhisperEars(QObject):
             with self._stream_lock:
                 if self._stream is None:
                     return
-                if self._sink is None and time.monotonic() - self._last_used > WARM_S:
+                if self._tap is None and self._sink is None and time.monotonic() - self._last_used > WARM_S:
                     self._close_stream()
                     return
 
@@ -275,9 +331,12 @@ class WhisperEars(QObject):
             vlog("whisper: mic closed")
 
     # ----- recording -----------------------------------------------------------------------
-    def _start(self, stop_on_pause: bool) -> None:
+    def _start(self, stop_on_pause: bool, wait_s: float = INITIAL_SILENCE_S, lead_blocks: int = 0,
+               raw: bool = False) -> None:
         if self._busy:
             return
+        self._wait_s, self._lead_blocks, self._raw = wait_s, lead_blocks, raw
+        self.detector = None
         self._busy = True
         self._stop.clear()
         self._cancel.clear()
@@ -299,6 +358,11 @@ class WhisperEars(QObject):
             self._finish(cancelled=True)
             return
         clip = det.speech(audio)
+        if self._raw:
+            self._busy = False
+            self.listening.emit(False)
+            self.clip.emit(clip)
+            return
         vlog(f"whisper: {len(audio) / RATE:.1f}s recorded, floor {det.floor or 0:.0f}, "
              f"threshold {det.threshold():.0f}, loudest {max(det.levels, default=0):.0f}")
         if clip is None:
@@ -309,7 +373,8 @@ class WhisperEars(QObject):
         key = self._get_key()
         t0 = time.monotonic()
         try:
-            text = transcribe(to_wav(clip), key) if key else ""
+            clear = max(det.levels) > CLEAR * det.threshold()
+            text = transcribe(to_wav(clip), key, clear=clear) if key else ""
         except SttError as e:
             self._finish(error=e.kind, emitted_off=True)
             return
@@ -318,7 +383,7 @@ class WhisperEars(QObject):
 
     def _record(self):
         chunks: list[np.ndarray] = []
-        det = Detector(self._stop_on_pause)
+        det = Detector(self._stop_on_pause, self._wait_s)
         done = threading.Event()
 
         def sink(block: np.ndarray) -> None:
@@ -327,10 +392,18 @@ class WhisperEars(QObject):
             event = det.feed(block)
             if event == "started":
                 vlog("whisper: speech started")
+                if not self._raw:
+                    net.warm(URL)                        # the connection is ready by the time you finish
             if event == "done":
                 done.set()
 
+        lead = list(self._recent)[-self._lead_blocks:] if self._lead_blocks else []
+        for block in lead:
+            chunks.append(block)
+            det.feed(block)
+        det.lead = len(lead)
         self._open_stream()
+        self.detector = det
         self._sink = sink
         self.listening.emit(True)
         try:
@@ -338,6 +411,7 @@ class WhisperEars(QObject):
                 time.sleep(0.02)
         finally:
             self._sink = None
+            self._recent.clear()
             self._last_used = time.monotonic()
         audio = np.concatenate(chunks) if chunks else np.zeros(0, np.int16)
         return audio, det

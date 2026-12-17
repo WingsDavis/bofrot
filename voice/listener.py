@@ -60,6 +60,15 @@ def strip_wake(text: str) -> str:
     return _WAKE_RX.sub("", text, count=1).strip()
 
 
+_NAME_RX = re.compile(r"(?:\b(?:hey|hi|hello|okay|ok)[\s,]+b\w*[\s-]*f?r\w*|\bb[aeiou]\w{0,3}[\s-]?fr\w+)\W*", re.I)
+
+
+def after_name(text: str) -> str:
+    """What you said after calling him: 'blah. Hey Bofrot, what time is it' -> 'what time is it'."""
+    m = _NAME_RX.search(text)
+    return text[m.end():].strip() if m else text.strip()
+
+
 class Listener(QObject):
     partial = Signal(str)            # what he's hearing so far
     heard = Signal(str)              # final text of one message ("" if nothing)
@@ -81,6 +90,7 @@ class Listener(QObject):
         self._parts: list[str] = []
         self._stop_on_result = False    # tap-to-talk: stop after the first sentence
         self._tap_id = 0
+        self._wait_s = 6.0
         self._cancelled = False
         self._mode = ""                 # "hold" (push-to-talk/tap) or "once" (mic button)
         self._session_lock = asyncio.Lock()   # starts and stops of the dictation session take turns
@@ -93,7 +103,8 @@ class Listener(QObject):
         """Key released. With keep_listening (a quick tap) he carries on until you pause."""
         self._call(self._end_hold(keep_listening))
 
-    def listen_once(self) -> None:
+    def listen_once(self, wait_s: float = 6.0) -> None:
+        self._wait_s = wait_s
         self._call(self._listen_once())
 
     def cancel(self) -> None:
@@ -283,6 +294,7 @@ class Listener(QObject):
         try:
             rec = await self._get_dictation()
             await self._wait_idle()
+            rec.timeouts.initial_silence_timeout = timedelta(seconds=self._wait_s)
             self._cancelled = False
             if not keep_parts:
                 self._parts = []

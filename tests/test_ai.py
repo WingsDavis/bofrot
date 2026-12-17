@@ -78,19 +78,19 @@ class Asking(unittest.TestCase):
             def opener(*a, **k):
                 raise urllib.error.HTTPError("u", code, "x", {}, io.BytesIO(b""))
             return opener
-        orig = A.urllib.request.urlopen
+        orig = A.net.send
         try:
             for code, kind in ((401, "auth"), (429, "rate"), (500, "server")):
-                A.urllib.request.urlopen = boom(code)
+                A.net.send = boom(code)
                 with self.assertRaises(A.AIError) as e:
                     b._get("/models", "k")
                 self.assertEqual(e.exception.kind, kind)
-            A.urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError("down"))
+            A.net.send = lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError("down"))
             with self.assertRaises(A.AIError) as e:
                 b._get("/models", "k")
             self.assertEqual(e.exception.kind, "offline")
         finally:
-            A.urllib.request.urlopen = orig
+            A.net.send = orig
 
 
 class Parsing(unittest.TestCase):
@@ -144,10 +144,14 @@ class Routing(unittest.TestCase):
         self.assertIsNone(r.ai_query)
         self.assertTrue(r.text)
 
-    def test_quick_reactions_stay_built_in(self):
+    def test_yeah_is_an_answer(self):
+        """Short reactions carry the conversation on, with his own line if the AI can't be reached."""
         h = self.make(True)
-        for said in ("thanks", "lol", "ok", "sorry"):
-            self.assertIsNone(h.handle(said).ai_query, said)
+        for said in ("lol", "ok", "sorry", "yeah", "no"):
+            r = h.handle(said)
+            self.assertTrue(r.ai_query and r.fallback.text, said)
+            self.assertIsNone(self.make(False).handle(said).ai_query, said)
+        self.assertIsNone(h.handle("thanks").ai_query)
 
     def test_no_key_fallback(self):
         h = self.make(False)

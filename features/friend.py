@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import random
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 from PySide6.QtCore import QPoint, QTimer
@@ -31,7 +31,8 @@ WALK_SPEED = 150.0                # design units per second
 MAX_WALK_S = 4.0                  # longest walk in or out
 STEP_TIME = 0.15
 CYCLE = ("walk1", "walk2", "walk1", "walk3")
-LINE_GAP_MS = 3400
+LINE_GAP_MS = 3400                # between lines when they can't talk out loud
+ANSWER_GAP_MS = 350               # and when they can: a breath
 
 # Little chats: (who, line). "B" is Bofrot, "P" is Pip. {name} is you.
 CHATS = (
@@ -127,10 +128,10 @@ class Visitor:
         head = QPoint(a.x() + round(R.FACE_X * s), a.y() + round(R.EYE_CY * s))
         self.bubble.point_at(self.pet.head_top(), head, round(82 * s))
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, seconds: float = 0.0) -> None:
         self._follow()
-        self.bubble.say(text)
-        self.a.express("talking", hold=max(1.5, len(text) / 18), then="happy")
+        self.bubble.say(text, seconds=seconds)
+        self.a.express("talking", hold=seconds or max(1.5, len(text) / 18), then="happy")
 
     def close(self) -> None:
         self.a.stop()
@@ -252,20 +253,39 @@ class Friend:
         if not self._script:
             self._goodbye()
             return
+        voice = self.app.voice
+        if voice.busy:                                      # you're talking: they wait
+            QTimer.singleShot(400, lambda: self._next_line(serial))
+            return
         who, line = self._script.pop(0)
+        out_loud = voice.enabled and not self.app.meeting.active
         if who == "P":
-            self.v.say(line)
-        else:
-            self.app.animator.set_facing(self._side)
-            self.app.say(line, "happy", hold=2.6, speak=False)
-        QTimer.singleShot(LINE_GAP_MS, lambda: self._next_line(serial))
+            self._pip_says(line, lambda: self._next_line(serial))
+            return
+        self.app.animator.set_facing(self._side)
+        self.app.say(line, "happy", hold=2.6, then=(lambda: self._next_line(serial)) if out_loud else None,
+                     then_ms=ANSWER_GAP_MS)
+        if not out_loud:
+            QTimer.singleShot(LINE_GAP_MS, lambda: self._next_line(serial))
+
+    def _pip_says(self, line: str, then: Callable[[], None]) -> None:
+        """Out loud in Pip's own voice if possible, with the words along with it."""
+        v = self.v
+
+        def started(seconds: float) -> None:
+            if v is self.v:
+                v.say(line, seconds)
+
+        if not self.app.voice.friend_says(line, started, lambda: QTimer.singleShot(ANSWER_GAP_MS, then)):
+            v.say(line)
+            QTimer.singleShot(LINE_GAP_MS, then)
 
     def _goodbye(self) -> None:
         mode, name = self.app.settings.get("mode"), self.app.memory.name or "friend"
-        self.v.say(pick("friend_bye", mode, name=name))
+        serial = self._serial
+        self._pip_says(pick("friend_bye", mode, name=name), lambda: serial == self._serial and self._leave())
         self.app.animator.express("happy", hold=2.0)
         self.app.life.do_antic("wave")
-        QTimer.singleShot(2600, self._leave)
 
     def _leave(self) -> None:
         if self.v is None:
@@ -290,7 +310,7 @@ class Friend:
         """You clicked Pip."""
         if self.v is not None:
             mode, name = self.app.settings.get("mode"), self.app.memory.name or "friend"
-            self.v.say(pick("friend_poked", mode, name=name))
+            self._pip_says(pick("friend_poked", mode, name=name), lambda: None)
 
     def cancel(self) -> None:
         self._serial += 1

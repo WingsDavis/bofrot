@@ -132,7 +132,7 @@ class Life(QObject):
         app, a = self.app, self.a
         return (app.bubble.isVisible() or app.chat.isVisible() or app.card.isVisible()
                 or app.ai_pending or app._alerting or app.voice.in_conversation
-                or app.voice.busy or a.player.busy or a._dragging or app.walker.walking
+                or app.voice.busy or app.voice.speaking_sid is not None or a.player.busy or a._dragging or app.walker.walking
                 or app.chaos.active or app.percher.moving or app.peeker.active or app.climber.active
                 or app.thrower.active or app.thief.active or app.playing or app.text.offer.isVisible() or app.friend.active
                 or a.expression.name != a.base_expression)

@@ -1607,6 +1607,30 @@ LINES: dict[str, dict[str, list[str]]] = {
         "chill": ["Okay, plain voice it is.", "Switching to my normal voice."],
         "sass": ["Fine, I'll sound like everyone else.", "Plain voice. How boring."],
     },
+    "wake_learn": {
+        "chill": ["Okay, teach me! Say \"Hey Bofrot\" the way you always do."],
+        "sass": ["Let's fix my ears. Say \"Hey Bofrot\", nice and normal."],
+    },
+    "wake_learn_more": {
+        "chill": ["Got it. Once more!", "Nice. And again!"],
+        "sass": ["Okay. Again.", "Not bad. One more time."],
+    },
+    "wake_learn_retry": {
+        "chill": ["I missed that one. Say it again?"],
+        "sass": ["Nope, didn't get it. Again, a bit louder."],
+    },
+    "wake_learn_done": {
+        "chill": ["I know your voice now! Call me any time."],
+        "sass": ["Done. Now you can't pretend I didn't hear you."],
+    },
+    "wake_learn_failed": {
+        "chill": ["I couldn't hear it clearly, sorry. Try again somewhere quieter?"],
+        "sass": ["That didn't work. Less noise, more Bofrot. Try again later."],
+    },
+    "wake_learn_no": {
+        "chill": ["I can't learn that on this PC, sorry. Hold Control and Space to talk to me."],
+        "sass": ["My learning bits aren't installed. Hold Control and Space instead."],
+    },
     "wake_on": {
         "chill": ["Okay! Say \"Hey Bofrot\" whenever you need me."],
         "sass": ["Fine, I'll listen for \"Hey Bofrot\". Don't make it weird."],

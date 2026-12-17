@@ -5,8 +5,9 @@ the pyttsx3 engine (which sets up the voice and rate) and speaks through its
 SAPI voice asynchronously. A new line cuts off the old one, and `stop()` goes
 quiet at once. The UI thread only ever puts commands on a queue.
 
-Signals (`started`, `finished`) carry the id passed to `say`, so the app can
-keep his mouth moving exactly as long as he's speaking.
+Signals (`started`, `finished`) carry the id passed to `say`. `started` comes when
+the sound really begins, with how long it lasts, so the app can show the words as he
+says them and keep his mouth moving exactly as long as he's speaking.
 
 Cute robot voice (on by default): SAPI renders the line a little slower into
 memory, voice/robot.py speeds it back up (higher, smaller voice) and adds a
@@ -32,6 +33,7 @@ _DONE = 1                          # SpeechRunState.SRSEDone
 
 DEFAULT_RATE = 185                 # words per minute
 PITCH = 3                          # SAPI pitch, -10..10: a touch higher, he's small
+FRIEND_PITCH = 9                   # his friend Pip: higher still, and the other voice if there is one
 SAFT_22K_16BIT_MONO = 22           # SpeechAudioFormatType for the in-memory render
 RENDER_RATE = 22050
 
@@ -64,7 +66,7 @@ def friendly_name(name: str) -> str:
 
 
 class Speaker(QObject):
-    started = Signal(int)
+    started = Signal(int, float)      # id, seconds it will last (0 = unknown)
     finished = Signal(int)            # also sent when a line is cut off
     ready = Signal(list)              # list[VoiceInfo], once the engine is up
     failed = Signal(str)
@@ -80,10 +82,13 @@ class Speaker(QObject):
         self._thread.start()
 
     # ----- called from the UI thread ----------------------------------------------------
-    def say(self, text: str, sid: int) -> None:
-        text = speakable(text)
-        if text:
-            self._q.put(("say", text, sid))
+    def say(self, text: str, sid: int, friend: bool = False) -> None:
+        self._q.put(("say", speakable(text), sid, friend))
+
+    def _superseded(self) -> bool:
+        """Has something newer been asked for already? Then don't start this line at all."""
+        with self._q.mutex:
+            return any(c[0] in ("say", "stop", "quit") for c in self._q.queue)
 
     def stop(self) -> None:
         self._q.put(("stop",))
@@ -102,12 +107,18 @@ class Speaker(QObject):
 
     # ----- robot voice ------------------------------------------------------------------
     @staticmethod
-    def _render(sapi, xml: str) -> np.ndarray:
+    def _other_voice(sapi):
+        """A voice that isn't his, for his friend (his own if it's the only one)."""
+        tokens = sapi.GetVoices()
+        return next((t for t in (tokens.Item(i) for i in range(tokens.Count)) if t.Id != sapi.Voice.Id), sapi.Voice)
+
+    @staticmethod
+    def _render(sapi, xml: str, token=None) -> np.ndarray:
         """Say `xml` into memory with the same voice and speed; int16 mono at RENDER_RATE."""
         import comtypes.client
         from voice.robot import RATE_DROP, cute
         voice = comtypes.client.CreateObject("SAPI.SpVoice")
-        voice.Voice = sapi.Voice
+        voice.Voice = token or sapi.Voice
         drop = min(RATE_DROP, sapi.Rate + 10)            # SAPI speed can't go below -10
         voice.Rate = sapi.Rate - drop
         stream = comtypes.client.CreateObject("SAPI.SpMemoryStream")
@@ -167,21 +178,29 @@ class Speaker(QObject):
                             self.finished.emit(speaking)
                             speaking = None
                         if kind == "say":
-                            _, text, sid = cmd
-                            xml = f'<pitch absmiddle="{PITCH}">{html.escape(text, quote=False)}</pitch>'
-                            audio = None
-                            if self.robot:
+                            _, text, sid, friend = cmd
+                            if not text or self._superseded():
+                                self.finished.emit(sid)
+                                continue
+                            pitch = FRIEND_PITCH if friend else PITCH
+                            xml = f'<pitch absmiddle="{pitch}">{html.escape(text, quote=False)}</pitch>'
+                            audio, seconds = None, 0.0
+                            if self.robot or friend:
                                 try:
-                                    audio = self._render(sapi, xml)
+                                    audio = self._render(sapi, xml, self._other_voice(sapi) if friend else None)
                                 except Exception as e:
                                     print(f"Bofrot: robot voice failed, using the plain one ({e})")
+                            if self._superseded():               # while it was being made
+                                self.finished.emit(sid)
+                                continue
                             if audio is not None and audio.size:
                                 sd.play(audio, RENDER_RATE)
-                                play_end = time.monotonic() + audio.size / RENDER_RATE + 0.1
+                                seconds = audio.size / RENDER_RATE
+                                play_end = time.monotonic() + seconds + 0.1
                             else:
                                 sapi.Speak(xml, _ASYNC | _PURGE | _XML)
                             speaking = sid
-                            self.started.emit(sid)
+                            self.started.emit(sid, seconds)
                 if speaking is not None:
                     if play_end is not None:
                         done = time.monotonic() >= play_end

@@ -79,8 +79,8 @@ class Wav(unittest.TestCase):
 
     def test_hallucinations_dropped(self):
         for t in ("Thank you.", "Thanks for watching!", "you", "..."):
-            self.assertTrue(W._HALLUCINATIONS.match(t), t)
-        self.assertFalse(W._HALLUCINATIONS.match("thank you for the help with my essay"))
+            self.assertTrue(W.invented(t, False), t)
+        self.assertFalse(W.invented("thank you for the help with my essay", False))
 
 
 if __name__ == "__main__":

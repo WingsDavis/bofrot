@@ -336,6 +336,9 @@ class SettingsWindow(QDialog):
         wake.setChecked(bool(s.get("wake_word")))
         wake.toggled.connect(voice.set_wake)
         form.addRow("Wake word:", wake)
+        learn = QPushButton("Teach him how you say it")
+        learn.clicked.connect(lambda: app.act(Reply("", "listening", "wake:learn", line="wake_learn")))
+        form.addRow("", learn)
 
         convo = QCheckBox("Keep listening after he answers")
         convo.setChecked(bool(s.get("conversation")))

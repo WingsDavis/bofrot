@@ -61,6 +61,7 @@ ALERT_HOPS = 18            # ...for about half a minute, then waits quietly
 NUDGE_CHECK_MS = 30_000    # how often to see whether a water/stretch nudge is due
 STATS_MS = 5000            # system stats sample period
 HOT_LINE_GAP = 30 * 60     # s between "your CPU is hot" lines
+VOICE_LATE_MS = 5000       # no sound by now: show the words anyway
 MAX_AI_STEPS = 3           # rounds of commands the AI may run for one message
 AWAY_SECONDS = 300         # no mouse or keyboard for this long: you're away, nudges wait
 
@@ -118,6 +119,10 @@ class BofrotApp:
         self.chat.submitted.connect(self._typed_text)
         self._say_id = 0
         self._after_talk: tuple = (None, 0.0, None, 0)
+        self._held: tuple | None = None          # (id, text, sticky): shown as soon as his voice starts
+        self._waiting: list[tuple] = []          # lines that wait until you've finished talking
+        self._turn_timer = QTimer()
+        self._turn_timer.timeout.connect(self._my_turn)
 
         # Reminders: one timer, aimed at the next one due (checked at least
         # once a minute so a sleeping PC or clock change can't make it miss).
@@ -337,6 +342,9 @@ class BofrotApp:
             return
         if getattr(self, "meeting", None) is not None and self.meeting.active:
             speak = False                                # on a call: the bubble only, never out loud
+        if speak and self.voice.enabled and self.voice.busy:
+            self._wait_turn(text, expression, hold, sticky, then, then_ms, alert)
+            return
         if not self.pet.isVisible():
             self.toggle_visible()
         self.life.before_talking()
@@ -354,15 +362,52 @@ class BofrotApp:
     def _start_talking(self, sid: int, text: str, sticky: bool, speak: bool = True) -> None:
         if sid != self._say_id:
             return                         # a newer line took over
+        self._held = None
+        if speak and self.voice.enabled and self.voice.busy:         # you started talking just now
+            expression, hold, then, then_ms = self._after_talk
+            self._wait_turn(text, expression, hold, sticky, then, then_ms, self._alerting)
+            return
+        if speak and self.voice.speak(text, sid):
+            self.bubble.hide_now()         # the words come with his voice (see voice_started)
+            self._held = (sid, text, sticky)
+            QTimer.singleShot(VOICE_LATE_MS, lambda: self.voice_started(sid, 0.0))
+            return
+        if self.voice.speaking_sid is not None:
+            self.voice.stop()              # a silent line still cuts off the old one
+        self._show_line(text, sticky)
+
+    def _show_line(self, text: str, sticky: bool, seconds: float = 0.0) -> None:
         self._follow()
-        self.bubble.say(text, sticky)
+        self.bubble.say(text, sticky, seconds)
         self.animator.express("talking")
         if random.random() < 0.35 and not (self.quiet or self._alerting or self.animator.player.busy):
             self.gesture()                 # people move when they talk
-        if speak and self.voice.speak(text, sid):
+
+    def voice_started(self, sid: int, seconds: float) -> None:
+        """His voice begins now (it lasts `seconds`): show the words along with it."""
+        if self._held is None or self._held[0] != sid:
+            return
+        (_, text, sticky), self._held = self._held, None
+        if sid != self._say_id or not self.pet.isVisible():
+            return
+        self._show_line(text, sticky, seconds)
+        if self.voice.speaking_sid == sid:
             self.bubble.pin(True)          # stay up while he's still speaking
-        elif self.voice.speaking_sid is not None:
-            self.voice.stop()              # a silent line still cuts off the old one
+
+    def _wait_turn(self, *line) -> None:
+        """You're talking: he waits until you're done instead of writing it down silently."""
+        self._waiting = [w for w in self._waiting if w[-1]][-3:] + [line]
+        self._turn_timer.start(250)
+
+    def _my_turn(self) -> None:
+        if not self._waiting:
+            self._turn_timer.stop()
+            return
+        if self.voice.busy or self.ai_pending or self.voice.speaking_sid is not None or self.bubble.typing:
+            return
+        text, expression, hold, sticky, then, then_ms, alert = self._waiting.pop(0)
+        if alert or not self.voice.in_conversation:        # small talk is forgotten once you two are chatting
+            self.say(text, expression, hold, sticky=sticky, then=then, then_ms=then_ms, alert=alert)
 
     def _typed(self) -> None:
         """The bubble finished typing; he stops talking once his voice has too."""
@@ -370,6 +415,10 @@ class BofrotApp:
             self._done_talking()
 
     def speech_done(self, sid: int) -> None:
+        if self._held is not None and self._held[0] == sid:       # no sound came out: the words will have to do
+            self.voice_started(sid, 0.0)
+            self.bubble.pin(False)
+            return
         self.bubble.pin(False)
         if sid == self._say_id and not self.bubble.typing:
             self._done_talking()
@@ -377,15 +426,6 @@ class BofrotApp:
     def _bubble_dismissed(self) -> None:
         if self.voice.speaking_sid is not None:
             self.voice.stop()              # clicked away: stop reading it out
-
-    def show_heard(self, text: str) -> None:
-        """Show what he's hearing, straight away (no typing, no voice)."""
-        self._say_id += 1                  # anything pending is out of date
-        self._after_talk = (None, 0.0, None, 0)
-        if not self.pet.isVisible():
-            self.toggle_visible()
-        self._follow()
-        self.bubble.show_now(text)
 
     def _done_talking(self) -> None:
         expression, hold, then, then_ms = self._after_talk
@@ -426,6 +466,7 @@ class BofrotApp:
         self.card.hide()
         self.voice.stop()
         self._say_id += 1
+        self._held = None
         self._after_talk = (None, 0.0, None, 0)
         if self.bubble.isVisible():
             self.bubble.dismiss()
@@ -441,6 +482,9 @@ class BofrotApp:
 
     def _send_question(self) -> None:
         self.ai.brain.context = self.mind.context()
+        if self.voice.in_conversation:
+            self.ai.brain.context += ("\nYou're talking out loud right now, like two friends in a room. What they say "
+                                      "comes from speech recognition, so guess what they meant if a word looks off.")
         self._ai_rid = self.ai.ask(self._ai_asked, self.settings.get("mode"), self.memory.name,
                                    list(self._ai_steps))
 
@@ -509,7 +553,7 @@ class BofrotApp:
         if not held:
             self.express_answer(text, mood, moves)
             if not text:
-                self.voice.end_conversation()              # he isn't speaking, so nothing would end it
+                self.voice.step_away()                     # he answered with a move: over to you after it
             self.voice.ai_answered(self._say_id)
             return
         main = (next((r for r in held if r.url or r.launch), None) or next((r for r in held if r.action), None)
@@ -621,6 +665,9 @@ class BofrotApp:
             if reply.action in ("voice:off", "voice:stop"):
                 self.say(reply.text, reply.expression, speak=False)
                 return
+            if reply.action == "wake:learn":
+                self.say(reply.text, "listening", hold=8.0, then=self.voice.learn_next, then_ms=120)
+                return
         if reply.action == "persona:changed":
             self.spirit.persona_changed()
         if reply.action and reply.action.startswith("text:"):
@@ -638,23 +685,23 @@ class BofrotApp:
         if reply.action and reply.action.startswith("mode:"):
             self.set_mode(reply.action.split(":", 1)[1])
         if reply.action == "feed:give":
-            self.voice.end_conversation()
+            self.voice.step_away()
             self.say(reply.text, reply.expression, hold=1.2, then=lambda: self.feed(drop_on_him=True), then_ms=300)
             return
         if reply.action == "trick:any":
-            self.voice.end_conversation()
+            self.voice.step_away()
             self.say(reply.text, reply.expression, hold=1.4, then=self.do_trick, then_ms=300)
             return
         if reply.action == "streak:show":
-            self.voice.end_conversation()
+            self.voice.step_away()
             self.show_streak()
             return
         if reply.action == "diary:show":
-            self.voice.end_conversation()
+            self.voice.step_away()
             self.show_diary(reply.text)
             return
         if reply.action == "party:now":
-            self.voice.end_conversation()
+            self.voice.step_away()
             self.say(reply.text, reply.expression, hold=3.0, then=self.birthday_party, then_ms=200)
             return
         if reply.action and reply.action.startswith("game:"):
@@ -668,7 +715,7 @@ class BofrotApp:
             self.say(reply.text, reply.expression, hold=2.0)
             return
         if reply.action and reply.action.startswith("icon:"):
-            self.voice.end_conversation()
+            self.voice.step_away()
             what = reply.action[5:]
             self.say(reply.text, reply.expression, hold=1.0)
             QTimer.singleShot(900, lambda: self.thief.asked(what))
@@ -679,14 +726,14 @@ class BofrotApp:
             QTimer.singleShot(2200, self.call_friend)
             return
         if reply.action in ("tidy:offer", "tidy:undo"):
-            self.voice.end_conversation()
+            self.voice.step_away()
             if reply.action == "tidy:undo":
                 self.undo_tidy()
             else:
                 self.offer_tidy(asked=True)
             return
         if reply.action in ("climb:go", "climb:top"):
-            self.voice.end_conversation()
+            self.voice.step_away()
             if self.climber.active or self.percher.active or self.peeker.active:
                 return
             to_top = True if reply.action == "climb:top" else None
@@ -694,14 +741,14 @@ class BofrotApp:
                      then=lambda: self.climber.start(to_top=to_top), then_ms=300)
             return
         if reply.action == "peek:go":
-            self.voice.end_conversation()
+            self.voice.step_away()
             if self.peeker.active or self.percher.active or self.peeker.spot() is None:
                 self.say(self.commands._reply("peek_no_room", "confused").text, "confused", hold=3.0)
                 return
             self.say(reply.text, reply.expression, hold=1.2, then=self._peek_now, then_ms=400)
             return
         if reply.action in ("perch:go", "perch:down"):
-            self.voice.end_conversation()
+            self.voice.step_away()
             if reply.action == "perch:down":
                 self.say(reply.text, reply.expression, hold=1.5)
                 self.percher.hop_down()
@@ -729,7 +776,7 @@ class BofrotApp:
             if what == "stay":
                 self.walker.stop()
             elif what in ("go", "tour"):
-                self.voice.end_conversation()            # off he goes; no follow-up listening
+                self.voice.step_away()                   # off he goes; he listens again when he's back
                 self.say(reply.text, reply.expression, hold=2.5)
                 self.walker.start("tour" if what == "tour" else None, chatty=True)
                 return
@@ -1387,7 +1434,7 @@ class BofrotApp:
         key = "typing_record" if record else "typing_you_won" if you_won else "typing_he_won"
         face = "grumpy" if you_won and not record else "surprised" if record else "celebrating"
         a.express(face, hold=2.5)
-        self.say(pick(key, mode, name=name, wpm=str(your_wpm), his=str(his_wpm)), face, hold=3.5, speak=False)
+        self.say(pick(key, mode, name=name, wpm=str(your_wpm), his=str(his_wpm)), face, hold=3.5)
 
     def _rps_move(self, move: str) -> None:
         self.bubble.hide_now()
@@ -1411,7 +1458,7 @@ class BofrotApp:
         caught = len(self._rps.history) >= 3 and len(set(self._rps.history[-3:])) == 1 and res == "lose"
         key = "rps_caught" if caught else f"rps_{res}"
         line = pick(key, mode, name=name, you=move, him=him)
-        self.say(line, face, hold=2.4, speak=False)
+        self.say(line, face, hold=2.4)
         verdict = {"win": "You win!", "lose": "He wins!", "draw": "A draw!"}[res]
         self._game.show_result(f"You: {move}. Bofrot: {him}. {verdict}", self._rps.score)
 

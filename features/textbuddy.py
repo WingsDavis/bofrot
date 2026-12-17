@@ -283,7 +283,7 @@ class TextBuddy(QObject):
 
     def _quietly(self, key: str, face: str, **fields: str) -> None:
         if not self.app.bubble.isVisible() and not self.app.chat.isVisible():
-            self._say(key, face, speak=False, **fields)
+            self._say(key, face, **fields)
 
     def close(self) -> None:
         self._settle.stop()

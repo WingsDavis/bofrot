@@ -82,7 +82,7 @@ class CatchGame:
         self._count = COUNTDOWN
         self._screen = app.pet.screen()
         self.hud.show_text("Catch Bofrot! Click him as many times as you can", self._screen)
-        app.say(self._line("catch_start"), "smug", hold=2.4, speak=False)
+        app.say(self._line("catch_start"), "smug", hold=2.4)
         QTimer.singleShot(2200, self._countdown)
 
     def _countdown(self) -> None:

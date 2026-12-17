@@ -108,7 +108,7 @@ class Thrower:
         self._last = time.monotonic()
         self.a.express("surprised", hold=30.0)
         if self._peak > 1400:
-            self.app.say(self._line("throw_wheee"), None, hold=1.2, speak=False)
+            self.app.say(self._line("throw_wheee"), None, hold=1.2)
         self._timer.start(TICK_MS)
 
     def _tick(self) -> None:
