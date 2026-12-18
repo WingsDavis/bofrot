@@ -118,6 +118,8 @@ class VoiceController(QObject):
         self._wake_timer.timeout.connect(self._listen_after_wake)
         self._privacy_opened = False
         self._from_chat = False
+        self._capture_draft_only = False
+        self._discard_capture = False
         self.in_conversation = False      # he answered something you said and is waiting for more
         self._reply_sid: int | None = None
         self._follow_up = False           # the current listen is a follow-up (no "Listening..." bubble)
@@ -201,6 +203,22 @@ class VoiceController(QObject):
             self.app.speech_done(sid)
 
     # ----- listening ------------------------------------------------------------------------
+    def _begin_capture(self) -> None:
+        # Turning review off cannot authorize sending an utterance already in flight.
+        self._capture_draft_only = bool(self.app.settings.get("voice_draft_only"))
+        self._discard_capture = False
+
+    def _listen_once(self, **options) -> None:
+        self._begin_capture()
+        self.ears.listen_once(**options)
+
+    def _cancel_capture(self) -> None:
+        self._discard_capture = True  # an in-flight decoder can still report a result
+        self.ears.cancel()
+
+    def _review_capture(self) -> bool:
+        return self._capture_draft_only or bool(self.app.settings.get("voice_draft_only"))
+
     def _ptt_down(self) -> None:
         if self.busy:
             if not self._ptt_poll.isActive():
@@ -211,6 +229,7 @@ class VoiceController(QObject):
         self.stop()                                  # don't let him hear himself
         if self.ears is self.listener and not self.offline_voice:
             self._listening(True)                    # show it at once; the mic follows
+        self._begin_capture()
         self.ears.begin_hold()
         self._ptt_pressed = time.monotonic()
         self._ptt_poll.start(40)
@@ -224,13 +243,13 @@ class VoiceController(QObject):
     def _mic_clicked(self) -> None:
         if self.busy:
             self._wake_timer.stop()
-            self.ears.cancel()
+            self._cancel_capture()
             self.end_conversation()
             return
         self._from_chat = True
         self._follow_up = self._woken = self._called = False
         self.stop()
-        self.ears.listen_once()
+        self._listen_once()
 
     def _listen_for_name(self, on: bool) -> None:
         on = on and not self.offline_voice
@@ -266,7 +285,7 @@ class VoiceController(QObject):
             # You may well be carrying on already ("Hey Bofrot, what time is it?"): listen at once, with
             # the last two seconds. If he was talking himself, those are his own words: leave them out.
             self._woken, self._woke_at = True, time.monotonic()
-            self.whisper.listen_once(lead_blocks=6 if talking else RECENT_BLOCKS)
+            self._listen_once(lead_blocks=6 if talking else RECENT_BLOCKS)
             self._more_timer.start(80)
         else:
             self._say_yes()
@@ -281,7 +300,7 @@ class VoiceController(QObject):
         elif time.monotonic() - self._woke_at > WAKE_PAUSE_S:
             self._more_timer.stop()
             self._woken = False
-            self.whisper.cancel()
+            self._cancel_capture()
             self._yes_when_free()
 
     def _yes_when_free(self) -> None:
@@ -306,12 +325,12 @@ class VoiceController(QObject):
         else:
             if self.app.settings.get("sounds"):
                 sound.ding()
-            self.ears.listen_once()
+            self._listen_once()
 
     def _listen_after_wake(self) -> None:
         if self.offline_voice or self.whisper.busy or self.listener.busy:
             return
-        self.ears.listen_once()
+        self._listen_once()
 
     def _ignore_hosted_signal(self) -> bool:
         return self.offline_voice and self.sender() is self.whisper
@@ -328,7 +347,8 @@ class VoiceController(QObject):
     def _partial(self, text: str) -> None:
         if self._ignore_hosted_signal():
             return
-        if self._from_chat and self.app.chat.isVisible():
+        # Interim guesses must never replace a draft the user is still editing.
+        if not self._discard_capture and not self._review_capture() and self._from_chat and self.app.chat.isVisible():
             self.app.chat.show_heard(strip_wake(text) or text)
 
     # ----- learning how you say his name -------------------------------------------------------
@@ -381,14 +401,15 @@ class VoiceController(QObject):
                 then=self.learn_next, then_ms=120)
 
     def _heard(self, text: str) -> None:
-        if self._ignore_hosted_signal():
+        if self._ignore_hosted_signal() or self._discard_capture:
             return
         woken, self._woken = self._woken, False
         called, self._called = self._called, False
         self._more_timer.stop()
         text = after_name(text) if woken else strip_wake(text.strip()).strip()
         follow_up, self._follow_up = self._follow_up, False
-        if self.app.chat.isVisible():
+        draft_only = self._review_capture()
+        if not draft_only and self.app.chat.isVisible():
             self.app.chat.show_heard("")
         if not text:
             if follow_up or called:
@@ -397,6 +418,11 @@ class VoiceController(QObject):
                 self._say_yes()              # only his name
             else:
                 self.app.say(self.app.commands._reply("heard_nothing", None).text, "confused", hold=2.5)
+            return
+        if draft_only:
+            self.end_conversation()
+            self.app.chat.open_box()
+            self.app.chat.append_dictation(text)
             return
         self.app.chat.line.remember(text)
         if _END.match(text):
@@ -427,7 +453,7 @@ class VoiceController(QObject):
             return                           # a reminder is up: let it have the stage
         self._from_chat = False
         self._follow_up = True
-        self.ears.listen_once(FOLLOW_UP_WAIT_S)
+        self._listen_once(wait_s=FOLLOW_UP_WAIT_S)
 
     def step_away(self) -> None:
         """He's off doing what you asked. He listens to you again as soon as he's done."""
@@ -455,7 +481,7 @@ class VoiceController(QObject):
         self.in_conversation = False
         self._reply_sid = None
         if self._follow_up and self.busy:
-            self.ears.cancel()
+            self._cancel_capture()
         self._follow_up = False
 
     def _error(self, kind: str) -> None:

@@ -68,6 +68,7 @@ DEFAULTS: dict[str, Any] = {
     "wake_word": True,        # listen all the time (offline) for "Hey Bofrot"
     "wake_learned": [],       # how the wake word model writes your "Hey Bofrot" ("learn my voice")
     "conversation": True,     # after answering something you said, keep listening for a reply
+    "voice_draft_only": False, # put voice transcripts in the chat box to edit instead of sending right away
     "mood": 15.0,             # -100 grumpy .. 100 over the moon (features/mood.py)
     "welcomed": True,         # False on a brand new install, until the welcome window is closed
     "mac_offline_voice": False,  # Mac: use only local speech recognition, never hosted dictation

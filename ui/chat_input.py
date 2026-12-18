@@ -156,6 +156,13 @@ class ChatInput(QWidget):
         self.line.setText(text)
         self.line.end(False)
 
+    def append_dictation(self, text: str) -> None:
+        """Append a final transcript without replacing typed or selected text."""
+        existing = self.line.text()
+        separator = " " if existing and not existing[-1].isspace() else ""
+        self.line.end(False)         # clear any selection before inserting
+        self.line.insert(separator + text)
+
     def close_box(self) -> None:
         if self.isVisible():
             self.hide()
