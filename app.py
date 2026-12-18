@@ -128,6 +128,7 @@ class BofrotApp:
         self.chat = ChatInput()
         self.chat.submitted.connect(self._typed_text)
         self._say_id = 0
+        self._bubble_sid: int | None = None   # only this displayed line can finish
         self._after_talk: tuple = (None, 0.0, None, 0)
         self._held: tuple | None = None          # (id, text, sticky): shown as soon as his voice starts
         self._waiting: list[tuple] = []          # lines that wait until you've finished talking
@@ -419,6 +420,8 @@ class BofrotApp:
 
     def _show_line(self, text: str, sticky: bool, seconds: float = 0.0) -> None:
         self._follow()
+        self._bubble_sid = self._say_id
+        self.bubble.pin(False)             # a replacement never inherits the old voice pin
         self.bubble.say(text, sticky, seconds)
         self.animator.express("talking")
         if random.random() < 0.35 and not (self.quiet or self._alerting or self.animator.player.busy):
@@ -456,12 +459,14 @@ class BofrotApp:
             self._done_talking()
 
     def speech_done(self, sid: int) -> None:
+        if sid != self._say_id:
+            return
         if self._held is not None and self._held[0] == sid:       # no sound came out: the words will have to do
             self.voice_started(sid, 0.0)
             self.bubble.pin(False)
             return
         self.bubble.pin(False)
-        if sid == self._say_id and not self.bubble.typing:
+        if not self.bubble.typing:
             self._done_talking()
 
     def _bubble_dismissed(self) -> None:
@@ -469,6 +474,10 @@ class BofrotApp:
             self.voice.stop()              # clicked away: stop reading it out
 
     def _done_talking(self) -> None:
+        sid = self._say_id
+        if self._bubble_sid != sid:
+            return                          # superseded, or speech and typing both finished
+        self._bubble_sid = None
         expression, hold, then, then_ms = self._after_talk
         self._after_talk = (None, 0.0, None, 0)
         self.voice.after_talking(self._say_id)   # conversation mode: listen for a reply
@@ -477,7 +486,7 @@ class BofrotApp:
         elif self.animator.expression.name == "talking":
             self.animator.express(self.animator.base_expression)
         if then:
-            QTimer.singleShot(then_ms, then)
+            QTimer.singleShot(then_ms, lambda: then() if self._say_id == sid else None)
 
     def handle_text(self, text: str) -> None:
         """Typed and spoken input both go through the command handler."""
@@ -1899,7 +1908,8 @@ class BofrotApp:
         if self._stepped_aside:
             self._stepped_aside = False
             self.pet.show()
-            self.animator.start()
+            if not self.settings.get("reduce_motion"):
+                self.animator.start()
             self._follow()
 
     def _react_to_app(self, kind: str) -> None:
