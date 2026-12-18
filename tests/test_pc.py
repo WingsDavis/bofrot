@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 
@@ -84,6 +85,7 @@ class Doing(unittest.TestCase):
         self.assertEqual(pc.folder_name("..\\..\\evil"), "evil")
         self.assertEqual(pc.folder_name("CON"), "")
 
+    @unittest.skipUnless(sys.platform == "win32", "about Windows")
     def test_new_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             old, launcher.known_folder = launcher.known_folder, lambda guid: tmp

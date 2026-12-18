@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+import sys
 import unittest
 from unittest import mock
 
@@ -26,6 +27,7 @@ class Resolve(unittest.TestCase):
         self.assertEqual(Lc.find_app("the obs app", APPS)[0], "obs studio")
         self.assertIsNone(Lc.find_app("photoshop", APPS))
 
+    @unittest.skipUnless(sys.platform == "win32", "about Windows")
     def test_folders_and_tools(self):
         kind, name, target = Lc.resolve("downloads", APPS)
         self.assertEqual(kind, "folder")
@@ -58,6 +60,7 @@ class Commands(unittest.TestCase):
         self.assertTrue(r.launch.lower().endswith("downloads"))
         self.assertIn("Downloads", r.text)
 
+    @unittest.skipUnless(sys.platform == "win32", "about Windows")
     def test_sites_still_win_unless_exact_app(self):
         r = self.h.handle("open google")              # Chrome must not hijack google.com
         self.assertIsNone(r.launch)
