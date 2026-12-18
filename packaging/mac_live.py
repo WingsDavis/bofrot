@@ -119,6 +119,15 @@ def stealing() -> None:
         return
     check("sees the icons", any(k.endswith("Games") for k in before), before)
     print("   size", d.icon_size(), "spacing", d.spacing(), "sorted", d.auto_arranged)
+    key = next(k for k in before if k.endswith("Games"))
+    for x, y in ((4900, 400), (2200, 400), (-400, 400), (-100, 300), (300, -300), (300, 1500), (1900, 1050), (0, 0)):
+        print("   probe", (x, y), "->", system.script(f'tell application "Finder"\nset desktop position of item "Games" of desktop '
+              f'to {{{x}, {y}}}\nset p to desktop position of item "Games" of desktop\n'
+              f'return ((item 1 of p) as text) & "," & (item 2 of p)\nend tell'), end=" ")
+        time.sleep(1.5)
+        print("then", next((i.x, i.y) for i in D.desktop().icons() if i.key == key))
+    d.move(key, *before[key])
+    print("   away spot:", T.Thief._out_of_sight(d, 1920, 1000))
     T.LEFT_FOR_S = (5, 5)
     b.life.wake(startled=False)
     b.handle_text("steal my Games folder")
