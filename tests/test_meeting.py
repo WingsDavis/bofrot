@@ -35,6 +35,9 @@ class Watch(unittest.TestCase):
         self.assertEqual(M.friendly(r"C:#Program Files#Google#Chrome#Application#chrome.exe"), "your browser")
         self.assertEqual(M.friendly("MSTeams_8wekyb3d8bbwe"), "Teams")
         self.assertEqual(M.friendly(r"C:#Apps#Jitsi.exe"), "Jitsi")
+        self.assertEqual(M.friendly("us.zoom.xos"), "Zoom")
+        self.assertEqual(M.friendly("com.apple.FaceTime"), "FaceTime")
+        self.assertEqual(M.friendly("com.example.CallApp"), "CallApp")
 
     def test_reads_registry(self):
         users = M.mic_users()                                    # read-only

@@ -73,8 +73,8 @@ def friendly(app_id: str) -> str:
     for key, name in FRIENDLY.items():
         if key in low:
             return name
-    if sys.platform == "darwin":                     # a bundle ID: com.example.CallApp
-        return app_id.rsplit(".", 1)[-1] or "a call"
+    if "#" not in app_id and "\\" not in app_id and "." in app_id and not low.endswith(".exe"):
+        return app_id.rsplit(".", 1)[-1] or "a call"           # a Mac bundle ID: com.example.CallApp
     return PureWindowsPath(app_id.replace("#", "\\")).stem.split("_")[0] or "a call"
 
 
