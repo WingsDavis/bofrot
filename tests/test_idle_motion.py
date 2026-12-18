@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from app import BofrotApp
 from character.animator import ACTIVE_MS, CALM_MS, Animator
+from character.chaos import Chaos
 from data.settings import DEFAULTS
+from features.friend import Friend
 from ui.bubble import SpeechBubble
 
 
@@ -50,18 +53,19 @@ class IdleMotionTests(unittest.TestCase):
         self.assertFalse(bubble.closing)
         self.assertFalse(bubble.isVisible())
 
-    def talk_app(self):
+    def talk_app(self, reduced=True):
         # Exercise the controller and real Qt bubble, not microphone, tray,
         # hotkeys or persistent settings from a full desktop startup.
         app = BofrotApp.__new__(BofrotApp)
         app.bubble = SpeechBubble()
-        app.bubble.reduce_motion = True
+        app.bubble.reduce_motion = reduced
         app.bubble.typing_finished.connect(app._typed)
         self.addCleanup(app.bubble.hide_now)
         app._say_id, app._bubble_sid, app._held = 0, None, None
         app.voice, app.life, app.pet, app.features = Mock(), Mock(), Mock(), Mock()
         app.voice.speaking_sid = None
         app.voice.enabled = False
+        app.pet.isVisible.return_value = True
         app.features.pomodoro.focusing = True   # don't start random gestures
         app.animator = Animator(lambda: QPoint(100, 100), lambda: 1.0)
         app._follow, app._alerting = Mock(), False
@@ -145,13 +149,51 @@ class IdleMotionTests(unittest.TestCase):
         self.flush()
         app.voice.after_talking.assert_called_once_with(3)
 
-    def test_superseded_delayed_action_is_not_run(self):
-        app, stale = self.talk_app(), Mock()
-        app.say("First", then=stale, speak=False)
-        app.bubble.dismiss()                       # schedules its action, but has not run it
-        app.say("Replacement", speak=False)
+    def test_completed_line_keeps_delayed_action_after_another_line(self):
+        for reduced in (True, False):
+            with self.subTest(reduced=reduced):
+                app, action = self.talk_app(reduced), Mock()
+                app.say("First", then=action, speak=False, then_ms=50)
+                app.bubble.dismiss()           # triggers completion in either mode
+                app.voice.after_talking.assert_called_once_with(1)
+                action.assert_not_called()
+                app.say("Unrelated reminder", speak=False)
+                action.assert_not_called()
+                QTest.qWait(90)
+                action.assert_called_once_with()
+
+    def test_hidden_voiced_reply_finishes_once_without_showing_pet(self):
+        for voice_started in (True, False):
+            with self.subTest(voice_started=voice_started):
+                app, action = self.talk_app(), Mock()
+                app.voice.speaking_sid = 1
+                app.voice.speak.return_value = True
+                app.say("Spoken reply", then=action)
+                app.pet.isVisible.return_value = False
+                if voice_started:
+                    app.voice_started(1, 0.5)
+                self.assertFalse(app.bubble.isVisible())
+                app.voice.speaking_sid = None
+                app.speech_done(1)
+                app.speech_done(1)            # duplicate late notification
+                self.flush()
+                self.assertFalse(app.bubble.isVisible())
+                app.pet.show.assert_not_called()
+                action.assert_called_once_with()
+                app.voice.after_talking.assert_called_once_with(1)
+
+    def test_failed_voice_visible_static_line_finishes_via_bubble(self):
+        app, action = self.talk_app(), Mock()
+        app.voice.speaking_sid = 1
+        app.voice.speak.return_value = True
+        app.say("Spoken but no sound", then=action)
+        app.voice.speaking_sid = None
+        app.speech_done(1)
+        self.assertTrue(app.bubble.isVisible())
+        app.voice.after_talking.assert_not_called()
         self.flush()
-        stale.assert_not_called()
+        app.voice.after_talking.assert_called_once_with(1)
+        action.assert_called_once_with()
 
     def test_dismiss_before_immediate_completion_finishes_once(self):
         app, action = self.talk_app(), Mock()
@@ -166,14 +208,69 @@ class IdleMotionTests(unittest.TestCase):
             with self.subTest(reduced=reduced):
                 app = BofrotApp.__new__(BofrotApp)
                 app._stepped_aside = True
-                app.pet, app.settings, app._follow = Mock(), {"reduce_motion": reduced}, Mock()
+                app.pet, app._follow = Mock(), Mock()
                 app.animator = Animator(lambda: QPoint(100, 100), lambda: 1.0)
+                app.animator.set_reduce_motion(reduced)
                 self.addCleanup(app.animator.stop)
                 app._step_back()
                 self.assertFalse(app._stepped_aside)
                 app.pet.show.assert_called_once_with()
                 app._follow.assert_called_once_with()
                 self.assertEqual(app.animator._timer.isActive(), not reduced)
+
+    def test_animator_disables_restarts_and_can_resume_when_turned_off(self):
+        anim = Animator(lambda: QPoint(100, 100), lambda: 1.0)
+        self.addCleanup(anim.stop)
+        anim.start()
+        self.assertTrue(anim._timer.isActive())
+        anim.set_reduce_motion(True)
+        self.assertFalse(anim._timer.isActive())
+        anim.start()
+        anim.hop()
+        self.assertFalse(anim._timer.isActive())
+        anim.set_reduce_motion(False)
+        self.assertFalse(anim._timer.isActive())  # a hidden window must not start
+        anim.start()
+        self.assertTrue(anim._timer.isActive())
+
+    def test_chaos_cannot_restart_reduced_motion_after_hiding(self):
+        app = self.talk_app()
+        app.animator.set_reduce_motion(True)
+        app.thief = Mock()
+        app.thief.hiding_place.return_value = None
+        app.pet.scale = 0.5
+        app.pet.isVisible.return_value = False
+        chaos = Chaos(app)
+        chaos.hiding = True
+        chaos._home = QPoint(400, 400)
+        with patch("character.chaos.QTimer.singleShot"):
+            chaos._reappear(chaos._hide_serial)
+        self.assertFalse(app.animator._timer.isActive())
+        with patch.object(chaos, "_line", return_value="I'm back"), patch.object(app, "say"):
+            chaos._come_back("chaos_found", "happy")
+        self.assertFalse(app.animator._timer.isActive())
+        self.assertEqual(app.pet.show.call_count, 2)
+
+    def test_pip_starts_static_and_follows_preference_changes(self):
+        app = self.talk_app()
+        app.settings, app.walker, app.diary = Mock(), Mock(), Mock()
+        app.settings.size_px = 110
+        app.settings.get.side_effect = {"reduce_motion": True}.get
+        app.pet.anchor.return_value = QPoint(400, 400)
+        app.pet.scale = 0.5
+        app.friend = Friend(app)
+        self.addCleanup(app.friend.cancel)
+        self.assertTrue(app.friend.visit())
+        pip = app.friend.v
+        self.assertFalse(pip.a._timer.isActive())
+        self.assertTrue(pip.bubble.reduce_motion)
+        app.apply_reduce_motion(False)
+        self.assertTrue(pip.a._timer.isActive())
+        self.assertFalse(pip.bubble.reduce_motion)
+        app.apply_reduce_motion(True)
+        self.assertFalse(pip.a._timer.isActive())
+        self.assertFalse(app.animator._timer.isActive())
+        self.assertTrue(pip.bubble.reduce_motion)
 
     def test_bubble_default_still_types_and_fades(self):
         bubble = SpeechBubble()

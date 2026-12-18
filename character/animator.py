@@ -89,6 +89,7 @@ class Animator(QObject):
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.timeout.connect(self._tick)
+        self._reduce_motion = False
 
         self.player = Player()
         self.squash = Spring(stiffness=320, damping=12, limit=0.35)
@@ -161,7 +162,15 @@ class Animator(QObject):
     def now(self) -> float:
         return self._clock.elapsed() / 1000.0
 
+    def set_reduce_motion(self, on: bool) -> None:
+        """Prevent all starts, including feature-specific resumes."""
+        self._reduce_motion = on
+        if on:
+            self.stop()
+
     def start(self) -> None:
+        if self._reduce_motion:
+            return
         self._last = self.now()
         self._prev_head = None         # don't treat time away as a jolt
         self._prev_vel = (0.0, 0.0)
