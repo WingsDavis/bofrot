@@ -69,6 +69,7 @@ DEFAULTS: dict[str, Any] = {
     "wake_learned": [],       # how the wake word model writes your "Hey Bofrot" ("learn my voice")
     "conversation": True,     # after answering something you said, keep listening for a reply
     "mood": 15.0,             # -100 grumpy .. 100 over the moon (features/mood.py)
+    "welcomed": True,         # False on a brand new install, until the welcome window is closed
     "ai_provider": "groq",
     "ai_key": "",             # encrypted with Windows DPAPI (brain/secrets.py); never plain text
 }
@@ -78,6 +79,8 @@ class Settings:
     def __init__(self) -> None:
         stored = load_json(FILE, {})
         self._data = copy.deepcopy(DEFAULTS)
+        if not stored:                           # someone new: the microphone stays off until they say so
+            self._data.update(welcomed=False, wake_word=False)
         if isinstance(stored, dict):
             self._data.update({k: v for k, v in stored.items() if k in DEFAULTS})
 

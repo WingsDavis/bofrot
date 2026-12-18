@@ -268,6 +268,10 @@ class BofrotApp:
         QTimer.singleShot(1500, lambda: self._check_reminders(missed=True))
         self._refresh_pomodoro()           # carry on a session from before a restart
         qapp.aboutToQuit.connect(self._on_quit)
+        if not self.settings.get("welcomed"):
+            # (written down now, so "wake word off" survives if he's closed before the window is)
+            self.settings.save()
+            QTimer.singleShot(1200, self.open_welcome)
 
     def _start_anchor(self) -> QPoint:
         saved = self.settings.get("position")
@@ -644,6 +648,11 @@ class BofrotApp:
         self.settings.set("position", [self.pet.anchor().x(), self.pet.anchor().y()])
         self._follow()
         self.animator.squish(1.0)
+
+    def open_welcome(self) -> None:
+        from ui.welcome import Welcome
+        self._welcome = Welcome(self)
+        self._welcome.show()
 
     def open_ai_settings(self) -> None:
         from ui.ai_dialog import AIDialog

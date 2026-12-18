@@ -1,0 +1,62 @@
+# Tests every push. Pushing a tag like v1.0.0 also makes a draft release with the installer.
+name: build
+on:
+  push:
+    branches: [main, mac]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: "1"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Tests
+        run: python -W ignore -m unittest discover -s tests
+      - name: Build the app
+        run: pyinstaller --noconfirm --log-level WARN packaging/bofrot.spec
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $v = python -c "import version; print(version.VERSION)"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "The tag says $env:GITHUB_REF_NAME, version.py says $v" }
+          & $iscc /Qp "/DAppVersion=$v" packaging\bofrot.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install it, run it, uninstall it
+        shell: pwsh
+        run: |
+          Start-Process dist\Bofrot-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Bofrot"
+          $c = Start-Process "$app\Bofrot.exe" -ArgumentList '--check',"$env:RUNNER_TEMP\check.txt" -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP\check.txt"
+          if ($c.ExitCode) { throw "Something is missing from the installed app" }
+          $p = Start-Process "$app\Bofrot.exe" -PassThru
+          Start-Sleep 20; $p.Refresh()
+          if ($p.HasExited) { throw "Bofrot closed by himself, code $($p.ExitCode)" }
+          "Running: '$($p.MainWindowTitle)', $([int]($p.WorkingSet64/1MB)) MB"
+          Stop-Process -Id $p.Id -Force; Start-Sleep 2
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait; Start-Sleep 3
+          if (Test-Path "$app\Bofrot.exe") { throw "Uninstalling left him behind" }
+          "Uninstalled cleanly"
+      - uses: actions/upload-artifact@v4
+        with: {name: Bofrot-Windows, path: dist/Bofrot-Setup.exe, if-no-files-found: error}
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {merge-multiple: true}
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Bofrot $GITHUB_REF_NAME" --generate-notes Bofrot-*
+        env: {GH_TOKEN: "${{ github.token }}"}

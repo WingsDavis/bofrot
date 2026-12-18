@@ -14,6 +14,9 @@ from data.storage import app_dir
 
 
 def main() -> int:
+    if "--check" in sys.argv:              # building a release: is everything in the download?
+        import selfcheck
+        return selfcheck.run(sys.argv[sys.argv.index("--check") + 1])
     qapp = QApplication(sys.argv)
     qapp.setApplicationName("Bofrot")
     qapp.setQuitOnLastWindowClosed(False)  # hiding Bofrot must not quit

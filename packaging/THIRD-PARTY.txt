@@ -1,0 +1,12 @@
+Bofrot is MIT licensed (see LICENSE). It is built with these, under their own licences:
+
+Qt and PySide6           LGPL v3       https://www.qt.io/qt-for-python (Qt's libraries sit in the
+                                       PySide6 folder and can be replaced with your own build)
+Python                   PSF           https://www.python.org
+NumPy                    BSD           https://numpy.org
+sherpa-onnx and its model  Apache 2.0  https://github.com/k2-fsa/sherpa-onnx
+ONNX Runtime             MIT           https://onnxruntime.ai
+sounddevice, PortAudio   MIT           https://python-sounddevice.readthedocs.io
+pyttsx3                  MPL 2.0       https://github.com/nateshmbhat/pyttsx3
+comtypes, PyWinRT        MIT           https://github.com/enthought/comtypes, https://github.com/pywinrt/pywinrt
+pywin32                  PSF           https://github.com/mhammond/pywin32
