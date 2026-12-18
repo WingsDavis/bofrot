@@ -19,7 +19,7 @@ const PER_NETWORK = { chat: 400, speech: 400 };       // a family or a school sh
 const EVERYONE = { chat: 12000, speech: 4000 };       // keeps the owner inside the AI company's free limits
 const MAX_MESSAGES = 80;
 const MAX_CHARS = 60_000;
-const MAX_TOKENS = 700;
+const MAX_TOKENS = 2500;                        // summaries and translations need room
 const MAX_AUDIO = 3_000_000;                          // bytes: about a minute and a half of speech
 const INSTALL = /^Bearer bofrot-([0-9a-f]{32})$/;
 
@@ -92,7 +92,9 @@ async function chat(req: Request, env: Env, fetchFn: typeof fetch): Promise<Resp
     }
     if (answer.ok) {
       const data = await answer.json();
-      return json(200, { model: "bofrot", choices: [{ index: 0, message: { role: "assistant", content: data?.choices?.[0]?.message?.content ?? "" } }] });
+      const content = data?.choices?.[0]?.message?.content ?? "";
+      if (!content.trim()) continue;                  // it spent everything thinking: try the next one
+      return json(200, { model: "bofrot", choices: [{ index: 0, message: { role: "assistant", content } }] });
     }
     busy ||= answer.status === 429 || answer.status >= 500;
     // 400 or 404: that model is retired or picky; anything else: try the next one too

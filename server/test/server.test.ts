@@ -32,7 +32,7 @@ function upstream(answer: (url: string, body: any) => Response) {
 const ok = (text: string) => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200 });
 const chatReq = (body: unknown, headers: Record<string, string> = {}) =>
   new Request(`${BASE}/chat/completions`, { method: "POST", headers: { authorization: ID, "x-forwarded-for": "1.2.3.4", ...headers }, body: JSON.stringify(body) });
-const hello = { model: "bofrot", messages: [{ role: "user", content: "hi" }], max_completion_tokens: 5000 };
+const hello = { model: "bofrot", messages: [{ role: "user", content: "hi" }], max_completion_tokens: 9000 };
 
 test("only the app may use it", async () => {
   const { take, used } = counter();
@@ -59,7 +59,7 @@ test("chat goes to Groq with the server's key, tokens capped, nothing extra pass
   assert.match(sent[0].url, /api\.groq\.com/);
   assert.equal(sent[0].auth, "Bearer groq-test");
   assert.equal(sent[0].body.model, "openai/gpt-oss-120b");
-  assert.equal(sent[0].body.max_completion_tokens, 700);
+  assert.equal(sent[0].body.max_completion_tokens, 2500);
   assert.equal(sent[0].body.tools, undefined);
 });
 
@@ -70,7 +70,7 @@ test("retired models are skipped, and Gemini takes over when Groq is busy", asyn
   assert.equal((await r.json()).choices[0].message.content, "from gemini");
   assert.match(sent.at(-1)!.url, /generativelanguage/);
   assert.equal(sent.at(-1)!.auth, "Bearer gemini-test");
-  assert.equal(sent.at(-1)!.body.max_tokens, 700);
+  assert.equal(sent.at(-1)!.body.max_tokens, 2500);
 });
 
 test("everyone busy: 429 busy (the app says 'ask again in a minute')", async () => {
@@ -138,4 +138,11 @@ test("the database counter is called with the server's own key", async () => {
   assert.equal(calls[0].url, "https://x.supabase.co/rest/v1/rpc/bofrot_take");
   assert.deepEqual(calls[0].body, { p_who: "everyone", p_kind: "chat", p_cap: 10 });
   assert.equal(calls[0].headers.Authorization, "Bearer eyJtest");
+});
+
+test("an empty answer (all thinking, no words) moves on to the next model", async () => {
+  const { fetchFn, sent } = upstream((url, body) => ok(body.model === "openai/gpt-oss-120b" ? "" : "words"));
+  const r = await handle(chatReq(hello), KEYS, counter().take, fetchFn);
+  assert.equal((await r.json()).choices[0].message.content, "words");
+  assert.equal(sent.length, 2);
 });
