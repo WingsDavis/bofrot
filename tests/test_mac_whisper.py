@@ -12,10 +12,11 @@ import time
 import unittest
 
 from PySide6.QtCore import QCoreApplication
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 import numpy as np
 
 from mac import speech_model as M
+from mac.speech_model_dialog import SpeechModelDialog
 from mac.voice import MacListener
 from mac.whisper_local import LocalDecoder, LocalRecorder, find_dylib
 from voice.whisper import BLOCK, RATE
@@ -238,6 +239,48 @@ class MacListenerOfflineWhisperTests(unittest.TestCase):
             os.symlink(target, link)
             self.assertIsNone(find_dylib(folder))
             self.assertFalse(LocalDecoder(model_dir=folder).available())
+
+
+class SpeechModelDialogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._app = QApplication.instance() or QApplication([])
+
+    def test_dialog_requires_confirmation_and_updates_state(self):
+        from unittest.mock import patch
+
+        payload = b"fixture"
+        model = _fixture_model(payload)
+        installed: list[bool] = []
+        states: list[bool] = []
+
+        def fake_verify(_folder, _model, _cancel):
+            raise FileNotFoundError
+
+        def fake_install(_folder, _model, _cancel, progress):
+            installed.append(True)
+            progress(len(payload))
+            return ("stamp",)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dlg = SpeechModelDialog(
+                Path(tmp),
+                model=model,
+                installer=fake_install,
+                verifier=fake_verify,
+                on_changed=states.append,
+            )
+            dlg.show()
+            self.assertTrue(_wait_until(lambda: dlg.state == "missing"))
+            with patch("mac.speech_model_dialog.QMessageBox.question", return_value=QMessageBox.StandardButton.Cancel):
+                dlg._approve_download()
+            self.assertEqual(installed, [])
+            with patch("mac.speech_model_dialog.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+                dlg._approve_download()
+            self.assertTrue(_wait_until(lambda: dlg.ready))
+            self.assertEqual(installed, [True])
+            self.assertTrue(states[-1])
+            dlg.close()
 
 
 if __name__ == "__main__":

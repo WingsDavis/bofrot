@@ -349,8 +349,19 @@ class SettingsWindow(QDialog):
         convo.setChecked(bool(s.get("conversation")))
         convo.toggled.connect(lambda on: voice.do(Reply("", None, "convo:on" if on else "convo:off")))
         form.addRow("Conversation:", convo)
+        if sys.platform == "darwin":
+            offline = QPushButton("Offline speech model…")
+            offline.clicked.connect(self._open_offline_model)
+            form.addRow("On-device:", offline)
         form.addRow("", _note(words("Hold Ctrl+Space to talk to him any time.")))
         return w
+
+    def _open_offline_model(self) -> None:
+        from mac.speech_model_dialog import SpeechModelDialog
+        from mac.whisper_local import default_model_dir
+        if getattr(self, "_model_dialog", None) is None:
+            self._model_dialog = SpeechModelDialog(default_model_dir(), parent=self)
+        self._model_dialog.show()
 
     def _helpers(self) -> QWidget:
         s = self.app.settings
