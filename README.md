@@ -37,12 +37,15 @@ Get him from the [releases page](https://github.com/ramzyq/bofrot/releases/lates
 On a Mac, drag him into Applications and open him. macOS will say it can't check him, for the same
 reason. Click **Done**, then go to System Settings > Privacy & Security and click **Open Anyway**.
 
-The microphone stays off until you switch it on. To chat about anything he needs a free AI key:
-right-click him and choose **AI brain...**.
+The microphone stays off until you switch it on. He chats using Bofrot's free shared AI brain,
+with nothing to set up. Developers (or anyone who talks to him a lot) can use their own free
+Groq or Gemini key instead: right-click him and choose **AI brain...**.
 
-**On a Mac, for now:** he understands speech only with an AI key, hold Control+Option+Space to talk,
-"read this" uses what you've copied, and he can't change the brightness, notice calls, or dance to
-your music by himself. The Mac version is new: please report anything odd.
+**On a Mac:** hold Control+Option+Space to talk. He notices calls (macOS 14.4 or newer), dances
+to Spotify or Apple Music once you've let him control it, and changes the brightness of built-in
+screens. Two things need a permission you can switch on in **Settings > Mac**: "read this" copying
+what you've highlighted and maximising other apps (Accessibility), and seeing window titles
+(Screen Recording; he never records the screen). The Mac version is new: please report anything odd.
 
 The rest of this page is written for Windows and for running him from the code.
 
@@ -165,18 +168,25 @@ added in Windows under Settings > Time & language > Speech.
 ### AI brain
 
 His built-in commands answer instantly and work offline. Anything they don't cover goes to
-an AI model, if you've given him a key. So does anything starting with "ask", e.g. "ask what
+an AI model. So does anything starting with "ask", e.g. "ask what
 the tallest mountain is".
 
-With a key, chit-chat goes to the AI too, so you get a real answer instead of a canned
+Chit-chat goes to the AI too, so you get a real answer instead of a canned
 line: jokes and facts ("tell me something deep"), "how are you", how you're feeling,
 pep talks, roasts, and compliments or insults (which still move his mood). If the AI
 can't be reached, he answers with his own line instead. Quick reactions like "thanks",
 "lol" and "ok", and all the real commands (reminders, timers, maths...), stay built in.
 
-**Setup:** right-click him and choose **AI brain…**. Pick the provider (Groq for now), click
-**Get a free key...** to create one at console.groq.com, paste it, and click **Test and
-save**. He checks the key with Groq before saving it.
+**Which brain:** right-click him and choose **AI brain…**.
+
+- **Bofrot's free brain** (the default): nothing to set up. Requests go through Bofrot's own
+  small server (`server/` in this repo), which passes them to Groq (or Gemini as a backup) and
+  stores nothing you say. Each install sends a random ID so the server can count a daily
+  allowance; when it's used up he says so and it resets the next day.
+- **My own key**, for developers: pick Groq or Google Gemini, click **Get a free key...**, paste
+  it and click **Save**. He checks it before saving it, and then talks to that provider
+  directly with no shared limit. With a Gemini key, speech still goes through the free brain
+  (Gemini doesn't do speech-to-text in the same way).
 
 - He replies as himself, in 1 to 3 short sentences. The AI also picks his mood and his moves
   for each reply, so his face and body match what he says.
@@ -186,7 +196,7 @@ save**. He checks the key with Groq before saving it.
   only facts he decides to remember about you are (see below).
 - Groq retires models often, so he asks Groq which models your key can use and picks the
   best one (currently `openai/gpt-oss-120b`).
-- **Offline, no key, a rejected key, or too many requests:** he says so in his own words and
+- **Offline, no key, a rejected key, too many requests, or the free allowance used up:** he says so in his own words and
   keeps working with his built-in commands.
 
 **A mini Jarvis:** with a key you don't have to know his commands. Say what you want in your

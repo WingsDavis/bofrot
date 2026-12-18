@@ -35,6 +35,7 @@ TICK_MS = 15_000
 FIRST_LINES_S = 25
 REFILL_GAP_S = 90            # between background line requests
 DAILY_CALLS = 60             # background AI requests a day, at most
+SHARED_DAILY_CALLS = 15      # ...on the free shared brain, which everyone shares
 BACK_OFF_S = 30 * 60         # after the AI says no (rate limit, offline)
 THOUGHT_GAP = (9 * 60, 28 * 60)
 PRANK_GAP = (12 * 60, 35 * 60)
@@ -103,7 +104,8 @@ class Spirit(QObject):
         today = datetime.now().date().isoformat()
         used = self.app.settings.get("free_will_used")
         n = used[1] if isinstance(used, list) and len(used) == 2 and used[0] == today else 0
-        if n >= DAILY_CALLS:
+        from brain import shared
+        if n >= (SHARED_DAILY_CALLS if shared.using_shared(self.app.settings) else DAILY_CALLS):
             return False
         self.app.settings.set("free_will_used", [today, n + 1])
         return True

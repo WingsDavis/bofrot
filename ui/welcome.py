@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QPushButt
 from data.computer import words
 
 from character.sprites import SPRITE_DIR
+from brain import shared
 from features import startup
 
 if TYPE_CHECKING:
@@ -54,14 +55,20 @@ class Welcome(QDialog):
 
         self.mic = QCheckBox("Listen for “Hey Bofrot” (uses your microphone)")
         mic_note = _text(words("<small>Listening for his name happens on this computer. What you say after it goes to the AI "
-                         "provider if you add a key, otherwise to Windows' speech recognition (Microsoft).</small>"))
+                         "to be understood" + (" (through Bofrot's server)" if shared.available() else
+                                               " if you add a key, otherwise to Windows' speech recognition (Microsoft)")
+                         + ".</small>"))
         self.start = QCheckBox("Start Bofrot when I sign in")
 
-        brain = QPushButton("Give him an AI brain (free key)...")
+        brain = QPushButton("Use my own AI key..." if shared.available() else "Give him an AI brain (free key)...")
         brain.clicked.connect(app.open_ai_settings)
         brain.setAutoDefault(False)
-        brain_note = _text("<small>Without an AI brain he still does reminders, notes, timers, music and tricks, but he can't really "
-                           "have a conversation. You can add it later: right-click him, then AI brain.</small>")
+        brain_note = _text(
+            "<small>He uses Bofrot's free AI brain, shared by everyone, with a daily limit. What you say to him goes "
+            "through Bofrot's server to the AI company and isn't stored. Developers can use their own key instead: "
+            "right-click him, then AI brain.</small>" if shared.available() else
+            "<small>Without an AI brain he still does reminders, notes, timers, music and tricks, but he can't really "
+            "have a conversation. You can add it later: right-click him, then AI brain.</small>")
         go = QPushButton("Let's go")
         go.setDefault(True)
         go.clicked.connect(self._go)

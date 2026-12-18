@@ -29,7 +29,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from brain.reply import Card, Reply
 from features import sound
-from brain.secrets import unprotect
+from brain import shared
 from data.computer import MAC, PTT_HOTKEY
 from voice import wake as wake_word
 from voice.listener import Listener, after_name, strip_wake
@@ -91,7 +91,7 @@ class VoiceController(QObject):
         self.listener.heard.connect(self._heard)
         self.listener.woke.connect(self._woke)
         self.listener.error.connect(self._error)
-        self.whisper = WhisperEars(lambda: unprotect(s.get("ai_key") or ""))
+        self.whisper = WhisperEars(lambda: shared.speech(s))
         self.whisper.listening.connect(self._listening)
         self.whisper.partial.connect(self._partial)
         self.whisper.heard.connect(self._heard)
@@ -446,7 +446,7 @@ class VoiceController(QObject):
             self.app.say(self.app.commands._reply("voice_needs_key", None).text, "confused", hold=4.0)
         elif kind == "no_mic":
             self.app.say(self.app.commands._reply("voice_no_mic", None).text, "confused", hold=4.0)
-        elif kind in ("auth", "offline", "rate", "server"):         # Whisper couldn't help
+        elif kind in ("auth", "offline", "rate", "server", "used_up"):         # Whisper couldn't help
             self.end_conversation()
             self.app.say(self.app.commands._reply(f"ai_{kind}", None).text, "confused", hold=4.0)
         else:

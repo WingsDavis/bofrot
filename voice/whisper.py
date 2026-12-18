@@ -90,8 +90,15 @@ def invented(text: str, clear: bool) -> bool:
     return bool(_HALLUCINATIONS.match(text) or (not clear and _MAYBE.match(text)))
 
 
-def transcribe(wav: bytes, key: str, prompt: str = "Hey Bofrot,", clear: bool = False) -> str:
-    """Send a WAV clip to Groq Whisper; returns the text ("" if nothing was said)."""
+def _body(e) -> bytes:
+    try:
+        return e.read() or b""
+    except OSError:
+        return b""
+
+
+def transcribe(wav: bytes, key: str, prompt: str = "Hey Bofrot,", clear: bool = False, url: str = URL) -> str:
+    """Send a WAV clip to Whisper (Groq, or the shared brain); returns the text ("" if nothing was said)."""
     last: SttError | None = None
     for model in MODELS:
         boundary = uuid.uuid4().hex
@@ -106,14 +113,14 @@ def transcribe(wav: bytes, key: str, prompt: str = "Hey Bofrot,", clear: bool = 
         headers = {"Authorization": f"Bearer {key}", "User-Agent": "Bofrot",
                    "Content-Type": f"multipart/form-data; boundary={boundary}"}
         try:
-            text = (json.loads(net.send("POST", URL, headers, b"".join(parts), TIMEOUT).decode("utf-8"))
+            text = (json.loads(net.send("POST", url, headers, b"".join(parts), TIMEOUT).decode("utf-8"))
                     .get("text") or "").strip()
             return "" if invented(text, clear) else text
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise SttError("auth")
             if e.code == 429:
-                raise SttError("rate")
+                raise SttError("used_up" if b"used_up" in _body(e) else "rate")
             if e.code in (400, 404):
                 last = SttError("server")             # model retired: try the next one
                 continue
@@ -203,9 +210,9 @@ class WhisperEars(QObject):
     listening = Signal(bool)
     error = Signal(str)
 
-    def __init__(self, get_key) -> None:
+    def __init__(self, get_access) -> None:
         super().__init__()
-        self._get_key = get_key
+        self._get_key = get_access          # () -> (address, key), or None: no Whisper
         self._busy = False
         self._stop = threading.Event()
         self._cancel = threading.Event()
@@ -226,7 +233,8 @@ class WhisperEars(QObject):
         return self._busy
 
     def ready(self) -> bool:
-        return bool(self._get_key())
+        access = self._get_key()
+        return bool(access and access[1])
 
     # ----- public, from the UI thread -------------------------------------------------
     def begin_hold(self) -> None:
@@ -370,11 +378,11 @@ class WhisperEars(QObject):
             self._finish(text="")
             return
         self.listening.emit(False)                             # mic off; now thinking
-        key = self._get_key()
+        access = self._get_key()
         t0 = time.monotonic()
         try:
             clear = max(det.levels) > CLEAR * det.threshold()
-            text = transcribe(to_wav(clip), key, clear=clear) if key else ""
+            text = transcribe(to_wav(clip), access[1], clear=clear, url=access[0]) if access else ""
         except SttError as e:
             self._finish(error=e.kind, emitted_off=True)
             return
@@ -393,7 +401,9 @@ class WhisperEars(QObject):
             if event == "started":
                 vlog("whisper: speech started")
                 if not self._raw:
-                    net.warm(URL)                        # the connection is ready by the time you finish
+                    access = self._get_key()
+                    if access:
+                        net.warm(access[0])              # the connection is ready by the time you finish
             if event == "done":
                 done.set()
 

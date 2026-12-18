@@ -72,6 +72,8 @@ def send(method: str, url: str, headers: dict[str, str], body: bytes | None, tim
     conn = _take(parts.netloc)
     while True:
         kept = conn is not None
+        if conn is None and parts.scheme == "http" and parts.hostname in ("127.0.0.1", "localhost"):
+            conn = http.client.HTTPConnection(parts.netloc, timeout=timeout)    # a test server on this computer
         conn = conn or http.client.HTTPSConnection(parts.netloc, timeout=timeout)
         try:
             if conn.sock is not None:

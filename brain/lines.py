@@ -1535,8 +1535,12 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["No idea. Give me a brain upgrade (right-click me, AI brain) and I'll know everything."],
     },
     "ai_no_key": {
-        "chill": ["I'd need my AI brain for that. Add a Groq key: right-click me, then AI brain."],
-        "sass": ["My big brain isn't plugged in. Right-click me, AI brain, and give me a key."],
+        "chill": ["I'd need my AI brain for that. Right-click me, then AI brain."],
+        "sass": ["My big brain isn't plugged in. Right-click me, AI brain."],
+    },
+    "ai_used_up": {
+        "chill": ["I've used up today's free thinking. I'll be back tomorrow, or you can give me your own key: right-click me, AI brain."],
+        "sass": ["Out of free brain for today. Come back tomorrow, or bring your own key: right-click me, AI brain."],
     },
     "ai_offline": {
         "chill": ["I can't reach my AI brain right now. Are we online?", "Hmm, no internet? My brain's not answering."],
@@ -1679,6 +1683,10 @@ LINES: dict[str, dict[str, list[str]]] = {
     "pc_max": {
         "chill": ["{what} is nice and big now."],
         "sass": ["{what}, full size. Hard to ignore now."],
+    },
+    "pc_needs_keys": {
+        "chill": ["On a Mac I need permission for that. Open my Settings, the Mac tab, and tick the keyboard and windows one."],
+        "sass": ["Your Mac won't let me. My Settings, Mac tab, tick the keyboard one. Then watch."],
     },
     "pc_failed": {
         "chill": ["That didn't work, sorry."],

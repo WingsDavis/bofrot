@@ -29,7 +29,19 @@ PROVIDERS = {
         "prefer": ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "moonshotai/kimi-k2-instruct-0905",
                    "moonshotai/kimi-k2-instruct", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
     },
+    "gemini": {
+        "name": "Google Gemini",
+        "base": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "key_hint": "AIza...",
+        "key_url": "https://aistudio.google.com/apikey",
+        "prefer": ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
+        "extra": {"reasoning_effort": "none"},            # no long thinking: he's chatting
+        "tokens": "max_tokens",
+    },
+    # Bofrot's free shared brain (brain/shared.py): the server picks the model.
+    "bofrot": {"name": "Bofrot's free brain", "base": "", "key_hint": "", "key_url": "", "prefer": ["bofrot"]},
 }
+OWN_PROVIDERS = ("groq", "gemini")                   # the ones you can bring a key for
 DEFAULT_PROVIDER = "groq"
 TIMEOUT = 25                     # seconds for one reply
 HISTORY_TURNS = 20               # exchanges kept as context
@@ -42,7 +54,8 @@ _MOOD_TAG = re.compile(r"^\s*\[(\w+)\]\s*")
 _TOOL_TAG = re.compile(r"\[\s*(do|act|remember|forget|persona)\s*:\s*([^\[\]]*)\]", re.I)
 _CUT_TAG = re.compile(r"\[\s*(?:do|act|remember|forget|persona)\s*:[^\]]*$", re.I)     # ran out of tokens mid-tag
 MAX_DO = 3
-_NOT_CHAT = re.compile(r"whisper|guard|tts|playai|orpheus|distil|embed|safeguard|prompt-guard", re.I)
+_NOT_CHAT = re.compile(r"whisper|guard|tts|playai|orpheus|distil|embed|safeguard|prompt-guard|image|live|aqa|imagen|veo"
+                       r"|audio|vision|learnlm|gemma", re.I)
 
 
 # Commands that throw something away (or close him): he may only pick them if you asked for it.
@@ -197,14 +210,34 @@ def parse_answer(raw: str) -> Answer:
                   forget=found["forget"][:4], persona=found["persona"][-1] if found["persona"] else None)
 
 
+def _body(e: urllib.error.HTTPError) -> bytes:
+    try:
+        return e.read() or b""
+    except OSError:
+        return b""
+
+
 class AIBrain:
     def __init__(self, provider: str = DEFAULT_PROVIDER) -> None:
-        self.provider = provider if provider in PROVIDERS else DEFAULT_PROVIDER
+        self._provider = DEFAULT_PROVIDER
+        self.provider = provider
+        self._model: str | None = None
         self._history: deque[tuple[str, str]] = deque(maxlen=HISTORY_TURNS)
         self._last_turn = 0.0
         self._model: str | None = None
         self.context = ""                            # who he is and what he knows about you (brain/mind.py)
         self._model_for_key: str | None = None       # which key the cached model belongs to (hash)
+
+    @property
+    def provider(self) -> str:
+        return self._provider
+
+    @provider.setter
+    def provider(self, name: str) -> None:
+        name = name if name in PROVIDERS else DEFAULT_PROVIDER
+        if name != getattr(self, "_provider", None):
+            self._model = None                       # each provider has its own models
+        self._provider = name
 
     # ----- memory -------------------------------------------------------------------------
     def remember(self, user: str, reply: str) -> None:
@@ -260,7 +293,9 @@ class AIBrain:
 
     def _complete(self, key: str, messages: list[dict], temperature: float, tokens: int) -> str:
         model = self.pick_model(key)
-        body = {"model": model, "messages": messages, "temperature": temperature, "max_completion_tokens": tokens}
+        info = PROVIDERS[self.provider]
+        body = {"model": model, "messages": messages, "temperature": temperature,
+                info.get("tokens", "max_completion_tokens"): tokens, **info.get("extra", {})}
         if model.startswith("openai/gpt-oss"):
             body["reasoning_effort"] = "low"          # quick replies; he's chatting, not solving
         try:
@@ -286,7 +321,7 @@ class AIBrain:
         if self._model and self._model_for_key == tag:
             return self._model
         data = self._get("/models", key)
-        ids = [m.get("id", "") for m in data.get("data", []) if m.get("active", True)]
+        ids = [m.get("id", "").removeprefix("models/") for m in data.get("data", []) if m.get("active", True)]
         prefer = PROVIDERS[self.provider]["prefer"]
         chosen = next((p for p in prefer if p in ids), None)
         if not chosen:
@@ -299,17 +334,18 @@ class AIBrain:
 
     # ----- HTTP -----------------------------------------------------------------------------------
     def _request(self, method: str, path: str, key: str, body: dict | None = None) -> dict:
-        url = PROVIDERS[self.provider]["base"] + path
+        from brain import shared
+        url = (shared.base() if self.provider == "bofrot" else PROVIDERS[self.provider]["base"]) + path
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                    "User-Agent": "Bofrot-desktop-pet/1.0"}
         data = json.dumps(body).encode("utf-8") if body is not None else None
         try:
             return json.loads(net.send(method, url, headers, data, TIMEOUT).decode("utf-8"))
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
+            if e.code in (401, 403) or (e.code == 400 and path == "/models"):     # (Gemini says 400 to a bad key)
                 raise AIError("auth")
             if e.code == 429:
-                raise AIError("rate")
+                raise AIError("used_up" if b"used_up" in _body(e) else "rate")
             if e.code == 404 or e.code == 400:
                 self._model = None                      # maybe the model was retired: re-pick next time
             raise AIError("server", f"HTTP {e.code}")

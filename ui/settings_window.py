@@ -4,6 +4,7 @@ Changes apply straight away (and are saved); there is no OK/Cancel.
 """
 from __future__ import annotations
 
+import sys
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -15,6 +16,7 @@ from data.computer import words
 
 from brain.reply import Reply
 from brain.text_cmds import LANGUAGES
+from brain import shared
 from brain.secrets import mask, unprotect
 from data.settings import SIZES
 from features import startup
@@ -60,6 +62,8 @@ class SettingsWindow(QDialog):
         tabs.addTab(self._voice(), "Voice")
         tabs.addTab(self._helpers(), "Helpers")
         tabs.addTab(self._brain(), "AI brain")
+        if sys.platform == "darwin":
+            tabs.addTab(self._mac(), "Mac")
 
         close = QPushButton("Close")
         close.setDefault(True)
@@ -382,17 +386,58 @@ class SettingsWindow(QDialog):
                               "summarise this, explain this, or save this."))
         return w
 
+    def _mac(self) -> QWidget:
+        """Extra Mac permissions: each one asked for only when you tick it."""
+        from mac import access
+        s = self.app.settings
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.addWidget(_note("He works without these. Each one makes macOS ask you, and you can take it back any time "
+                            "in System Settings > Privacy & Security."))
+
+        def option(text: str, note: str, key: str, granted, attr: str) -> None:
+            box = QCheckBox(text)
+            box.setChecked(bool(s.get(key)))
+            status = _note("")
+
+            def show() -> None:
+                if box.isChecked() and not granted(False):
+                    status.setText("Waiting for macOS: switch Bofrot on in the window that opened, then come back.")
+                else:
+                    status.setText(note)
+
+            def toggled(on: bool) -> None:
+                s.set(key, on)
+                setattr(access, attr, on)
+                if on:
+                    granted(True)
+                show()
+            box.toggled.connect(toggled)
+            show()
+            lay.addWidget(box)
+            lay.addWidget(status)
+            lay.addSpacing(6)
+
+        option("Let him use the keyboard and windows (Accessibility)",
+               "\"Read this\" copies what you've highlighted, and \"maximise Chrome\" works.", "mac_keys", access.keys_ok, "KEYS")
+        option("Let him see window titles (Screen Recording)",
+               "He knows it's YouTube, not just Chrome. Titles stay on this Mac. He never records the screen.",
+               "mac_titles", access.titles_ok, "TITLES")
+        lay.addStretch(1)
+        return w
+
     def _brain(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
         key = unprotect(self.app.settings.get("ai_key") or "")
-        self._brain_status = QLabel(f"Connected ({mask(key)})." if key else
-                                    "No AI key yet: he uses his built-in commands.")
+        self._brain_status = QLabel("Using Bofrot's free brain." if shared.using_shared(self.app.settings) else
+                                    f"Using your own key ({mask(key)})." if key else
+                                    "No AI brain yet: he uses his built-in commands.")
         self._brain_status.setWordWrap(True)
         setup = QPushButton("Set up the AI brain…")
         setup.clicked.connect(self.app.open_ai_settings)
-        lay.addWidget(_note("With a key, anything he doesn't have a command for goes to an AI model, "
-                            "so you can chat about anything. The key is stored encrypted on this PC."))
+        lay.addWidget(_note("With a brain, anything he doesn't have a command for goes to an AI model, "
+                            "so you can chat about anything. Use Bofrot's free one, or your own key."))
         lay.addWidget(self._brain_status)
         row = QHBoxLayout()
         row.addWidget(setup)

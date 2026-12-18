@@ -70,6 +70,11 @@ DEFAULTS: dict[str, Any] = {
     "conversation": True,     # after answering something you said, keep listening for a reply
     "mood": 15.0,             # -100 grumpy .. 100 over the moon (features/mood.py)
     "welcomed": True,         # False on a brand new install, until the welcome window is closed
+    "mac_keys": False,        # Mac: may use Accessibility ("read this" copies, maximising windows)
+    "mac_titles": False,      # Mac: may read window titles (macOS files that under Screen Recording)
+    "mac_music_ok": False,    # Mac: you've allowed music control once, so he may watch what's playing
+    "ai_source": "shared",    # "shared": Bofrot's free brain (brain/shared.py); "own": your own key
+    "install_id": "",         # random, so the shared brain can count each install's daily allowance
     "ai_provider": "groq",
     "ai_key": "",             # encrypted with Windows DPAPI (brain/secrets.py); never plain text
 }
@@ -81,6 +86,8 @@ class Settings:
         self._data = copy.deepcopy(DEFAULTS)
         if not stored:                           # someone new: the microphone stays off until they say so
             self._data.update(welcomed=False, wake_word=False)
+        if isinstance(stored, dict) and stored.get("ai_key") and "ai_source" not in stored:
+            self._data["ai_source"] = "own"      # had a key before the shared brain existed: keep using it
         if isinstance(stored, dict):
             self._data.update({k: v for k, v in stored.items() if k in DEFAULTS})
 

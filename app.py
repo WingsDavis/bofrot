@@ -19,7 +19,7 @@ from brain.ai import AIBrain, asked_for
 from brain.pc_cmds import empty_promise
 from brain.ai_worker import AIWorker
 from brain.commands import CommandHandler, Reply
-from brain.secrets import unprotect
+from brain import shared
 from brain.lines import pick
 from character import rig as R
 from character import improv
@@ -85,8 +85,7 @@ class BofrotApp:
                                        features=self.features)
         self.mind = self.commands.mind                     # his personality and what he knows about you
         # The AI brain: unrecognised messages go here when there's a key.
-        self.ai = AIWorker(AIBrain(self.settings.get("ai_provider")),
-                           lambda: unprotect(self.settings.get("ai_key") or ""))
+        self.ai = AIWorker(AIBrain(shared.provider(self.settings)), lambda: shared.key(self.settings))
         self.ai.answered.connect(self._ai_answered)
         self.ai.failed.connect(self._ai_failed)
         self.commands.ai_ready = lambda: self.ai.ready
@@ -235,6 +234,11 @@ class BofrotApp:
         self.thrower = Thrower(self)                     # v2: fling him and he flies
         from features.music import DanceTimer, Media
         self.media = Media()                             # v2: music control, dancing to music
+        if sys.platform == "darwin":
+            from mac import access, music
+            music.allowed = lambda: bool(self.settings.get("mac_music_ok"))
+            music.on_allowed = lambda: self.settings.set("mac_music_ok", True)
+            access.KEYS, access.TITLES = bool(self.settings.get("mac_keys")), bool(self.settings.get("mac_titles"))
         self.media.answered.connect(self._media_answer)
         self._dance = DanceTimer()
         from features.meeting import MeetingWatch
@@ -624,13 +628,14 @@ class BofrotApp:
         if self._ai_held:                                  # it's done, he just can't put it in his own words
             self._finish_answer("", None, "")
             return
-        if fallback is not None and kind in ("offline", "rate", "server"):
+        if fallback is not None and kind in ("offline", "rate", "server", "used_up"):
             self.act(fallback)                              # his own line will do
             if fallback.text:
                 self.ai.brain.remember(self._ai_question, fallback.text)
             self.voice.ai_answered(self._say_id)
             return
-        key = {"offline": "ai_offline", "auth": "ai_auth", "rate": "ai_rate", "no_key": "ai_no_key"}.get(
+        key = {"offline": "ai_offline", "auth": "ai_auth", "rate": "ai_rate", "no_key": "ai_no_key",
+               "used_up": "ai_used_up"}.get(
             kind, "ai_server")
         print(f"Bofrot: AI request failed ({kind})")          # never the key or the question
         self.say(self.commands._reply(key, None).text, "dizzy" if kind == "offline" else "confused", hold=3.0)
@@ -666,7 +671,12 @@ class BofrotApp:
         self._ai_dialog.raise_()
         self._ai_dialog.activateWindow()
 
+    def use_brain(self) -> None:
+        """The shared brain or your own key changed: talk to the right one from now on."""
+        self.ai.brain.provider = shared.provider(self.settings)
+
     def ai_connected(self) -> None:
+        self.use_brain()
         self.say(self.commands._reply("ai_key_saved", None).text, "excited", hold=3.0)
         self.animator.hop(34)
 
