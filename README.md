@@ -1,13 +1,13 @@
 # Bofrot
 
-A small robot that lives on your Windows desktop: animated, chatty, and helpful.
+A small robot that lives on your desktop: animated, chatty, helpful, and a bit of a thief. For Windows and Mac.
 
 ![Bofrot: idle, waving, happy, smug, asleep and dizzy](docs/bofrot.png)
 
 Free and open source under the [MIT licence](LICENSE). It's a work in progress; see the
 status below.
 
-**Status:** stage 13 of 14. Bofrot is built from the reference artwork. Standing still he
+Bofrot is built from the reference artwork. Standing still he
 plays an AI-animated idle clip (breathing, antenna sway) with his eyes and mouth drawn in
 code on the moving visor, and he waves with a second clip. He sits on top of your windows
 in a transparent frameless window and is alive: he blinks, follows your cursor with his
@@ -24,6 +24,27 @@ countdowns, web search and site shortcuts, all saved between runs. He runs Pomod
 sessions with a little timer beside him, and nudges you to drink water and stretch.
 He talks out loud and you can talk to him: hold Ctrl+Space, click the mic in the chat box,
 or say "Hey Bofrot". With an AI key he can chat about anything.
+
+## Download
+
+Get him from the [releases page](https://github.com/ramzyq/bofrot/releases/latest). You don't need Python.
+
+- **Windows 10 or 11:** `Bofrot-Setup.exe`. Windows may say "Windows protected your PC", because the
+  app isn't signed with a paid certificate. Click **More info**, then **Run anyway**.
+- **Mac with an Apple chip (M1 or newer):** `Bofrot-Mac-AppleSilicon.dmg`
+- **Mac with an Intel chip:** `Bofrot-Mac-Intel.dmg`
+
+On a Mac, drag him into Applications and open him. macOS will say it can't check him, for the same
+reason. Click **Done**, then go to System Settings > Privacy & Security and click **Open Anyway**.
+
+The microphone stays off until you switch it on. To chat about anything he needs a free AI key:
+right-click him and choose **AI brain...**.
+
+**On a Mac, for now:** he understands speech only with an AI key, hold Control+Option+Space to talk,
+"read this" uses what you've copied, and he can't change the brightness, notice calls, or dance to
+your music by himself. The Mac version is new: please report anything odd.
+
+The rest of this page is written for Windows and for running him from the code.
 
 ## Requirements
 
@@ -689,9 +710,13 @@ tools/             build_sprites.py, clip_to_frames.py, build_anim.py,
                    anim_preview.py (plays the clips in a test window)
 ```
 
-## Build the .exe
+## Build the downloads
 
-Coming in stage 14 (PyInstaller).
+GitHub builds and tests the Windows installer and both Mac apps on every push
+(`.github/workflows/build.yml`). To release: change `version.py`, then push a tag such as `v1.0.0`.
+That makes a draft release with the three downloads, ready to check and publish.
+
+To build the app yourself: `pip install pyinstaller`, then `pyinstaller packaging/bofrot.spec`.
 
 ## Contributing
 
