@@ -1,9 +1,12 @@
-# Tests every push. Pushing a tag like v1.0.0 also makes a draft release with the installer.
+# Tests every push to main and every pull request. Pushing a tag like v1.0.0 also makes a draft
+# release with the installers.
 name: build
 on:
   push:
-    branches: [main, mac]
+    branches: [main]
     tags: ["v*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
