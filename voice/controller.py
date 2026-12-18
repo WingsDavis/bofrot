@@ -375,6 +375,11 @@ class VoiceController(QObject):
             else:
                 self.app.say(self.app.commands._reply("heard_nothing", None).text, "confused", hold=2.5)
             return
+        if self.app.settings.get("voice_draft_only"):
+            self.end_conversation()
+            self.app.chat.open_box()
+            self.app.chat.show_heard(text)
+            return
         self.app.chat.line.remember(text)
         if _END.match(text):
             self.end_conversation()

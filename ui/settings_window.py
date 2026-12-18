@@ -349,6 +349,10 @@ class SettingsWindow(QDialog):
         convo.setChecked(bool(s.get("conversation")))
         convo.toggled.connect(lambda on: voice.do(Reply("", None, "convo:on" if on else "convo:off")))
         form.addRow("Conversation:", convo)
+        draft = QCheckBox("Put what I say in the chat box to edit before sending")
+        draft.setChecked(bool(s.get("voice_draft_only")))
+        draft.toggled.connect(lambda on: s.set("voice_draft_only", on))
+        form.addRow("Review voice:", draft)
         form.addRow("", _note(words("Hold Ctrl+Space to talk to him any time.")))
         return w
 
