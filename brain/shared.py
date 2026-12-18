@@ -11,7 +11,7 @@ import os
 import uuid
 
 # Filled in once the server is online, e.g. "https://abcd.supabase.co/functions/v1/bofrot".
-SERVER = ""
+SERVER = "https://poumwmzasebfrcbkqfyt.supabase.co/functions/v1/bofrot"
 GROQ_SPEECH = "https://api.groq.com/openai/v1/audio/transcriptions"
 
 
