@@ -95,22 +95,57 @@ def speaker_run(self) -> None:
 
 
 class MacListener(QObject):
-    """There's no built-in dictation he can use on a Mac, so without an AI key he says so."""
+    """Uses optional offline local Whisper on macOS; falls back to `needs_key` otherwise."""
     partial, heard, listening = Signal(str), Signal(str), Signal(bool)
     woke, error = Signal(), Signal(str)
-    available = busy = False
+
+    def __init__(self, *, local_recorder=None) -> None:
+        super().__init__()
+        self._recorder = local_recorder
+
+    def _get_recorder(self):
+        if self._recorder is None:
+            from mac.whisper_local import LocalDecoder, LocalRecorder
+            self._recorder = LocalRecorder(LocalDecoder())
+        return self._recorder
+
+    @property
+    def available(self) -> bool:
+        try:
+            return bool(self._get_recorder().decoder.available())
+        except Exception:
+            return False
+
+    @property
+    def busy(self) -> bool:
+        return bool(self._recorder is not None and self._recorder.busy)
+
+    def _start(self, *, stop_on_pause: bool, wait_s: float = 6.0) -> None:
+        rec = self._get_recorder()
+        if not rec.decoder.available():
+            self.error.emit("needs_key")
+            return
+        rec.start(
+            stop_on_pause=stop_on_pause,
+            wait_s=wait_s,
+            on_listening=self.listening.emit,
+            on_heard=self.heard.emit,
+            on_error=self.error.emit,
+        )
 
     def begin_hold(self) -> None:
-        self.error.emit("needs_key")
+        self._start(stop_on_pause=False)
 
     def listen_once(self, wait_s: float = 6.0) -> None:
-        self.error.emit("needs_key")
+        self._start(stop_on_pause=True, wait_s=wait_s)
 
     def end_hold(self, keep_listening: bool = False) -> None:
-        pass
+        if self._recorder is not None:
+            self._recorder.end_hold(keep_listening=keep_listening)
 
     def cancel(self) -> None:
-        pass
+        if self._recorder is not None:
+            self._recorder.cancel()
 
     def set_wake(self, on: bool) -> None:
         pass
@@ -119,4 +154,4 @@ class MacListener(QObject):
         pass
 
     def shutdown(self) -> None:
-        pass
+        self.cancel()

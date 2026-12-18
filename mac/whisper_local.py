@@ -1,0 +1,230 @@
+"""Optional on-device Whisper dictation backend for macOS (no API key needed).
+
+Never downloads models, never writes audio to disk, and never falls back to a
+cloud service. Active only when both `libBofrotWhisperDecode.dylib` and the
+SHA-256-verified per-user model (`mac/speech_model.py`) are present.
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+from pathlib import Path
+import sys
+import threading
+import time
+from typing import Callable
+
+import numpy as np
+
+from data.storage import app_dir
+from mac import speech_model as M
+from voice.whisper import Detector, INITIAL_SILENCE_S, RATE, BLOCK
+
+DYLIB_NAME = "libBofrotWhisperDecode.dylib"
+MODEL_SUBDIR = "Speech Models"
+RESULT_CAPACITY = 2048
+
+
+def default_model_dir() -> Path:
+    return app_dir() / MODEL_SUBDIR
+
+
+def find_dylib(model_dir: Path | None = None) -> Path | None:
+    """Locate the optional offline decoder library without scanning."""
+    candidates: list[Path] = []
+    env_path = os.environ.get("BOFROT_WHISPER_LIB")
+    if env_path:
+        candidates.append(Path(env_path))
+    if getattr(sys, "frozen", False):
+        exe = Path(sys.executable).resolve()
+        # Bofrot.app/Contents/MacOS/Bofrot -> Contents/Frameworks/...
+        if exe.parent.name == "MacOS":
+            candidates.append(exe.parent.parent / "Frameworks" / DYLIB_NAME)
+    candidates.append((model_dir or default_model_dir()) / DYLIB_NAME)
+    for path in candidates:
+        if path.is_file() and not path.is_symlink():
+            return path
+    return None
+
+
+class LocalDecoder:
+    """Thin lazy wrapper around `bofrot_whisper_decode_fd`."""
+
+    def __init__(self, dylib_path: Path | None = None, model_dir: Path | None = None) -> None:
+        self._dylib_path = dylib_path
+        self.model_dir = model_dir or default_model_dir()
+        self._lib = None
+        self._stamp = None
+        self._lock = threading.Lock()
+
+    def available(self) -> bool:
+        if sys.platform != "darwin":
+            return False
+        dylib = self._dylib_path or find_dylib(self.model_dir)
+        model_file = self.model_dir / M.LARGE_TURBO.name
+        return bool(dylib and dylib.is_file() and model_file.is_file())
+
+    def _load_lib(self):
+        if self._lib is None:
+            path = self._dylib_path or find_dylib(self.model_dir)
+            if path is None or not path.is_file() or path.is_symlink():
+                raise RuntimeError("offline Whisper decoder library not found")
+            lib = ctypes.CDLL(str(path))
+            fn = lib.bofrot_whisper_decode_fd
+            fn.argtypes = [
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_float),
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_int,
+            ]
+            fn.restype = ctypes.c_int
+            self._lib = lib
+        return self._lib
+
+    def _verified_fd(self, cancel: threading.Event) -> int:
+        if self._stamp is not None:
+            try:
+                return M.open_verified(self.model_dir, M.LARGE_TURBO, self._stamp)
+            except M.InstallError:
+                self._stamp = None
+        self._stamp = M.verify(self.model_dir, M.LARGE_TURBO, cancel)
+        return M.open_verified(self.model_dir, M.LARGE_TURBO, self._stamp)
+
+    def decode(self, samples_int16: np.ndarray, cancel: threading.Event | None = None) -> str:
+        """Decode mono 16 kHz int16 PCM in memory via the verified model fd."""
+        if samples_int16.size == 0:
+            return ""
+        stop = cancel or threading.Event()
+        with self._lock:
+            lib = self._load_lib()
+            fd = self._verified_fd(stop)
+            try:
+                pcm = np.ascontiguousarray(samples_int16.astype(np.float32) / 32768.0, dtype=np.float32)
+                buf = ctypes.create_string_buffer(RESULT_CAPACITY)
+                status = lib.bofrot_whisper_decode_fd(
+                    fd,
+                    pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                    int(pcm.size),
+                    buf,
+                    RESULT_CAPACITY,
+                )
+            finally:
+                os.close(fd)
+        if status < 0:
+            raise RuntimeError("offline Whisper decode failed")
+        return buf.value.decode("utf-8", errors="replace").strip() if status == 1 else ""
+
+
+class LocalRecorder:
+    """One-shot / push-to-talk 16 kHz recorder using sounddevice + Detector."""
+
+    def __init__(
+        self,
+        decoder: LocalDecoder,
+        *,
+        stream_factory: Callable[[Callable], object] | None = None,
+    ) -> None:
+        self.decoder = decoder
+        self._stream_factory = stream_factory
+        self._busy = False
+        self._stop = threading.Event()
+        self._cancel = threading.Event()
+        self._stop_on_pause = False
+
+    @property
+    def busy(self) -> bool:
+        return self._busy
+
+    def start(
+        self,
+        *,
+        stop_on_pause: bool,
+        wait_s: float,
+        on_listening: Callable[[bool], None],
+        on_heard: Callable[[str], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        if self._busy:
+            return
+        self._busy = True
+        self._stop.clear()
+        self._cancel.clear()
+        self._stop_on_pause = stop_on_pause
+
+        def run() -> None:
+            chunks: list[np.ndarray] = []
+            det = Detector(stop_on_pause, wait_s)
+            done = threading.Event()
+
+            def feed(block: np.ndarray) -> None:
+                chunks.append(block)
+                det.stop_on_pause = self._stop_on_pause
+                if det.feed(block) == "done":
+                    done.set()
+
+            try:
+                stream = self._open_stream(feed)
+                stream.start()
+            except Exception:
+                self._busy = False
+                on_error("no_mic")
+                return
+
+            on_listening(True)
+            try:
+                while not (done.is_set() or self._stop.is_set() or self._cancel.is_set()):
+                    time.sleep(0.02)
+            finally:
+                try:
+                    stream.stop()
+                except Exception:
+                    pass
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+
+            if self._cancel.is_set():
+                self._busy = False
+                on_listening(False)
+                return
+
+            audio = np.concatenate(chunks) if chunks else np.zeros(0, np.int16)
+            clip = det.speech(audio)
+            on_listening(False)
+            if clip is None:
+                self._busy = False
+                on_heard("")
+                return
+            try:
+                text = self.decoder.decode(clip, self._cancel)
+            except (M.InstallError, OSError, RuntimeError):
+                self._busy = False
+                on_error("offline_model")
+                return
+            self._busy = False
+            if not self._cancel.is_set():
+                on_heard(text)
+
+        threading.Thread(target=run, name="bofrot-mac-whisper", daemon=True).start()
+
+    def end_hold(self, keep_listening: bool = False) -> None:
+        if keep_listening:
+            self._stop_on_pause = True
+        else:
+            self._stop.set()
+
+    def cancel(self) -> None:
+        self._cancel.set()
+        self._stop.set()
+
+    def _open_stream(self, feed: Callable):
+        if self._stream_factory is not None:
+            return self._stream_factory(feed)
+        import sounddevice as sd
+
+        def callback(indata, _frames, _time, _status) -> None:
+            feed(indata[:, 0].copy())
+
+        return sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK, callback=callback)
