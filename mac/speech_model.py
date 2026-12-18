@@ -30,7 +30,6 @@ LARGE_TURBO = Model(
     "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
 )
 BLOCK = 1024 * 1024
-_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
 _HOSTS = frozenset((
     "huggingface.co", "cas-bridge.xethub.hf.co", "cas-bridge.xethub-eu.hf.co",
     "cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co",
@@ -75,10 +74,15 @@ def _open_model(url: str):
     )
 
 
+def _read_flags() -> int:
+    # Keep platform-specific flags off the module import path for Windows test discovery.
+    return os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
 def _open_dir(folder: Path, create=False) -> int:
     if create:
         folder.mkdir(mode=0o700, exist_ok=True)
-    fd = os.open(folder, _FLAGS | os.O_DIRECTORY)
+    fd = os.open(folder, _read_flags() | os.O_DIRECTORY)
     info = os.fstat(fd)
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         os.close(fd)
@@ -103,7 +107,7 @@ def open_verified(folder: Path, model: Model, fingerprint) -> int:
     directory = _open_dir(folder)
     fd = None
     try:
-        fd = os.open(model.name, _FLAGS | os.O_NONBLOCK, dir_fd=directory)
+        fd = os.open(model.name, _read_flags() | os.O_NONBLOCK, dir_fd=directory)
         if _checked_file(fd, model) != fingerprint:
             raise InstallError("The offline model changed. Reopen Offline Speech Model to verify it again.")
         result, fd = fd, None
@@ -117,7 +121,7 @@ def open_verified(folder: Path, model: Model, fingerprint) -> int:
 def verify(folder: Path, model: Model, cancel: Event):
     directory = _open_dir(folder)
     try:
-        fd = os.open(model.name, _FLAGS | os.O_NONBLOCK, dir_fd=directory)
+        fd = os.open(model.name, _read_flags() | os.O_NONBLOCK, dir_fd=directory)
         with os.fdopen(fd, "rb") as local:
             stamp = _checked_file(local.fileno(), model)
             digest = sha256()

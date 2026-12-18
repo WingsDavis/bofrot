@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import platform
 from pathlib import Path
 import sys
 import threading
@@ -58,7 +59,7 @@ class LocalDecoder:
         self._lock = threading.Lock()
 
     def available(self) -> bool:
-        if sys.platform != "darwin":
+        if sys.platform != "darwin" or platform.machine() != "arm64":
             return False
         dylib = self._dylib_path or find_dylib(self.model_dir)
         model_file = self.model_dir / M.LARGE_TURBO.name
@@ -90,6 +91,12 @@ class LocalDecoder:
                 self._stamp = None
         self._stamp = M.verify(self.model_dir, M.LARGE_TURBO, cancel)
         return M.open_verified(self.model_dir, M.LARGE_TURBO, self._stamp)
+
+    def prepare(self, cancel: threading.Event) -> None:
+        """Check the decoder and verify model bytes before opening a microphone."""
+        with self._lock:
+            self._load_lib()
+            os.close(self._verified_fd(cancel))
 
     def decode(self, samples_int16: np.ndarray, cancel: threading.Event | None = None) -> str:
         """Decode mono 16 kHz int16 PCM in memory via the verified model fd."""
@@ -158,15 +165,34 @@ class LocalRecorder:
             done = threading.Event()
 
             def feed(block: np.ndarray) -> None:
+                if done.is_set():
+                    return
                 chunks.append(block)
                 det.stop_on_pause = self._stop_on_pause
                 if det.feed(block) == "done":
                     done.set()
 
             try:
+                self.decoder.prepare(self._cancel)
+            except (M.InstallError, AttributeError, OSError, RuntimeError):
+                self._busy = False
+                if not self._cancel.is_set():
+                    on_error("offline_model")
+                return
+            if self._cancel.is_set() or self._stop.is_set():
+                self._busy = False
+                return
+
+            stream = None
+            try:
                 stream = self._open_stream(feed)
                 stream.start()
             except Exception:
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except Exception:
+                        pass
                 self._busy = False
                 on_error("no_mic")
                 return

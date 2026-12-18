@@ -95,12 +95,13 @@ def speaker_run(self) -> None:
 
 
 class MacListener(QObject):
-    """Uses optional offline local Whisper on macOS; falls back to `needs_key` otherwise."""
+    """Provides local Whisper only when the user explicitly selects offline voice."""
     partial, heard, listening = Signal(str), Signal(str), Signal(bool)
     woke, error = Signal(), Signal(str)
 
-    def __init__(self, *, local_recorder=None) -> None:
+    def __init__(self, *, offline_enabled=None, local_recorder=None) -> None:
         super().__init__()
+        self._offline_enabled = offline_enabled or (lambda: False)
         self._recorder = local_recorder
 
     def _get_recorder(self):
@@ -112,7 +113,7 @@ class MacListener(QObject):
     @property
     def available(self) -> bool:
         try:
-            return bool(self._get_recorder().decoder.available())
+            return bool(self._offline_enabled() and self._get_recorder().decoder.available())
         except Exception:
             return False
 
@@ -121,11 +122,13 @@ class MacListener(QObject):
         return bool(self._recorder is not None and self._recorder.busy)
 
     def _start(self, *, stop_on_pause: bool, wait_s: float = 6.0) -> None:
-        rec = self._get_recorder()
-        if not rec.decoder.available():
+        if not self._offline_enabled():
             self.error.emit("needs_key")
             return
-        rec.start(
+        if not self.available:
+            self.error.emit("offline_model")
+            return
+        self._get_recorder().start(
             stop_on_pause=stop_on_pause,
             wait_s=wait_s,
             on_listening=self.listening.emit,

@@ -42,7 +42,8 @@ static struct whisper_context *load_model(const char *path, int fd, struct whisp
 }
 
 static int decode(const char *model, int fd, const float *samples, int count, char *result, int capacity) {
-    if ((!model && fd < 0) || !samples || !result || capacity < 2 || count < 2400 || count > 320000) return 0;
+    // Match the shared recorder's 30-second hard cap (voice/whisper.py: MAX_S).
+    if ((!model && fd < 0) || !samples || !result || capacity < 2 || count < 2400 || count > 30 * 16000) return 0;
     result[0] = '\0';
     if (!enough_signal(samples, count)) return 0;
     whisper_log_set(suppress_log, NULL);

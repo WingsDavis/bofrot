@@ -350,6 +350,30 @@ class SettingsWindow(QDialog):
         convo.toggled.connect(lambda on: voice.do(Reply("", None, "convo:on" if on else "convo:off")))
         form.addRow("Conversation:", convo)
         if sys.platform == "darwin":
+            local_voice = QCheckBox("Use on-device dictation only (Apple Silicon)")
+            local_voice.setChecked(voice.offline_voice)
+
+            def set_local_voice(on: bool) -> None:
+                if not voice.set_offline_voice(on):
+                    local_voice.blockSignals(True)
+                    local_voice.setChecked(voice.offline_voice)
+                    local_voice.blockSignals(False)
+                    voice_note.setText("Finish or cancel the current dictation before changing this setting.")
+                else:
+                    voice_note.setText(offline_note)
+                wake.setEnabled(not voice.offline_voice)
+                learn.setEnabled(not voice.offline_voice)
+                convo.setEnabled(not voice.offline_voice)
+
+            offline_note = ("When on, Bofrot uses only the offline model for the chat mic or push-to-talk. "
+                            "Wake word and hands-free follow-ups pause. Your AI chat setting is unchanged.")
+            voice_note = _note(offline_note)
+            local_voice.toggled.connect(set_local_voice)
+            wake.setEnabled(not voice.offline_voice)
+            learn.setEnabled(not voice.offline_voice)
+            convo.setEnabled(not voice.offline_voice)
+            form.addRow("Offline voice:", local_voice)
+            form.addRow("", voice_note)
             offline = QPushButton("Offline speech model…")
             offline.clicked.connect(self._open_offline_model)
             form.addRow("On-device:", offline)

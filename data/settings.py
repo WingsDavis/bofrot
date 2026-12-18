@@ -70,6 +70,7 @@ DEFAULTS: dict[str, Any] = {
     "conversation": True,     # after answering something you said, keep listening for a reply
     "mood": 15.0,             # -100 grumpy .. 100 over the moon (features/mood.py)
     "welcomed": True,         # False on a brand new install, until the welcome window is closed
+    "mac_offline_voice": False,  # Mac: use only local speech recognition, never hosted dictation
     "mac_keys": False,        # Mac: may use Accessibility ("read this" copies, maximising windows)
     "mac_titles": False,      # Mac: may read window titles (macOS files that under Screen Recording)
     "mac_music_ok": False,    # Mac: you've allowed music control once, so he may watch what's playing
