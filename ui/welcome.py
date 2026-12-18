@@ -44,10 +44,10 @@ class Welcome(QDialog):
         title.setFont(f)
         top = QHBoxLayout()
         top.addWidget(picture)
-        words = QVBoxLayout()
-        words.addWidget(title)
-        words.addWidget(_text("I live on your desktop now. I help out, I talk back, and I might borrow an icon."))
-        top.addLayout(words, 1)
+        beside = QVBoxLayout()
+        beside.addWidget(title)
+        beside.addWidget(_text("I live on your desktop now. I help out, I talk back, and I might borrow an icon."))
+        top.addLayout(beside, 1)
 
         how = _text("<b>Double-click me</b> to chat. <b>Drag me</b> anywhere. <b>Right-click me</b> for settings, "
                     "or to send me away.<br>Try: “remind me in 10 minutes to stretch”, “steal something”.")

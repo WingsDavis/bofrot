@@ -5,12 +5,14 @@ import os
 import random
 import re
 import threading
+import sys
 import time
 import webbrowser
 from datetime import datetime
 from typing import Callable
 
 from PySide6.QtCore import QPoint, QRect, QTimer
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 
 from brain.ai import AIBrain, asked_for
@@ -96,6 +98,8 @@ class BofrotApp:
         self._ai_dialog = None
         self._settings_win = None
 
+        if sys.platform == "darwin":
+            QFont.insertSubstitution("Segoe UI", "Helvetica Neue")      # (Windows' font isn't on a Mac)
         icon = make_icon()
         qapp.setWindowIcon(icon)
 
