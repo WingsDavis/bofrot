@@ -127,7 +127,8 @@ def extras() -> None:
         access.KEYS = True
         subprocess.Popen(["open", "-a", "TextEdit"])
         wait(10, lambda: bool(pc.pick("textedit", pc.windows())))
-        check("maximises another app", pc.do("max:textedit")[0])
+        # The app shows up in the list a moment before its window can be resized: keep trying.
+        check("maximises another app", wait(10, lambda: pc.do("max:textedit")[0]))
         pc.do("close:textedit")
         access.KEYS = False
 
