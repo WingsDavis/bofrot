@@ -60,6 +60,7 @@ class SpeechBubble(QWidget):
         self._typer.setSingleShot(True)
         self._typer.timeout.connect(self._type_next)
         self._pinned = False
+        self.reduce_motion = False
         self._hider = QTimer(self)
         self._hider.setSingleShot(True)
         self._hider.timeout.connect(self.dismiss)
@@ -84,7 +85,7 @@ class SpeechBubble(QWidget):
         self._pace = min(2.0, max(0.3, 0.92 * seconds / natural)) if seconds and natural else 1.0
         self._fade.stop()
         self._text = text
-        self._shown = 0
+        self._shown = len(text) if self.reduce_motion else 0
         self._sticky = sticky
         self._hider.stop()
         self._layout_text()
@@ -92,8 +93,13 @@ class SpeechBubble(QWidget):
         self.setWindowOpacity(1.0)
         self.show()
         self.raise_()
-        self.typing_started.emit()
-        self._typer.start(60)
+        if self.reduce_motion:
+            self._typer.stop()
+            if not sticky and not self._pinned:
+                self._hider.start(self._read_time_ms())
+        else:
+            self.typing_started.emit()
+            self._typer.start(60)
 
     def pin(self, on: bool) -> None:
         """While pinned (he's still speaking) the bubble doesn't time out."""
@@ -119,6 +125,9 @@ class SpeechBubble(QWidget):
         self._shown = len(self._text)
         if not finished_typing:
             self.typing_finished.emit()
+        if self.reduce_motion:
+            self._hide_now()
+            return
         self._fade.setDuration(160)
         self._fade.setStartValue(self.windowOpacity())
         self._fade.setEndValue(0.0)

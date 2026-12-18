@@ -120,6 +120,7 @@ class BofrotApp:
         # Talking: the bubble types, he animates "talking", then shows the
         # reply's expression. A newer line always replaces an older one.
         self.bubble = SpeechBubble()
+        self.bubble.reduce_motion = bool(self.settings.get("reduce_motion"))
         self.bubble.typing_finished.connect(self._typed)
         self.bubble.dismissed.connect(self._end_alert)
         self.bubble.dismissed.connect(self._bubble_dismissed)
@@ -271,8 +272,13 @@ class BofrotApp:
         self._follow()
         self.pet.show()
         self.tray.show()
-        self.animator.start()
-        QTimer.singleShot(350, lambda: self.animator.hop(30))  # hello hop
+        if not self.settings.get("reduce_motion"):
+            self.animator.start()
+            QTimer.singleShot(350, lambda: self.animator.hop(30))  # hello hop
+        else:
+            self.pet.pose = R.Pose()
+            self.pet.effects = None
+            self.pet.show_frame(("still",))
         QTimer.singleShot(1500, lambda: self._check_reminders(missed=True))
         self._refresh_pomodoro()           # carry on a session from before a restart
         qapp.aboutToQuit.connect(self._on_quit)
@@ -326,8 +332,25 @@ class BofrotApp:
         else:
             self.pet.show()
             self.pet.raise_()
-            self.animator.start()
+            if not self.settings.get("reduce_motion"):
+                self.animator.start()
             self._refresh_pomodoro()
+
+    def apply_reduce_motion(self, on: bool) -> None:
+        on = bool(on)
+        self.settings.set("reduce_motion", on)
+        self.bubble.reduce_motion = on
+        if on:
+            self.animator.stop()
+            self.pet.pose = R.Pose()
+            self.pet.effects = None
+            self.pet.show_frame(("still",))
+        else:
+            self.pet.pose = self.animator.pose
+            self.pet.effects = self.animator.effects
+            self.pet.show_frame(self.animator.cache_key)
+            if self.pet.isVisible():
+                self.animator.start()
 
     def hop(self) -> None:
         self.animator.hop()

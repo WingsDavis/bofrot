@@ -69,6 +69,7 @@ DEFAULTS: dict[str, Any] = {
     "wake_learned": [],       # how the wake word model writes your "Hey Bofrot" ("learn my voice")
     "conversation": True,     # after answering something you said, keep listening for a reply
     "mood": 15.0,             # -100 grumpy .. 100 over the moon (features/mood.py)
+    "reduce_motion": False,   # keep the pet still and show bubbles without typing/fade animations
     "welcomed": True,         # False on a brand new install, until the welcome window is closed
     "mac_keys": False,        # Mac: may use Accessibility ("read this" copies, maximising windows)
     "mac_titles": False,      # Mac: may read window titles (macOS files that under Screen Recording)
