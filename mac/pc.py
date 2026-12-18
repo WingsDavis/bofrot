@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -63,7 +64,8 @@ def do(action: str) -> tuple[bool, str, dict[str, str]]:
         if what == "volume":
             return _volume(arg)
         if what == "brightness":
-            return False, "pc_no_bright", {}
+            ok = system.brightness(arg)
+            return ok, "pc_bright" if ok else "pc_no_bright", {}
         if what in ("desktop", "undesktop"):
             for a in _apps():
                 a.hide() if what == "desktop" else a.unhide()
@@ -98,7 +100,13 @@ def do(action: str) -> tuple[bool, str, dict[str, str]]:
             app.unhide()
             ok = app.activateWithOptions_(ACTIVATE)
         else:
-            ok = False                                   # resizing other apps needs Accessibility: he doesn't ask for it
+            from mac import access
+            if not access.can_type():
+                return False, "pc_needs_keys", {}
+            app.unhide()
+            app.activateWithOptions_(ACTIVATE)
+            time.sleep(.15)
+            ok = access.maximise(app.processIdentifier())
         return (True, f"pc_{what}", said) if ok else (False, "pc_failed", {})
     except Exception as e:
         print(f"Bofrot: couldn't do {what}: {type(e).__name__}")

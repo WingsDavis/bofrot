@@ -17,3 +17,4 @@ winrt-Windows.Media.Control>=3.0; sys_platform == "win32"
 # Mac: windows, idle time, apps
 pyobjc-framework-Cocoa>=11; sys_platform == "darwin"
 pyobjc-framework-Quartz>=11; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices>=11; sys_platform == "darwin"

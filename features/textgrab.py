@@ -151,8 +151,12 @@ def grab(done: Callable[[str, str], None]) -> None:
         text = text_of(cb.mimeData())
         done(text, "clipboard" if text else "")
 
-    if user32 is None:                       # a Mac: pressing Cmd+C for you needs Accessibility, so copy it first
-        from_clipboard()
+    if user32 is None:                       # a Mac: pressing Cmd+C for you needs Accessibility (opt-in)
+        from mac import access
+        if access.can_type():
+            access.grab(done, from_clipboard)
+        else:
+            from_clipboard()
         return
 
     def copy() -> None:

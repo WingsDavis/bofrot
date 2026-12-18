@@ -56,9 +56,22 @@ def key_down(code: int) -> bool:
 
 
 # ----- windows ---------------------------------------------------------------------------------
+_last_app = None
+
+
 def front_app():
+    """The app you're using (None when it's Bofrot himself)."""
+    global _last_app
     app = NSWorkspace.sharedWorkspace().frontmostApplication()
-    return None if app is None or app.processIdentifier() == os.getpid() else app
+    if app is None or app.processIdentifier() == os.getpid():
+        return None
+    _last_app = app
+    return app
+
+
+def last_app():
+    """The app you were using before you clicked him."""
+    return _last_app if _last_app is not None and not _last_app.isTerminated() else None
 
 
 def program(app) -> str:
@@ -96,7 +109,12 @@ def foreground() -> tuple[str, str, bool] | None:
         return None
     number = front_window()
     box = window_box(number) if number is not None else None
-    return program(app) + ".exe", "", bool(box and all(abs(a - b) < 2 for a, b in zip(box, _screen())))
+    title = ""
+    if number is not None:
+        from mac import access
+        if access.can_see_titles():
+            title = str((_window(number) or {}).get("kCGWindowName") or "")
+    return program(app) + ".exe", title, bool(box and all(abs(a - b) < 2 for a, b in zip(box, _screen())))
 
 
 def front_window() -> int | None:
@@ -294,3 +312,58 @@ def applications() -> dict[str, str]:
 
 def launch(target: str) -> None:
     subprocess.Popen(["/usr/bin/open", target])
+
+
+# ----- other apps using the microphone (a call) ---------------------------------------------------------
+_audio = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+
+
+class _Address(ctypes.Structure):
+    _fields_ = [("selector", ctypes.c_uint32), ("scope", ctypes.c_uint32), ("element", ctypes.c_uint32)]
+
+
+def _code(text: str) -> int:
+    return int.from_bytes(text.encode("ascii"), "big")
+
+
+def _number(obj: int, what: str, kind=ctypes.c_uint32):
+    value, size = kind(), ctypes.c_uint32(ctypes.sizeof(kind))
+    address = _Address(_code(what), _code("glob"), 0)
+    if _audio.AudioObjectGetPropertyData(obj, ctypes.byref(address), 0, None, ctypes.byref(size), ctypes.byref(value)):
+        return None
+    return value.value
+
+
+def mic_users() -> list[str]:
+    """Apps recording from a microphone right now, by bundle ID (not Bofrot). macOS 14.4 or newer."""
+    from AppKit import NSRunningApplication
+    address, size = _Address(_code("prs#"), _code("glob"), 0), ctypes.c_uint32(0)
+    if _audio.AudioObjectGetPropertyDataSize(1, ctypes.byref(address), 0, None, ctypes.byref(size)) or not size.value:
+        return []
+    objects = (ctypes.c_uint32 * (size.value // 4))()
+    if _audio.AudioObjectGetPropertyData(1, ctypes.byref(address), 0, None, ctypes.byref(size), objects):
+        return []
+    users = []
+    for obj in objects:
+        if not _number(obj, "piri"):                       # kAudioProcessPropertyIsRunningInput
+            continue
+        pid = _number(obj, "ppid", ctypes.c_int32)
+        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid) if pid and pid != os.getpid() else None
+        if app is not None and app.bundleIdentifier():      # apps only: not the Mac's own background helpers
+            users.append(str(app.bundleIdentifier()))
+    return users
+
+
+# ----- screen brightness (built-in screens; there's no official way, so this may stop working) ---------------
+def brightness(value: str) -> bool:
+    try:
+        ds = ctypes.CDLL("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices")
+        get, put = ds.DisplayServicesGetBrightness, ds.DisplayServicesSetBrightness
+    except (OSError, AttributeError):
+        return False
+    get.argtypes, put.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_float)], [ctypes.c_uint32, ctypes.c_float]
+    screen, now = Quartz.CGMainDisplayID(), ctypes.c_float()
+    if get(screen, ctypes.byref(now)) != 0:
+        return False
+    target = now.value * 100 + int(value) if value[0] in "+-" else int(value)
+    return put(screen, max(5.0, min(100.0, target)) / 100) == 0

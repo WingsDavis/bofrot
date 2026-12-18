@@ -110,6 +110,28 @@ def apps() -> None:
     check("makes a folder", pc.do("folder:Plans")[0] and (DESK / "Plans").is_dir())
 
 
+def extras() -> None:
+    """The fixed Mac limits: calls, brightness, permissions asked only when switched on, music."""
+    from features import meeting
+    from mac import access, music
+    users = system.mic_users()
+    check("sees who's using the mic", isinstance(users, list) and meeting.mic_users() == users, users)
+    ok, line, _ = pc.do("brightness:+0")
+    check("brightness answers honestly", line in ("pc_bright", "pc_no_bright"), line)
+    check("no Accessibility prompt unless switched on", not access.can_type() and not access.can_see_titles())
+    check("maximising says it needs permission", pc.do("max:finder")[:2] in ((False, "pc_needs_keys"), (False, "pc_no_window")),
+          pc.do("max:finder")[:2])
+    check("music watching waits for a yes", not music.allowed())
+    print("   trusted here:", access.keys_ok(), "titles:", access.titles_ok())
+    if access.keys_ok():
+        access.KEYS = True
+        subprocess.Popen(["open", "-a", "TextEdit"])
+        wait(10, lambda: bool(pc.pick("textedit", pc.windows())))
+        check("maximises another app", pc.do("max:textedit")[0])
+        pc.do("close:textedit")
+        access.KEYS = False
+
+
 def stealing() -> None:
     d = D.desktop()
     try:
@@ -141,7 +163,7 @@ def stealing() -> None:
           {k: (before[k], final.get(k)) for k in before if before[k] != final.get(k)})
 
 
-for fn in (keychain, readings, talking, volume, apps, stealing):
+for fn in (keychain, readings, talking, volume, apps, extras, stealing):
     part(fn.__name__, fn)
 system.run("/usr/sbin/screencapture", "-x", str(OUT / "screen.png"), timeout=20)
 print("failed:", bad or "nothing", flush=True)

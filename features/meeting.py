@@ -23,7 +23,7 @@ END_AFTER_S = 20.0           # released this long: the call's over (survives a b
 FRIENDLY = {"zoom": "Zoom", "teams": "Teams", "chrome": "your browser", "msedge": "your browser",
             "firefox": "your browser", "brave": "your browser", "opera": "your browser", "discord": "Discord",
             "slack": "Slack", "skype": "Skype", "webex": "Webex", "whatsapp": "WhatsApp", "telegram": "Telegram",
-            "obs": "OBS"}
+            "obs": "OBS", "facetime": "FaceTime"}
 
 
 def _subkeys(key) -> list[str]:
@@ -73,6 +73,8 @@ def friendly(app_id: str) -> str:
     for key, name in FRIENDLY.items():
         if key in low:
             return name
+    if sys.platform == "darwin":                     # a bundle ID: com.example.CallApp
+        return app_id.rsplit(".", 1)[-1] or "a call"
     return PureWindowsPath(app_id.replace("#", "\\")).stem.split("_")[0] or "a call"
 
 
@@ -106,3 +108,7 @@ class MeetingWatch:
 
     def minutes(self, now: float) -> int:
         return int((now - self.started_at) / 60)
+
+
+if sys.platform == "darwin":
+    from mac.system import mic_users  # noqa: F811
