@@ -386,6 +386,8 @@ class Thief:
         """Where to hold it while he carries it: past the right edge, level with an empty stretch. If he ever
         loses his grip, Windows drops it in the cell nearest to that. Were there an icon in it, Windows
         would push every icon after it along by one, so an empty one it must be."""
+        if hasattr(d, "hideaway"):                                 # (a Mac)
+            return d.hideaway()
         icons, (sx, sy) = d.icons(), d.spacing()
         top = min((i.y for i in icons), default=0) % max(1, sy)
         for row in reversed(range(int((height - top) // max(1, sy)))):

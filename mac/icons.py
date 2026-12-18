@@ -77,6 +77,12 @@ class MacDesktop:
             self._windows = [system.box_of(w) for w in system.on_screen()]
         return not any(a <= x / self.k < c and b <= y / self.k < d for a, b, c, d in self._windows)
 
+    def hideaway(self) -> tuple[int, int]:
+        """Finder won't put an icon off the screen, so it's tucked into the bottom right corner: the
+        name is below the edge and only a sliver shows."""
+        area = QGuiApplication.primaryScreen().geometry()
+        return self._corner(area.width() - 1, area.height() - 1)
+
     def _corner(self, x: float, y: float) -> tuple[int, int]:
         return round(x * self.k - self.spacing()[0] / 2), round(y * self.k - 3 - self.icon_size() / 2)
 

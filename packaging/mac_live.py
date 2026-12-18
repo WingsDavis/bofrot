@@ -120,14 +120,6 @@ def stealing() -> None:
     check("sees the icons", any(k.endswith("Games") for k in before), before)
     print("   size", d.icon_size(), "spacing", d.spacing(), "sorted", d.auto_arranged)
     key = next(k for k in before if k.endswith("Games"))
-    for x, y in ((4900, 400), (2200, 400), (-400, 400), (-100, 300), (300, -300), (300, 1500), (1900, 1050), (0, 0)):
-        print("   probe", (x, y), "->", system.script(f'tell application "Finder"\nset desktop position of item "Games" of desktop '
-              f'to {{{x}, {y}}}\nset p to desktop position of item "Games" of desktop\n'
-              f'return ((item 1 of p) as text) & "," & (item 2 of p)\nend tell'), end=" ")
-        time.sleep(1.5)
-        print("then", next((i.x, i.y) for i in D.desktop().icons() if i.key == key))
-    d.move(key, *before[key])
-    print("   away spot:", T.Thief._out_of_sight(d, 1920, 1000))
     T.LEFT_FOR_S = (5, 5)
     b.life.wake(startled=False)
     b.handle_text("steal my Games folder")
@@ -137,10 +129,11 @@ def stealing() -> None:
     where = lambda: {i.key: (i.x, i.y) for i in D.desktop().icons()}
     during = where()
     b.pet.grab().save(str(OUT / "carrying.png"))
-    check("it's off the desktop while he carries it", carried and during[key][0] > before[key][0] + 500, (before[key], during[key], said[-2:]))
+    system.run("/usr/sbin/screencapture", "-x", str(OUT / "carrying_screen.png"), timeout=20)
+    check("it's off the desktop while he carries it", carried and max(abs(a - b) for a, b in zip(during[key], d.hideaway())) < 6, (before[key], during[key], said[-2:]))
     wait(40, lambda: not b.thief.active)
     after = where()
-    check("it lands somewhere new", after[key] != before[key] and after[key][0] < 4000, after[key])
+    check("it lands somewhere new", after[key] != before[key] and max(abs(a - b) for a, b in zip(after[key], d.hideaway())) > 100, after[key])
     wait(40, lambda: not b.settings.get("borrowed_icons"))
     wait(1)
     final = where()
