@@ -30,57 +30,64 @@ def default_model_dir() -> Path:
     return app_dir() / MODEL_SUBDIR
 
 
-def find_dylib(model_dir: Path | None = None) -> Path | None:
-    """Locate the optional offline decoder library without scanning."""
-    candidates: list[Path] = []
-    env_path = os.environ.get("BOFROT_WHISPER_LIB")
-    if env_path:
-        candidates.append(Path(env_path))
-    if getattr(sys, "frozen", False):
-        exe = Path(sys.executable).resolve()
-        # Bofrot.app/Contents/MacOS/Bofrot -> Contents/Frameworks/...
-        if exe.parent.name == "MacOS":
-            candidates.append(exe.parent.parent / "Frameworks" / DYLIB_NAME)
-    candidates.append((model_dir or default_model_dir()) / DYLIB_NAME)
-    for path in candidates:
-        if path.is_file() and not path.is_symlink():
-            return path
-    return None
+def find_dylib() -> Path | None:
+    """Frozen builds load native code only from their own Frameworks folder."""
+    if not getattr(sys, "frozen", False):
+        return None
+    macos = Path(sys.executable).resolve().parent
+    contents = macos.parent
+    if macos.name != "MacOS" or contents.name != "Contents" or contents.parent.suffix != ".app":
+        return None
+    frameworks = contents / "Frameworks"
+    if frameworks.is_symlink():
+        return None
+    path = frameworks / DYLIB_NAME
+    return path if path.is_file() and not path.is_symlink() else None
+
+
+def _supported() -> bool:
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        return False
+    version = platform.mac_ver()[0].split(".")
+    return len(version) >= 2 and all(part.isdecimal() for part in version[:2]) and tuple(map(int, version[:2])) >= (14, 4)
+
+
+def _load_dylib(path: Path | None):
+    if path is None or not path.is_file() or path.is_symlink():
+        raise RuntimeError("offline Whisper decoder library not found")
+    lib = ctypes.CDLL(str(path))
+    fn = lib.bofrot_whisper_decode_fd
+    fn.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+    fn.restype = ctypes.c_int
+    return lib
+
+
+def decoder_available() -> bool:
+    """Check the decoder before offering its model download; no model or mic needed."""
+    if not _supported():
+        return False
+    try:
+        _load_dylib(find_dylib())
+    except (AttributeError, OSError, RuntimeError):
+        return False
+    return True
 
 
 class LocalDecoder:
     """Thin lazy wrapper around `bofrot_whisper_decode_fd`."""
 
-    def __init__(self, dylib_path: Path | None = None, model_dir: Path | None = None) -> None:
-        self._dylib_path = dylib_path
+    def __init__(self, model_dir: Path | None = None) -> None:
         self.model_dir = model_dir or default_model_dir()
         self._lib = None
         self._stamp = None
         self._lock = threading.Lock()
 
     def available(self) -> bool:
-        if sys.platform != "darwin" or platform.machine() != "arm64":
-            return False
-        dylib = self._dylib_path or find_dylib(self.model_dir)
-        model_file = self.model_dir / M.LARGE_TURBO.name
-        return bool(dylib and dylib.is_file() and model_file.is_file())
+        return bool(_supported() and find_dylib() and (self.model_dir / M.LARGE_TURBO.name).is_file())
 
     def _load_lib(self):
         if self._lib is None:
-            path = self._dylib_path or find_dylib(self.model_dir)
-            if path is None or not path.is_file() or path.is_symlink():
-                raise RuntimeError("offline Whisper decoder library not found")
-            lib = ctypes.CDLL(str(path))
-            fn = lib.bofrot_whisper_decode_fd
-            fn.argtypes = [
-                ctypes.c_int,
-                ctypes.POINTER(ctypes.c_float),
-                ctypes.c_int,
-                ctypes.c_char_p,
-                ctypes.c_int,
-            ]
-            fn.restype = ctypes.c_int
-            self._lib = lib
+            self._lib = _load_dylib(find_dylib())
         return self._lib
 
     def _verified_fd(self, cancel: threading.Event) -> int:

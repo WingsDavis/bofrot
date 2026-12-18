@@ -13,6 +13,9 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
+if sys.platform != "darwin":
+    raise unittest.SkipTest("macOS only")
+
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QApplication, QMessageBox
 import numpy as np
@@ -20,7 +23,7 @@ import numpy as np
 from mac import speech_model as M
 from mac.speech_model_dialog import SpeechModelDialog
 from mac.voice import MacListener
-from mac.whisper_local import LocalDecoder, LocalRecorder, find_dylib
+from mac.whisper_local import DYLIB_NAME, LocalDecoder, LocalRecorder, decoder_available, find_dylib
 from data.settings import DEFAULTS
 from voice.controller import VoiceController
 from voice.whisper import BLOCK, MAX_S, RATE, WhisperEars
@@ -59,7 +62,6 @@ class SpeechModelTests(unittest.TestCase):
             with self.assertRaises(M.InstallError):
                 M._allow_url(bad)
 
-    @unittest.skipIf(sys.platform == "win32", "uses POSIX dir_fd/O_NOFOLLOW/chmod semantics")
     def test_install_verify_open_and_tamper_detection(self):
         payload = b"whisper-fixture-bytes" * 64
         model = _fixture_model(payload)
@@ -104,7 +106,6 @@ class SpeechModelTests(unittest.TestCase):
                 )
             self.assertFalse((bad_folder / model.name).exists())
 
-    @unittest.skipIf(sys.platform == "win32", "uses POSIX permission bits")
     def test_rejects_world_readable_model_dir(self):
         payload = b"abc"
         model = _fixture_model(payload)
@@ -253,16 +254,48 @@ class MacListenerOfflineWhisperTests(unittest.TestCase):
         self.assertEqual(heard, [])
         self.assertEqual(decoder.calls, [])
 
-    @unittest.skipIf(sys.platform == "win32", "Windows runners may not allow creating symlinks")
-    def test_find_dylib_ignores_missing_and_symlink(self):
+    def test_frozen_decoder_never_loads_env_user_data_or_symlinks(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            target = folder / "real.dylib"
-            target.write_bytes(b"dylib")
-            link = folder / "libBofrotWhisperDecode.dylib"
-            os.symlink(target, link)
-            self.assertIsNone(find_dylib(folder))
-            self.assertFalse(LocalDecoder(model_dir=folder).available())
+            other = folder / DYLIB_NAME  # user folder and legacy env override
+            other.write_bytes(b"untrusted")
+            contents = folder / "Bofrot.app" / "Contents"
+            framework = contents / "Frameworks"
+            framework.mkdir(parents=True)
+            exe = contents / "MacOS" / "Bofrot"
+            exe.parent.mkdir()
+            exe.touch()
+            bundled = framework / DYLIB_NAME
+            with patch.object(sys, "frozen", False, create=True), patch.object(sys, "executable", str(exe)):
+                bundled.touch()
+                self.assertIsNone(find_dylib())
+                bundled.unlink()
+            with patch.object(sys, "frozen", True, create=True), patch.object(sys, "executable", str(exe)), \
+                    patch.dict(os.environ, {"BOFROT_WHISPER_LIB": str(other)}):
+                self.assertIsNone(find_dylib())
+                bundled.symlink_to(other)
+                self.assertIsNone(find_dylib())
+                bundled.unlink()
+                bundled.touch()
+                self.assertEqual(find_dylib(), bundled.resolve())
+
+    def test_decoder_availability_requires_arm64_supported_macos_and_loadable_binary(self):
+        with patch("mac.whisper_local.platform.machine") as machine, \
+                patch("mac.whisper_local.platform.mac_ver") as version, \
+                patch("mac.whisper_local._load_dylib") as load:
+            machine.return_value = "x86_64"
+            version.return_value = ("15.1", (), "")
+            self.assertFalse(decoder_available())
+            load.assert_not_called()
+            machine.return_value = "arm64"
+            version.return_value = ("14.3.1", (), "")
+            self.assertFalse(decoder_available())
+            load.assert_not_called()
+            version.return_value = ("14.4", (), "")
+            load.side_effect = RuntimeError("missing decoder")
+            self.assertFalse(decoder_available())
+            load.side_effect = None
+            self.assertTrue(decoder_available())
 
 
 class OfflineVoiceRoutingTests(unittest.TestCase):
@@ -432,7 +465,7 @@ class SpeechModelDialogTests(unittest.TestCase):
             self.assertTrue(_wait_until(lambda: dlg.ready))
             self.assertEqual(installed, [True])
             self.assertTrue(states[-1])
-            self.assertIn('requires the Apple Silicon decoder', dlg.note)
+            self.assertEqual(dlg.note, 'Model verified. Turn on Offline voice in Settings to use it.')
             dlg.close()
 
 

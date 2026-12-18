@@ -6,26 +6,24 @@ or your Groq key). If you want
 load a locally compiled `libBofrotWhisperDecode.dylib` (`whisper.cpp`) and a
 verified per-user **Whisper Large v3 Turbo Q5** model (`574 MB`).
 
-No model weights are bundled in git or the app bundle, and nothing is downloaded
-automatically. Standard builds also don’t include the optional decoder; model
-verification alone does not make offline voice ready.
+No model weights are bundled in Git or the app, and nothing is downloaded
+automatically. The Apple Silicon DMG includes the signed decoder. Offline
+voice is not offered on Intel or before macOS 14.4.
 
-## 1. Build `libBofrotWhisperDecode.dylib`
+## 1. Build a local app bundle (contributors)
 
-Create the destination folder as your user with `mkdir -p -m 700 "$HOME/Library/Application Support/Bofrot/Speech Models"`.
-
-From a verified local `whisper.cpp` checkout (`96ec4d9823e9d0211944172da35f9f29134af990`)
-built as static CPU/Accelerate archives (`BUILD_SHARED_LIBS=OFF`, `GGML_METAL=OFF`,
-`WHISPER_CURL=OFF`, `WHISPER_BUILD_SERVER=OFF`, `WHISPER_SDL2=OFF`, `GGML_RPC=OFF`):
+Install CMake and the Xcode command-line tools, then on Apple Silicon run:
 
 ```sh
-/bin/bash native/macos/build_whisper_decode.sh /path/to/whisper-build \
-    "$HOME/Library/Application Support/Bofrot/Speech Models/libBofrotWhisperDecode.dylib"
+bash native/macos/build_whisper_engine.sh "$(mktemp -d)"
+pyinstaller --noconfirm packaging/bofrot.spec
 ```
 
-You can also point `BOFROT_WHISPER_LIB` to the dylib path, or place it at
-`Bofrot.app/Contents/Frameworks/libBofrotWhisperDecode.dylib` before signing a
-custom app bundle. The decoder is arm64, for macOS 14.4 or later.
+This builds the pinned whisper.cpp source into
+`build/offline-whisper/libBofrotWhisperDecode.dylib`, without model weights.
+PyInstaller includes that binary and its license, placing the decoder in the
+app’s signed `Contents/Frameworks` directory. Only packaged apps offer offline
+voice. They load their bundled decoder and ignore environment and user-data overrides.
 
 ## 2. Install & Verify the Model
 

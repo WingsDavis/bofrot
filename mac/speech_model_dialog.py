@@ -69,8 +69,7 @@ class SpeechModelDialog(QObject):
                     stamp = self.verifier(self.folder, self.model, cancel)
                 else:
                     stamp = self.installer(self.folder, self.model, cancel, self.progress.emit)
-                self.completed.emit("ready", "Model verified. Offline voice also requires the Apple Silicon decoder "
-                                    "and the Offline voice setting.", stamp)
+                self.completed.emit("ready", "Model verified. Turn on Offline voice in Settings to use it.", stamp)
             except FileNotFoundError:
                 self.completed.emit("missing", "No verified offline model installed.", None)
             except M.Cancelled:
@@ -139,8 +138,7 @@ class SpeechModelDialog(QObject):
             layout = QVBoxLayout(self.dialog)
             overview = QLabel(
                 "Whisper Large v3 Turbo Q5 • 574 MB\n"
-                "Downloads once per user. Pair it with the optional Apple Silicon decoder "
-                "and turn on Offline voice in Settings. Standard builds don’t include the decoder."
+                "Downloads once per user. Turn on Offline voice in Settings to use it."
             )
             overview.setWordWrap(True)
             layout.addWidget(overview)
