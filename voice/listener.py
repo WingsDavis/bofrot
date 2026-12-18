@@ -16,6 +16,7 @@ as Qt signals, so slots run on the UI thread.
 """
 from __future__ import annotations
 
+import sys
 import asyncio
 import re
 import threading
@@ -395,3 +396,7 @@ class Listener(QObject):
         await self._pause_wake()
         await self._cancel()
         self._loop.call_soon(self._loop.stop)
+
+
+if sys.platform == "darwin":
+    from mac.voice import MacListener as Listener  # noqa: F811

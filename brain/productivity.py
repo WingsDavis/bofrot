@@ -5,6 +5,7 @@ may return None to say "not mine after all" so the next command is tried.
 from __future__ import annotations
 
 import re
+from data.computer import words
 from datetime import date
 from typing import TYPE_CHECKING, Callable
 from urllib.parse import quote_plus
@@ -440,7 +441,7 @@ HELP = Card("Things I can do", [
     ("Focus: start pomodoro, pause, how long left, stop pomodoro", False),
     ("Nudges: water every 45 minutes, stretch off, show nudges", False),
     ("Highlighted text: read this, translate this to French, summarise this", False),
-    ("Voice: hold Ctrl+Space to talk, mute, faster, change your voice", False),
+    (words("Voice: hold Ctrl+Space to talk, mute, faster, change your voice"), False),
     ("Web: search cute robots, open youtube", False),
     ("Moods: roast me, motivate me, I'm tired", False),
     ("Modes: sass mode, chill mode", False),

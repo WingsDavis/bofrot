@@ -7,6 +7,7 @@ built-in Windows tool.
 """
 from __future__ import annotations
 
+import sys
 import os
 import re
 import time
@@ -85,7 +86,7 @@ def shortcuts() -> dict[str, str]:
     now = time.monotonic()
     if _CACHE and now - _CACHE[0] < CACHE_S:
         return _CACHE[1]
-    found: dict[str, str] = {}
+    found: dict[str, str] = start_menu() if sys.platform == "darwin" else {}
     for d in start_menu_dirs():
         if not d.is_dir():
             continue
@@ -133,7 +134,7 @@ def on_desktop(query: str, folders: list[Path] | None = None) -> tuple[str, str]
     items = []
     for folder in folders:
         try:
-            items += [p for p in folder.iterdir() if p.suffix.lower() not in RUNS and not p.name.startswith((".", "~"))
+            items += [p for p in folder.iterdir() if (p.suffix.lower() not in RUNS or p.is_dir()) and not p.name.startswith((".", "~"))
                       and p.name.lower() != "desktop.ini"]
         except OSError:
             continue
@@ -168,3 +169,9 @@ def resolve(query: str, apps: dict[str, str] | None = None) -> tuple[str, str, s
 
 def launch(target: str) -> None:
     os.startfile(target)          # a folder, a Start menu shortcut, a built-in tool or a ms- URI
+
+
+if sys.platform == "darwin":
+    from mac.system import FOLDERS, applications as start_menu, known_folder, launch  # noqa: F811
+    BUILT_IN = {}
+    RUNS |= {".command", ".sh", ".scpt", ".tool", ".workflow", ".pkg", ".dmg", ""}

@@ -203,3 +203,7 @@ def window_box(hwnd: int) -> tuple[int, int, int, int] | None:
     if not ok and not ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         return None
     return rect.left, rect.top, rect.right, rect.bottom
+
+
+if sys.platform == "darwin":
+    from mac.system import foreground, front_window, is_maximised, window_box, window_ok  # noqa: F811

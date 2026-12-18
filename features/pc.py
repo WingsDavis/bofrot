@@ -7,6 +7,7 @@ so he never claims something that didn't happen.
 """
 from __future__ import annotations
 
+import sys
 import ctypes
 import re
 import subprocess
@@ -16,7 +17,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
 
-user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+if sys.platform == "win32":
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
 WM_CLOSE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE = 0x10, 3, 6, 9
 VK_ALT = 0x12
 BROWSERS = ("chrome", "msedge", "firefox", "brave", "opera")
@@ -83,7 +85,7 @@ def pick(name: str, open_: list[Window]) -> list[Window]:
     if want in ("", "window", "everything", "all", "it", "that"):
         return []
     if want == "this":
-        front = user32.GetForegroundWindow()
+        front = _front()
         return [w for w in open_ if w.hwnd == front]
     programs = PROGRAMS.get(want, (want.replace(" ", ""),))
     hits = [w for w in open_ if w.program in programs]
@@ -128,6 +130,10 @@ class Speakers:
     @muted.setter
     def muted(self, on: bool) -> None:
         self._v.call(14, int(on), None, types=(wintypes.BOOL, ctypes.c_void_p))
+
+
+def _front() -> int | None:
+    return user32.GetForegroundWindow()
 
 
 def _to_front(hwnd: int) -> bool:
@@ -228,3 +234,7 @@ def do(action: str) -> tuple[bool, str, dict[str, str]]:
     except Exception as e:                            # a COM hiccup or a full disk: he says it didn't work
         print(f"Bofrot: couldn't do {what}: {type(e).__name__}")
         return False, "pc_failed", {}
+
+
+if sys.platform == "darwin":
+    from mac.pc import do, front as _front, windows  # noqa: F811

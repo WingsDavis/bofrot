@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import os
 import re
+import sys
 import time
 from ctypes import wintypes
 from typing import Callable
@@ -20,7 +21,7 @@ from typing import Callable
 from PySide6.QtCore import QMimeData, QTimer
 from PySide6.QtWidgets import QApplication
 
-user32 = ctypes.windll.user32
+user32 = ctypes.windll.user32 if sys.platform == "win32" else None
 KEYUP, EXTENDED = 0x0002, 0x0001
 VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN, VK_INSERT = 0x11, 0x10, 0x12, 0x5B, 0x5C, 0x2D
 MAX_CHARS = 4000
@@ -102,7 +103,7 @@ def _class(hwnd: int) -> str:
 
 
 _SHELL = ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")
-_ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+_ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM) if sys.platform == "win32" else None
 
 
 def window_behind() -> int | None:
@@ -149,6 +150,10 @@ def grab(done: Callable[[str, str], None]) -> None:
             return
         text = text_of(cb.mimeData())
         done(text, "clipboard" if text else "")
+
+    if user32 is None:                       # a Mac: pressing Cmd+C for you needs Accessibility, so copy it first
+        from_clipboard()
+        return
 
     def copy() -> None:
         front = user32.GetForegroundWindow()

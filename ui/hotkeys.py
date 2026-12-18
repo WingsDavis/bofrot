@@ -68,3 +68,7 @@ class Hotkeys(QAbstractNativeEventFilter):
                 self._handlers[msg.wParam]()
                 return True, 0
         return False, 0
+
+
+if sys.platform == "darwin":
+    from mac.hotkeys import MacHotkeys as Hotkeys  # noqa: F811

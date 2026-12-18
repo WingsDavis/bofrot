@@ -16,6 +16,7 @@ back to the plain voice.
 """
 from __future__ import annotations
 
+import sys
 import html
 import queue
 import re
@@ -221,3 +222,8 @@ class Speaker(QObject):
             comtypes.CoUninitialize()
         except Exception:
             pass
+
+
+if sys.platform == "darwin":
+    from mac.voice import speaker_run
+    Speaker._run = speaker_run

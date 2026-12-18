@@ -13,3 +13,7 @@ def ding() -> None:
         winsound.MessageBeep(winsound.MB_ICONASTERISK)
     except (ImportError, RuntimeError):
         pass
+
+
+if sys.platform == "darwin":
+    from mac.system import ding  # noqa: F811

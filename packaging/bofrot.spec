@@ -1,4 +1,4 @@
-# PyInstaller recipe: `pyinstaller packaging/bofrot.spec` makes dist/Bofrot/Bofrot.exe
+# PyInstaller recipe: `pyinstaller packaging/bofrot.spec` makes dist/Bofrot/Bofrot.exe (or dist/Bofrot.app)
 import sys
 from pathlib import Path
 
@@ -16,6 +16,8 @@ for package in ("sherpa_onnx",):
     datas, binaries, hidden = datas + d, binaries + b, hidden + h
 for package in ("brain", "character", "data", "features", "ui", "voice"):      # many are imported only when needed
     hidden += collect_submodules(package)
+if sys.platform == "darwin":
+    hidden += collect_submodules("mac")
 if sys.platform == "win32":
     hidden += collect_submodules("winrt") + ["pyttsx3.drivers.sapi5", "comtypes.stream"]
 
@@ -26,4 +28,13 @@ a.binaries = [b for b in a.binaries if "opengl32sw" not in b[0].lower()]
 a.datas = [d for d in a.datas if "translations" not in d[0].replace("\\", "/").split("/")]
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="Bofrot", console=False, upx=False,
           icon=str(ROOT / "assets" / "bofrot.ico"))
-COLLECT(exe, a.binaries, a.datas, name="Bofrot", upx=False)
+files = COLLECT(exe, a.binaries, a.datas, name="Bofrot", upx=False)
+if sys.platform == "darwin":
+    import version
+    BUNDLE(files, name="Bofrot.app", icon=str(ROOT / "assets" / "bofrot.ico"), bundle_identifier="com.ramzyq.bofrot",
+           version=version.VERSION, info_plist={
+               "LSUIElement": True,                                  # he lives on the desktop, not in the Dock
+               "NSHighResolutionCapable": True,
+               "NSMicrophoneUsageDescription": "So Bofrot can hear you when you talk to him.",
+               "NSAppleEventsUsageDescription": "So Bofrot can borrow your desktop icons (he only moves them, and puts "
+                                                "them back) and control your music when you ask."})

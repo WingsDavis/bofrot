@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFont, QPixmap
 from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from data.computer import words
 
 from character.sprites import SPRITE_DIR
 from features import startup
@@ -52,8 +53,8 @@ class Welcome(QDialog):
                     "or to send me away.<br>Try: “remind me in 10 minutes to stretch”, “steal something”.")
 
         self.mic = QCheckBox("Listen for “Hey Bofrot” (uses your microphone)")
-        mic_note = _text("<small>Listening for his name happens on this computer. What you say after it goes to the AI "
-                         "provider if you add a key, otherwise to Windows' speech recognition (Microsoft).</small>")
+        mic_note = _text(words("<small>Listening for his name happens on this computer. What you say after it goes to the AI "
+                         "provider if you add a key, otherwise to Windows' speech recognition (Microsoft).</small>"))
         self.start = QCheckBox("Start Bofrot when I sign in")
 
         brain = QPushButton("Give him an AI brain (free key)...")

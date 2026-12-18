@@ -1,0 +1,14 @@
+Hi! To move Bofrot in:
+
+1. Drag Bofrot onto the Applications folder.
+2. Open it from Applications. Your Mac will say it can't check who made it: that's because
+   Bofrot is free and isn't registered with Apple. Click Done.
+3. Open System Settings > Privacy & Security, scroll down, and click "Open Anyway" next to
+   Bofrot. You only have to do this once.
+
+He may ask to control Finder: that's how he borrows desktop icons. He only moves them, and he
+puts them back. The microphone stays off unless you switch it on.
+
+To remove him: right-click Bofrot and quit, then drag him from Applications to the Trash.
+
+The code is open: https://github.com/ramzyq/bofrot

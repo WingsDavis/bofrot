@@ -9,6 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QKeyEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QWidget
+from data.computer import words
 
 from character import palette as C
 
@@ -52,14 +53,14 @@ class MicButton(QWidget):
         super().__init__()
         self.setFixedSize(26, 26)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Talk instead of typing (or hold Ctrl+Space anywhere)")
+        self.setToolTip(words("Talk instead of typing (or hold Ctrl+Space anywhere)"))
         self.active = False
         self._hover = False
 
     def set_active(self, on: bool) -> None:
         self.active = on
         self.setToolTip("Listening... click to stop" if on else
-                        "Talk instead of typing (or hold Ctrl+Space anywhere)")
+                        words("Talk instead of typing (or hold Ctrl+Space anywhere)"))
         self.update()
 
     def enterEvent(self, _e) -> None:
@@ -111,6 +112,7 @@ class ChatInput(QWidget):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                             | Qt.WindowType.Tool | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
         self.setWindowTitle("Talk to Bofrot")
 
         self.line = _Line()

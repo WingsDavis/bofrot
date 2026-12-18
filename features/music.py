@@ -7,6 +7,7 @@ whether something is playing; the song's title is only read when you ask for it.
 """
 from __future__ import annotations
 
+import sys
 import asyncio
 import math
 import queue
@@ -172,3 +173,8 @@ class DanceTimer:
             self.next_at = now + self.rng.uniform(*DANCE_GAP_S)
             return True
         return False
+
+
+if sys.platform == "darwin":
+    from mac.music import media_run
+    Media._run = media_run

@@ -9,8 +9,11 @@ uses for the wake word) doesn't count.
 """
 from __future__ import annotations
 
-import winreg
+import sys
 from pathlib import PureWindowsPath
+
+if sys.platform == "win32":
+    import winreg
 
 BASE = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
 # SpeechRuntime is Windows' speech engine: it holds the mic while he listens for "hey Bofrot".
@@ -50,6 +53,8 @@ def is_ourselves(app_id: str) -> bool:
 def mic_users() -> list[str]:
     """Apps using the microphone right now (Store apps by name, others by exe path with '#')."""
     users: list[str] = []
+    if sys.platform != "win32":
+        return users
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, BASE) as root:
             for name in _subkeys(root):

@@ -101,6 +101,7 @@ class FlyingIcon(QWidget):
                             | Qt.WindowType.Tool | Qt.WindowType.NoDropShadowWindowHint
                             | Qt.WindowType.WindowTransparentForInput)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.image, self.angle, self.size_px = image, 0.0, size
         self.setFixedSize(int(size * 1.5), int(size * 1.5))
@@ -129,6 +130,7 @@ class Ring(QWidget):
                             | Qt.WindowType.Tool | Qt.WindowType.NoDropShadowWindowHint
                             | Qt.WindowType.WindowTransparentForInput)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.setFixedSize(size, size)
@@ -410,7 +412,8 @@ class Thief:
                 away = None
             if away is not None:                                 # (no safe spot: it stays put until he lands it)
                 self._holding = d, icon.key, away
-                self._hold_timer.start(HOLD_MS)
+                if getattr(d, "snaps", True):
+                    self._hold_timer.start(HOLD_MS)
                 self._hold()
 
     def _hold(self) -> None:

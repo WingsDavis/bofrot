@@ -11,6 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QScrollArea, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
+from data.computer import words
 
 from brain.reply import Reply
 from brain.text_cmds import LANGUAGES
@@ -236,13 +237,13 @@ class SettingsWindow(QDialog):
         form.addRow("", _note("He only looks at the name and title of the window in front. "
                               "It never leaves your PC."))
 
-        start = QCheckBox("Start Bofrot when I sign in to Windows")
+        start = QCheckBox(words("Start Bofrot when I sign in to Windows"))
         start.setChecked(startup.enabled())
         self._start_note = _note("")
 
         def toggle_start(on: bool) -> None:
             if not startup.set_enabled(on):
-                self._start_note.setText("Windows didn't allow that. Try again, or add him to Startup yourself.")
+                self._start_note.setText(words("Windows didn't allow that. Try again, or add him to Startup yourself."))
                 start.blockSignals(True)
                 start.setChecked(startup.enabled())
                 start.blockSignals(False)
@@ -344,7 +345,7 @@ class SettingsWindow(QDialog):
         convo.setChecked(bool(s.get("conversation")))
         convo.toggled.connect(lambda on: voice.do(Reply("", None, "convo:on" if on else "convo:off")))
         form.addRow("Conversation:", convo)
-        form.addRow("", _note("Hold Ctrl+Space to talk to him any time."))
+        form.addRow("", _note(words("Hold Ctrl+Space to talk to him any time.")))
         return w
 
     def _helpers(self) -> QWidget:

@@ -204,3 +204,7 @@ def time_left(seconds: int | None) -> str:
     if h:
         return f"{h} hour{'s' if h > 1 else ''}"
     return f"{m} minute{'s' if m != 1 else ''}"
+
+
+if sys.platform == "darwin":
+    from mac.system import battery, cpu_times, memory  # noqa: F811

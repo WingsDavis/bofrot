@@ -11,6 +11,7 @@ in. pick() never says the same line twice in a row for a key.
 from __future__ import annotations
 
 import random
+import sys
 from typing import Callable
 
 LINES: dict[str, dict[str, list[str]]] = {
@@ -1753,6 +1754,10 @@ LINES: dict[str, dict[str, list[str]]] = {
         "sass": ["Windows won't let me listen until you switch on \"Online speech recognition\". "
                  "I opened the setting. Go on."],
     },
+    "voice_needs_key": {
+        "chill": ["I need an AI key to understand speech on a Mac. Right-click me and choose AI brain, it's free."],
+        "sass": ["No key, no ears. Right-click me, AI brain. It's free, you'll survive."],
+    },
     "voice_no_mic": {
         "chill": ["I can't hear anything. Is a microphone plugged in and allowed in Windows privacy settings?"],
         "sass": ["No microphone? I can't read lips, you know."],
@@ -1877,3 +1882,8 @@ def pick_from(pool: list[str], tag: str, rng: random.Random | None = None) -> st
     item = rng.choice(choices)
     _last[(tag, "")] = item
     return item
+
+
+if sys.platform == "darwin":
+    from data.computer import translate
+    translate(LINES)

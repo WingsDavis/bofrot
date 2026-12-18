@@ -50,13 +50,55 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: Bofrot-Windows, path: dist/Bofrot-Setup.exe, if-no-files-found: error}
 
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, name: AppleSilicon}
+          - {os: macos-15-intel, name: Intel}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt pyinstaller pillow
+      - name: Tests
+        run: python -W ignore -m unittest discover -s tests
+      - name: The real thing, on this Mac
+        run: APPDATA="$RUNNER_TEMP/profile" python -W ignore packaging/mac_live.py "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "pictures-${{ matrix.name }}", path: "${{ runner.temp }}/pictures"}
+      - name: Build the app
+        run: |
+          pyinstaller --noconfirm --log-level WARN packaging/bofrot.spec
+          codesign --verify --deep --strict dist/Bofrot.app
+          mkdir dmg && cp -R dist/Bofrot.app dmg/ && ln -s /Applications dmg/Applications
+          cp packaging/MAC-READ-ME.txt "dmg/Read me first.txt"
+          for n in 1 2 3; do hdiutil create -volname Bofrot -srcfolder dmg -ov -format UDZO "dist/Bofrot-Mac-${{ matrix.name }}.dmg" && break; sleep 5; done
+      - name: Install it and run it
+        run: |
+          hdiutil attach -nobrowse "dist/Bofrot-Mac-${{ matrix.name }}.dmg"
+          cp -R /Volumes/Bofrot/Bofrot.app /Applications/
+          hdiutil detach /Volumes/Bofrot
+          app=/Applications/Bofrot.app/Contents/MacOS/Bofrot
+          "$app" --check "$RUNNER_TEMP/check.txt"; code=$?
+          cat "$RUNNER_TEMP/check.txt"; test $code -eq 0
+          APPDATA="$RUNNER_TEMP/fresh" "$app" > "$RUNNER_TEMP/out.txt" 2>&1 & pid=$!
+          sleep 20
+          kill -0 $pid || { cat "$RUNNER_TEMP/out.txt"; echo "Bofrot closed by himself"; exit 1; }
+          ps -o rss=,%cpu= -p $pid; cat "$RUNNER_TEMP/out.txt"; kill $pid
+      - uses: actions/upload-artifact@v4
+        with: {name: "Bofrot-Mac-${{ matrix.name }}", path: dist/*.dmg, if-no-files-found: error}
+
   release:
     if: github.ref_type == 'tag'
-    needs: windows
+    needs: [windows, mac]
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
       - uses: actions/download-artifact@v4
-        with: {merge-multiple: true}
+        with: {merge-multiple: true, pattern: "Bofrot-*"}
       - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Bofrot $GITHUB_REF_NAME" --generate-notes Bofrot-*
         env: {GH_TOKEN: "${{ github.token }}"}

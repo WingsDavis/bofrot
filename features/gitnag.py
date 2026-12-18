@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ NAG_GAP_S = 2 * 3600             # once per repo per this long
 CHECK_S = 10 * 60
 SEARCH_DIRS = ("Desktop", "Documents", "source/repos", "source", "repos", "projects", "Projects", "code",
                "dev", "src", "github", "GitHub", "Documents/GitHub", "OneDrive/Desktop", "OneDrive/Documents")
-_NO_WINDOW = 0x08000000           # CREATE_NO_WINDOW: no console flashes
+_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0      # CREATE_NO_WINDOW: no console flashes
 
 
 @dataclass

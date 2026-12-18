@@ -19,3 +19,7 @@ def user_idle_seconds() -> float:
         return 0.0
     now = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
     return ((now - info.dwTime) & 0xFFFFFFFF) / 1000.0
+
+
+if sys.platform == "darwin":
+    from mac.system import user_idle_seconds  # noqa: F811

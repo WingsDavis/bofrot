@@ -60,3 +60,7 @@ def mask(secret: str) -> str:
     if not secret:
         return ""
     return secret[:4] + "..." + secret[-4:] if len(secret) > 10 else "..."
+
+
+if sys.platform == "darwin":
+    from mac.system import protect, unprotect  # noqa: F811

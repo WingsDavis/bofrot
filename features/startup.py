@@ -46,3 +46,7 @@ def set_enabled(on: bool) -> bool:
         return True
     except OSError:
         return False
+
+
+if sys.platform == "darwin":
+    from mac.system import startup_enabled as enabled, startup_set as set_enabled  # noqa: F811

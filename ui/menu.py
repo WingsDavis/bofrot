@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QMenu
+from data.computer import words
 
 from brain.reply import Reply
 from character.expressions import NAMES
@@ -112,7 +113,7 @@ class BofrotMenu(QMenu):
         convo.triggered.connect(lambda on: app.act(Reply("", "happy" if on else None,
                                                          "convo:on" if on else "convo:off",
                                                          line="convo_on" if on else "convo_off")))
-        ptt = m.addAction("Hold Ctrl+Space to talk" if voice.ptt_ok else "Ctrl+Space is taken by another app")
+        ptt = m.addAction(words("Hold Ctrl+Space to talk" if voice.ptt_ok else "Ctrl+Space is taken by another app"))
         ptt.setEnabled(False)
 
     def refresh(self) -> None:

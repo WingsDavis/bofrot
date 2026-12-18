@@ -7,6 +7,7 @@ be tested.
 """
 from __future__ import annotations
 
+import sys
 import time
 
 WOKE_GAP = 120.0              # s of wall-clock time missing between two checks = the PC was asleep
@@ -382,3 +383,7 @@ class RecycleWatch:
             return None
         last, self._last = self._last, count
         return last if last and count == 0 else None
+
+
+if sys.platform == "darwin":
+    from mac.system import removable_drives, system_disk  # noqa: F811

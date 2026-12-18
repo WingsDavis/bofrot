@@ -27,6 +27,7 @@ class TimerBadge(QWidget):
                             | Qt.WindowType.Tool | Qt.WindowType.NoDropShadowWindowHint
                             | Qt.WindowType.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip("Click to pause or resume")

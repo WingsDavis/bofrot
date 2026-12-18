@@ -1,16 +1,19 @@
 PySide6-Essentials>=6.10
 # Voice out: text to speech through Windows SAPI5
-pyttsx3>=2.99
+pyttsx3>=2.99; sys_platform == "win32"
 # Mic recording and playback (Whisper hearing, cute robot voice)
 sounddevice>=0.5
 numpy>=2.0
 # Wake word "Hey Bofrot", on this PC (model in assets/wake/)
 sherpa-onnx>=2.0.4
 # Voice in: Windows speech recognition (WinRT)
-winrt-runtime>=3.0
-winrt-Windows.Foundation>=3.0
-winrt-Windows.Foundation.Collections>=3.0
-winrt-Windows.Globalization>=3.0
-winrt-Windows.Media.SpeechRecognition>=3.0
+winrt-runtime>=3.0; sys_platform == "win32"
+winrt-Windows.Foundation>=3.0; sys_platform == "win32"
+winrt-Windows.Foundation.Collections>=3.0; sys_platform == "win32"
+winrt-Windows.Globalization>=3.0; sys_platform == "win32"
+winrt-Windows.Media.SpeechRecognition>=3.0; sys_platform == "win32"
 # Music control and "what song is this" (v2): the Windows media session
-winrt-Windows.Media.Control>=3.0
+winrt-Windows.Media.Control>=3.0; sys_platform == "win32"
+# Mac: windows, idle time, apps
+pyobjc-framework-Cocoa>=11; sys_platform == "darwin"
+pyobjc-framework-Quartz>=11; sys_platform == "darwin"

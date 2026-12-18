@@ -30,6 +30,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from brain.reply import Card, Reply
 from features import sound
 from brain.secrets import unprotect
+from data.computer import MAC, PTT_HOTKEY
 from voice import wake as wake_word
 from voice.listener import Listener, after_name, strip_wake
 from voice.vlog import vlog
@@ -39,7 +40,6 @@ from voice.tts import DEFAULT_RATE, Speaker
 if TYPE_CHECKING:
     from app import BofrotApp
 
-PTT_HOTKEY = "ctrl+space"
 TAP_SECONDS = 0.45          # released sooner than this: a tap, listen until a pause
 VK_SPACE = 0x20
 RATE_STEP, RATE_MIN, RATE_MAX = 25, 110, 285
@@ -58,6 +58,14 @@ _END = re.compile(r"^(?:(?:ok(?:ay)?|alright|right|well|thanks|thank you)[,!. ]+
                   r"|stop listening|go to sleep|thanks,? that'?s all|that will be all|that'?ll be all)"
                   r"(?:[,!. ]+(?:thanks|thank you|bofrot|bye|for now|then))*[.!? ]*$",
                   re.I)
+
+
+def _space_down() -> bool:
+    if MAC:
+        from mac.hotkeys import SPACE
+        from mac.system import key_down
+        return key_down(SPACE)
+    return sys.platform == "win32" and bool(ctypes.windll.user32.GetAsyncKeyState(VK_SPACE) & 0x8000)
 
 
 class VoiceController(QObject):
@@ -201,7 +209,7 @@ class VoiceController(QObject):
         self._ptt_poll.start(40)
 
     def _poll_ptt(self) -> None:
-        if sys.platform != "win32" or not ctypes.windll.user32.GetAsyncKeyState(VK_SPACE) & 0x8000:
+        if not _space_down():
             self._ptt_poll.stop()
             tapped = time.monotonic() - self._ptt_pressed < TAP_SECONDS
             self.ears.end_hold(keep_listening=tapped)
@@ -433,6 +441,9 @@ class VoiceController(QObject):
             if not self._privacy_opened and sys.platform == "win32":
                 self._privacy_opened = True
                 QTimer.singleShot(1200, lambda: os.startfile(PRIVACY_SETTINGS))
+        elif kind == "needs_key":
+            self.end_conversation()
+            self.app.say(self.app.commands._reply("voice_needs_key", None).text, "confused", hold=4.0)
         elif kind == "no_mic":
             self.app.say(self.app.commands._reply("voice_no_mic", None).text, "confused", hold=4.0)
         elif kind in ("auth", "offline", "rate", "server"):         # Whisper couldn't help

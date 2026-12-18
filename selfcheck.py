@@ -37,8 +37,10 @@ def _https() -> str:
 
 
 def _system() -> str:
-    if sys.platform != "win32":
-        return "skipped"
+    if sys.platform == "darwin":
+        from mac import hotkeys, icons, music, pc, system, voice  # noqa: F401
+        assert system.memory()[2] > 1 and system.applications()
+        return f"{voice.render('hello', None, 185, 3, True).size} samples of speech"
     import comtypes.client, pythoncom, pyttsx3  # noqa: F401, E401
     import winrt.windows.media.control, winrt.windows.media.speechrecognition  # noqa: F401, E401
     voice = comtypes.client.CreateObject("SAPI.SpVoice")

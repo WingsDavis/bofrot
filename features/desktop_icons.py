@@ -9,13 +9,15 @@ thread (Qt has set up COM there). Everything returns None/False/[] on failure.
 """
 from __future__ import annotations
 
+import sys
 import ctypes
 import re
 from ctypes import wintypes
 from dataclasses import dataclass
 
-ole32, shell32, shlwapi, user32 = (ctypes.windll.ole32, ctypes.windll.shell32, ctypes.windll.shlwapi,
-                                   ctypes.windll.user32)
+if sys.platform == "win32":
+    ole32, shell32, shlwapi, user32 = (ctypes.windll.ole32, ctypes.windll.shell32, ctypes.windll.shlwapi,
+                                       ctypes.windll.user32)
 SVGIO_ALLVIEW = 2
 SVSI_POSITIONITEM = 0x80
 FWF_AUTOARRANGE, FWF_SNAPTOGRID = 0x1, 0x4
@@ -77,6 +79,7 @@ class Icon:
 
 class Desktop:
     """One look at the desktop. Make a new one each time you need it (Explorer can restart)."""
+    snaps = True                # a moved icon jumps to the grid after 0.3 s
 
     def __init__(self) -> None:
         ole32.CoInitialize(None)
@@ -193,10 +196,12 @@ class Desktop:
         return None
 
 
-user32.GetTopWindow.restype = user32.GetWindow.restype = wintypes.HWND
-for _f in (user32.GetWindow, user32.IsWindowVisible, user32.IsIconic, user32.GetWindowRect, user32.GetClassNameW,
-           user32.GetWindowThreadProcessId, user32.GetWindowLongW, ctypes.windll.dwmapi.DwmGetWindowAttribute):
-    _f.argtypes = None                       # handles are small enough to pass as plain ints
+if sys.platform == "win32":
+    user32.GetTopWindow.restype = user32.GetWindow.restype = wintypes.HWND
+    for _f in (user32.GetWindow, user32.IsWindowVisible, user32.IsIconic, user32.GetWindowRect, user32.GetClassNameW,
+               user32.GetWindowThreadProcessId, user32.GetWindowLongW, ctypes.windll.dwmapi.DwmGetWindowAttribute):
+        _f.argtypes = None                   # handles are small enough to pass as plain ints
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
 
 
 def find(icons: list[Icon], wanted: str) -> Icon | None:
@@ -231,4 +236,5 @@ def desktop() -> Desktop | None:
         return None
 
 
-ctypes.windll.ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+if sys.platform == "darwin":
+    from mac.icons import MacDesktop as Desktop  # noqa: F811
