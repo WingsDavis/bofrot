@@ -38,3 +38,7 @@ paused while this is selected. Bofrot never falls back to cloud dictation in
 this mode, even when the decoder or model is missing. The existing AI chat
 provider is unchanged: after dictation, ordinary AI chat may still send text
 according to that setting.
+
+The verified model is loaded on the first spoken utterance and reused for
+subsequent utterances. It is released after two minutes without decoding.
+Each decode still checks that the verified model file has not changed.

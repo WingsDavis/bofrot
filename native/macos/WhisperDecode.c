@@ -31,8 +31,11 @@ static bool model_eof(void *stream) { return feof(stream) != 0; }
 static void close_model(void *stream) { fclose(stream); }
 
 // Decode from the verification-opened inode; never reopen a user-supplied model path.
-static struct whisper_context *load_model(const char *path, int fd, struct whisper_context_params params) {
-    if (fd < 0) return whisper_init_from_file_with_params(path, params);
+struct whisper_context *bofrot_whisper_open_fd(int fd) {
+    if (fd < 0) return NULL;
+    whisper_log_set(suppress_log, NULL);
+    struct whisper_context_params params = whisper_context_default_params();
+    params.use_gpu = false;
     int duplicate = dup(fd);
     if (duplicate < 0) return NULL;
     FILE *stream = fdopen(duplicate, "rb");
@@ -41,16 +44,20 @@ static struct whisper_context *load_model(const char *path, int fd, struct whisp
     return whisper_init_with_params(&loader, params);
 }
 
-static int decode(const char *model, int fd, const float *samples, int count, char *result, int capacity) {
-    // Match the shared recorder's 30-second hard cap (voice/whisper.py: MAX_S).
-    if ((!model && fd < 0) || !samples || !result || capacity < 2 || count < 2400 || count > 30 * 16000) return 0;
+int bofrot_whisper_has_signal(const float *samples, int count) {
+    // Match the shared recorder's 30-second hard cap.
+    return samples && count >= 2400 && count <= 30 * 16000 && enough_signal(samples, count);
+}
+
+void bofrot_whisper_close(struct whisper_context *ctx) {
+    if (ctx != NULL) whisper_free(ctx);
+}
+
+int bofrot_whisper_decode_context(struct whisper_context *ctx, const float *samples,
+                                  int count, char *result, int capacity) {
+    if (!ctx || !result || capacity < 2) return -1;
     result[0] = '\0';
-    if (!enough_signal(samples, count)) return 0;
-    whisper_log_set(suppress_log, NULL);
-    struct whisper_context_params context = whisper_context_default_params();
-    context.use_gpu = false;
-    struct whisper_context *ctx = load_model(model, fd, context);
-    if (ctx == NULL) return -1;
+    if (!bofrot_whisper_has_signal(samples, count)) return 0;
     struct whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.n_threads = 4;
     params.language = "en";
@@ -62,10 +69,7 @@ static int decode(const char *model, int fd, const float *samples, int count, ch
     params.suppress_nst = true;
     params.temperature = 0.0f;
     params.temperature_inc = 0.0f;
-    if (whisper_full(ctx, params, samples, count) != 0) {
-        whisper_free(ctx);
-        return -1;
-    }
+    if (whisper_full(ctx, params, samples, count) != 0) return -1;
     int used = 0, segments = whisper_full_n_segments(ctx);
     for (int i = 0; i < segments && used < capacity - 1; ++i) {
         const char *text = whisper_full_get_segment_text(ctx, i);
@@ -75,14 +79,5 @@ static int decode(const char *model, int fd, const float *samples, int count, ch
             used += length < capacity - used ? length : capacity - used - 1;
         }
     }
-    whisper_free(ctx);
     return used > 0;
-}
-
-int bofrot_whisper_decode(const char *model, const float *samples, int count, char *result, int capacity) {
-    return decode(model, -1, samples, count, result, capacity);
-}
-
-int bofrot_whisper_decode_fd(int fd, const float *samples, int count, char *result, int capacity) {
-    return decode(NULL, fd, samples, count, result, capacity);
 }

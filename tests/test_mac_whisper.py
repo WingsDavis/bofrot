@@ -298,6 +298,87 @@ class MacListenerOfflineWhisperTests(unittest.TestCase):
             self.assertTrue(decoder_available())
 
 
+class LocalDecoderContextTests(unittest.TestCase):
+    def setUp(self):
+        self.model = _fixture_model(b"test model bytes")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.folder = Path(self.tmp.name) / "Speech Models"
+        self.folder.mkdir(mode=0o700)
+        self.path = self.folder / self.model.name
+        self.replace_model(b"test model bytes")
+        self.decoder = LocalDecoder(self.folder)
+        self.lib = Mock()
+        self.lib.bofrot_whisper_has_signal.return_value = 1
+        self.lib.bofrot_whisper_open_fd.side_effect = self.open_fd
+        self.lib.bofrot_whisper_decode_context.side_effect = self.transcribe
+        self.decoder._lib = self.lib
+        self.timer = patch("mac.whisper_local.threading.Timer")
+        self.mock_timer = self.timer.start()
+        self.addCleanup(self.timer.stop)
+        self.addCleanup(self.decoder._drop_context)
+        model = patch.object(M, "LARGE_TURBO", self.model)
+        model.start()
+        self.addCleanup(model.stop)
+        self.samples = np.ones(RATE, dtype=np.int16)
+
+    def replace_model(self, data):
+        new = self.folder / "replacement"
+        new.write_bytes(data)
+        new.chmod(0o600)
+        new.replace(self.path)
+
+    def open_fd(self, fd):
+        self.assertEqual(os.read(fd, self.model.size), b"test model bytes")
+        return self.lib.bofrot_whisper_open_fd.call_count
+
+    @staticmethod
+    def transcribe(_ctx, _pcm, _count, result, _size):
+        result.value = b"local text"
+        return 1
+
+    def test_reuses_verified_context_and_ignores_stale_idle_timer(self):
+        first, second = Mock(), Mock()
+        self.mock_timer.side_effect = [first, second]
+        self.assertEqual(self.decoder.decode(self.samples), "local text")
+        self.assertEqual(self.decoder.decode(self.samples), "local text")
+        self.lib.bofrot_whisper_open_fd.assert_called_once()
+        first.cancel.assert_called_once()
+        with patch("mac.whisper_local.threading.current_thread", return_value=first):
+            self.decoder._expire_context()
+        self.lib.bofrot_whisper_close.assert_not_called()
+        with patch("mac.whisper_local.threading.current_thread", return_value=second):
+            self.decoder._expire_context()
+        self.lib.bofrot_whisper_close.assert_called_once_with(1)
+
+    def test_changed_model_is_reverified_and_tampered_model_never_decodes(self):
+        self.decoder.decode(self.samples)
+        self.replace_model(b"test model bytes")
+        self.decoder.decode(self.samples)
+        self.assertEqual(self.lib.bofrot_whisper_open_fd.call_count, 2)
+        self.lib.bofrot_whisper_close.assert_called_once_with(1)
+        self.replace_model(b"test model bytes".upper())
+        with self.assertRaises(M.InstallError):
+            self.decoder.decode(self.samples)
+        self.assertEqual(self.lib.bofrot_whisper_decode_context.call_count, 2)
+        self.lib.bofrot_whisper_close.assert_called_with(2)
+
+    def test_silence_and_cancel_do_not_load_a_context(self):
+        self.lib.bofrot_whisper_has_signal.return_value = 0
+        self.assertEqual(self.decoder.decode(self.samples), "")
+        stop = threading.Event()
+        stop.set()
+        self.assertEqual(self.decoder.decode(self.samples, stop), "")
+        self.lib.bofrot_whisper_open_fd.assert_not_called()
+
+    def test_decode_error_releases_context(self):
+        self.lib.bofrot_whisper_decode_context.side_effect = None
+        self.lib.bofrot_whisper_decode_context.return_value = -1
+        with self.assertRaises(RuntimeError):
+            self.decoder.decode(self.samples)
+        self.lib.bofrot_whisper_close.assert_called_once_with(1)
+
+
 class OfflineVoiceRoutingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

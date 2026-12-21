@@ -24,6 +24,7 @@ from voice.whisper import Detector, INITIAL_SILENCE_S, RATE, BLOCK
 DYLIB_NAME = "libBofrotWhisperDecode.dylib"
 MODEL_SUBDIR = "Speech Models"
 RESULT_CAPACITY = 2048
+CONTEXT_IDLE_SECONDS = 120
 
 
 def default_model_dir() -> Path:
@@ -56,9 +57,15 @@ def _load_dylib(path: Path | None):
     if path is None or not path.is_file() or path.is_symlink():
         raise RuntimeError("offline Whisper decoder library not found")
     lib = ctypes.CDLL(str(path))
-    fn = lib.bofrot_whisper_decode_fd
-    fn.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
-    fn.restype = ctypes.c_int
+    pcm = ctypes.POINTER(ctypes.c_float)
+    lib.bofrot_whisper_has_signal.argtypes = [pcm, ctypes.c_int]
+    lib.bofrot_whisper_has_signal.restype = ctypes.c_int
+    lib.bofrot_whisper_open_fd.argtypes = [ctypes.c_int]
+    lib.bofrot_whisper_open_fd.restype = ctypes.c_void_p
+    lib.bofrot_whisper_close.argtypes = [ctypes.c_void_p]
+    lib.bofrot_whisper_close.restype = None
+    lib.bofrot_whisper_decode_context.argtypes = [ctypes.c_void_p, pcm, ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+    lib.bofrot_whisper_decode_context.restype = ctypes.c_int
     return lib
 
 
@@ -74,12 +81,14 @@ def decoder_available() -> bool:
 
 
 class LocalDecoder:
-    """Thin lazy wrapper around `bofrot_whisper_decode_fd`."""
+    """Reuse one verified model context for consecutive local utterances."""
 
     def __init__(self, model_dir: Path | None = None) -> None:
         self.model_dir = model_dir or default_model_dir()
         self._lib = None
         self._stamp = None
+        self._context = None
+        self._idle_timer = None
         self._lock = threading.Lock()
 
     def available(self) -> bool:
@@ -94,7 +103,8 @@ class LocalDecoder:
         if self._stamp is not None:
             try:
                 return M.open_verified(self.model_dir, M.LARGE_TURBO, self._stamp)
-            except M.InstallError:
+            except (M.InstallError, OSError):
+                self._drop_context()
                 self._stamp = None
         self._stamp = M.verify(self.model_dir, M.LARGE_TURBO, cancel)
         return M.open_verified(self.model_dir, M.LARGE_TURBO, self._stamp)
@@ -105,29 +115,62 @@ class LocalDecoder:
             self._load_lib()
             os.close(self._verified_fd(cancel))
 
+    def _drop_context(self) -> None:
+        if self._idle_timer is not None:
+            self._idle_timer.cancel()
+            self._idle_timer = None
+        if self._context is not None:
+            self._lib.bofrot_whisper_close(self._context)
+            self._context = None
+
+    def _expire_context(self) -> None:
+        with self._lock:
+            # An older timer may have already started waiting on the lock.
+            if self._idle_timer is threading.current_thread():
+                self._drop_context()
+
+    def _keep_context_warm(self) -> None:
+        if self._idle_timer is not None:
+            self._idle_timer.cancel()
+        timer = threading.Timer(CONTEXT_IDLE_SECONDS, self._expire_context)
+        timer.daemon = True
+        self._idle_timer = timer
+        timer.start()
+
     def decode(self, samples_int16: np.ndarray, cancel: threading.Event | None = None) -> str:
         """Decode mono 16 kHz int16 PCM in memory via the verified model fd."""
         if samples_int16.size == 0:
             return ""
         stop = cancel or threading.Event()
         with self._lock:
+            if stop.is_set():
+                return ""
             lib = self._load_lib()
             fd = self._verified_fd(stop)
             try:
                 pcm = np.ascontiguousarray(samples_int16.astype(np.float32) / 32768.0, dtype=np.float32)
+                samples = pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+                if stop.is_set() or not lib.bofrot_whisper_has_signal(samples, int(pcm.size)):
+                    return ""
+                if self._context is None:
+                    self._context = lib.bofrot_whisper_open_fd(fd)
+                    if not self._context:
+                        self._context = None
+                        raise RuntimeError("offline Whisper model load failed")
+                if stop.is_set():
+                    self._keep_context_warm()
+                    return ""
                 buf = ctypes.create_string_buffer(RESULT_CAPACITY)
-                status = lib.bofrot_whisper_decode_fd(
-                    fd,
-                    pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-                    int(pcm.size),
-                    buf,
-                    RESULT_CAPACITY,
+                status = lib.bofrot_whisper_decode_context(
+                    self._context, samples, int(pcm.size), buf, RESULT_CAPACITY,
                 )
+                if status < 0:
+                    self._drop_context()
+                    raise RuntimeError("offline Whisper decode failed")
+                self._keep_context_warm()
             finally:
                 os.close(fd)
-        if status < 0:
-            raise RuntimeError("offline Whisper decode failed")
-        return buf.value.decode("utf-8", errors="replace").strip() if status == 1 else ""
+        return buf.value.decode("utf-8", errors="replace").strip() if status == 1 and not stop.is_set() else ""
 
 
 class LocalRecorder:
